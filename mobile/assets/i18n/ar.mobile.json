@@ -1,0 +1,20 @@
+{
+ "m.nav.requests": "الطلبات",
+ "m.nav.post": "انشر",
+ "m.nav.settings": "الإعدادات",
+ "m.settings.title": "الإعدادات",
+ "m.settings.language": "اللغة",
+ "m.settings.theme": "المظهر",
+ "m.theme.system": "زي الموبايل",
+ "m.theme.light": "فاتح",
+ "m.theme.dark": "غامق",
+ "m.lang.ar": "العربية",
+ "m.lang.en": "English",
+ "m.logout.title": "تخرج من حسابك؟",
+ "m.logout.text": "هتخرج من حسابك على كل الأجهزة، ومش هتوصلك إشعارات لحد ما تدخل تاني.",
+ "m.common.retry": "جرّب تاني",
+ "m.common.offline": "مفيش إنترنت دلوقتي — بنعرضلك آخر نسخة محفوظة.",
+ "m.common.soon": "الشاشة دي جاية قريب.",
+ "m.admin.webOnly": "حساب الأدمن بيشتغل من الموقع بس. افتح الموقع من الكمبيوتر.",
+ "m.splash.loading": "ثانية واحدة…"
+}

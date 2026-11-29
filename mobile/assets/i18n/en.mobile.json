@@ -1,0 +1,20 @@
+{
+ "m.nav.requests": "Requests",
+ "m.nav.post": "Post",
+ "m.nav.settings": "Settings",
+ "m.settings.title": "Settings",
+ "m.settings.language": "Language",
+ "m.settings.theme": "Appearance",
+ "m.theme.system": "Same as phone",
+ "m.theme.light": "Light",
+ "m.theme.dark": "Dark",
+ "m.lang.ar": "العربية",
+ "m.lang.en": "English",
+ "m.logout.title": "Log out?",
+ "m.logout.text": "You'll be logged out on all your devices and won't get notifications until you log in again.",
+ "m.common.retry": "Try again",
+ "m.common.offline": "You're offline — showing what we saved last.",
+ "m.common.soon": "This screen is coming soon.",
+ "m.admin.webOnly": "Admin accounts work on the website only. Open it on a computer.",
+ "m.splash.loading": "One moment…"
+}

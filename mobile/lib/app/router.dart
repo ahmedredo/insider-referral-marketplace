@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/auth/session.dart';
+import '../core/preferences.dart';
+import '../features/common/placeholder_screens.dart';
+import '../features/common/settings_screen.dart';
+import '../features/common/splash_screen.dart';
+import '../features/common/widgets.dart';
+import 'paths.dart';
+import 'redirect.dart';
+import 'shells.dart';
+
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
+GoRoute _soon(String path, String titleKey, {bool settings = false, bool tab = false}) => GoRoute(
+      path: path,
+      builder: (_, _) => ComingSoonScreen(titleKey: titleKey, showSettings: settings, inShell: tab),
+    );
+
+StatefulShellBranch _tab(String path, String titleKey, {bool settings = false}) =>
+    StatefulShellBranch(routes: [_soon(path, titleKey, settings: settings, tab: true)]);
+
+int? _id(GoRouterState s) => int.tryParse(s.pathParameters['id'] ?? '');
+
+final routerProvider = Provider<GoRouter>((ref) {
+  // re-run the redirect whenever the session or onboarding flag changes
+  final refresh = ValueNotifier(0);
+  ref
+    ..listen(sessionProvider, (_, _) => refresh.value++)
+    ..listen(onboardingSeenProvider, (_, _) => refresh.value++);
+  final redirect = AppRedirect();
+
+  final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
+    initialLocation: Paths.splash,
+    refreshListenable: refresh,
+    redirect: (_, state) => redirect(ref.read(sessionProvider), state.uri, onboardingSeen: ref.read(onboardingSeenProvider)),
+    errorBuilder: (_, _) => const _NotFound(),
+    routes: [
+      GoRoute(path: '/', redirect: (_, _) => Paths.splash),
+      GoRoute(path: Paths.splash, builder: (_, _) => const SplashScreen()),
+      _soon(Paths.onboarding, 'app.name', settings: true),
+      _soon(Paths.login, 'auth.loginTitle', settings: true),
+      _soon(Paths.register, 'auth.registerTitle', settings: true),
+      _soon(Paths.verifyPhone, 'auth.phoneTitle', settings: true),
+      GoRoute(path: Paths.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(path: Paths.webOnly, builder: (_, _) => const WebOnlyScreen()),
+
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => CandidateShell(shell),
+        branches: [
+          _tab(Paths.opportunities, 'nav.opportunities'),
+          _tab(Paths.candidateRequests, 'nav.myRequests'),
+          _tab(Paths.candidateNotifications, 'notif.title'),
+          _tab(Paths.candidateProfile, 'candidate.profileTitle', settings: true),
+        ],
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => ReferrerShell(shell),
+        branches: [
+          _tab(Paths.referrerRequests, 'nav.incoming'),
+          _tab(Paths.referrerOffers, 'offers.title'),
+          _tab(Paths.referrerPost, 'post.title'),
+          _tab(Paths.referrerNotifications, 'notif.title'),
+          _tab(Paths.referrerProfile, 'ref.profileTitle', settings: true),
+        ],
+      ),
+
+      // full-screen pages (also the push-notification deep links)
+      GoRoute(
+        path: '/opportunities/:id',
+        redirect: (_, s) => _id(s) == null ? Paths.splash : null,
+        builder: (_, _) => const ComingSoonScreen(titleKey: 'opp.chooseReferrer'),
+      ),
+      GoRoute(
+        path: '/requests/:id',
+        redirect: (_, s) => _id(s) == null ? Paths.splash : null,
+        builder: (_, _) => const ComingSoonScreen(titleKey: 'req.title'),
+        routes: [GoRoute(path: 'chat', builder: (_, _) => const ComingSoonScreen(titleKey: 'chat.title'))],
+      ),
+      _soon(Paths.referrerVerification, 'verify.title', settings: true),
+      _soon(Paths.referrerCommissions, 'comm.title'),
+    ],
+  );
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
+  return router;
+});
+
+class _NotFound extends ConsumerWidget {
+  const _NotFound();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    return Scaffold(
+      appBar: AppBar(),
+      body: MessageView(
+        icon: Icons.explore_off_outlined,
+        text: t.t('common.empty'),
+        actionLabel: t.t('common.back'),
+        onAction: () => context.go(Paths.splash),
+      ),
+    );
+  }
+}
