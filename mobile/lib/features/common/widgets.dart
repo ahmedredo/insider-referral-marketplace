@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
@@ -47,6 +48,9 @@ class ToneChip extends StatelessWidget {
     );
   }
 }
+
+/// Wraps [s] in a left-to-right isolate so numbers and codes keep their order inside Arabic sentences.
+String ltrIsolate(String s) => '${String.fromCharCode(0x2066)}$s${String.fromCharCode(0x2069)}';
 
 /// Phone numbers, InstaPay numbers and codes always read left-to-right, also inside Arabic text.
 class Ltr extends StatelessWidget {
@@ -94,3 +98,141 @@ class MessageView extends StatelessWidget {
 
 /// Short success vibration.
 void hapticSuccess() => HapticFeedback.mediumImpact();
+
+/// Page with the primary action in a bar pinned to the bottom (it rides above the keyboard).
+class StickyActionScaffold extends StatelessWidget {
+  const StickyActionScaffold({super.key, this.appBar, required this.body, required this.bottom});
+
+  final PreferredSizeWidget? appBar;
+  final Widget body;
+  final Widget bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: appBar,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(child: body),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.scaffoldBackgroundColor,
+                border: Border(top: BorderSide(color: theme.dividerColor.withValues(alpha: .4))),
+              ),
+              child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12), child: bottom),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grey placeholder block shown while content loads (instead of a spinner).
+class Skeleton extends StatelessWidget {
+  const Skeleton({super.key, this.width, this.height = 16, this.radius = 8});
+
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(color: context.colors.mutedSoft, borderRadius: BorderRadius.circular(radius)),
+      );
+}
+
+/// A stack of skeleton cards for list and detail pages.
+class SkeletonList extends ConsumerWidget {
+  const SkeletonList({super.key, this.count = 4, this.cardHeight = 96});
+
+  final int count;
+  final double cardHeight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
+        label: ref.watch(i18nProvider).t('common.loading'),
+        child: ExcludeSemantics(
+          child: ListView.separated(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsetsDirectional.all(16),
+            itemCount: count,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (_, _) => Skeleton(height: cardHeight, radius: 12),
+          ),
+        ),
+      );
+}
+
+/// Error state: the translated message and a Retry button.
+class ErrorView extends ConsumerWidget {
+  const ErrorView({super.key, required this.error, required this.onRetry});
+
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final offline = ApiError.of(error).network;
+    return MessageView(
+      icon: offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
+      text: t.error(error),
+      actionLabel: t.t('m.common.retry'),
+      onAction: onRetry,
+    );
+  }
+}
+
+/// Inline notice for a form-level error (field errors go under their inputs).
+class NoticeBanner extends StatelessWidget {
+  const NoticeBanner(this.text, {super.key, this.tone = Tone.bad, this.icon});
+
+  final String text;
+  final Tone tone;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = context.colors.tone(tone);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsetsDirectional.all(12),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon ?? (tone == Tone.bad ? Icons.error_outline : Icons.info_outline), color: fg, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: TextStyle(color: fg))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Primary button that shows progress and ignores taps while [busy].
+class BusyButton extends StatelessWidget {
+  const BusyButton({super.key, required this.label, required this.onPressed, this.busy = false});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+        onPressed: busy ? null : onPressed,
+        child: busy
+            ? SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.5, semanticsLabel: label),
+              )
+            : Text(label),
+      );
+}

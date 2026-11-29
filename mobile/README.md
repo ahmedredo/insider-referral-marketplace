@@ -26,6 +26,8 @@ Debug Android builds allow plain HTTP only to `10.0.2.2`, `localhost` and `127.0
 ```bash
 flutter analyze
 flutter test
+# auth + verification calls against a running dev backend (reads the OTP from its log; uses the dev admin)
+dart run tool/smoke_auth.dart ../backend/backend.log http://localhost:8090
 ```
 
 ## Layout
@@ -52,3 +54,16 @@ or if the generated files are out of date.
 - **No way to change `locale` after sign-up.** `RegisterRequest.locale` exists, but there is no
   `PUT /me` (or similar). The app switches language locally; server-side texts (push, email) stay in
   the sign-up language until the API supports updating it.
+- **No password reset.** There is no forgot-password / reset endpoint, so the login screen has no
+  "Forgot password?" link.
+- **No way to change the phone number.** A user who typed a wrong number at sign-up can't fix it before
+  the OTP step; the OTP screen says so and offers log out.
+
+## Backend issue found (not changed here)
+
+- **Refresh-token reuse doesn't revoke the other sessions.** `AuthService.refresh` calls
+  `revokeAllForUser(...)` and then throws `ApiException` inside the same `@Transactional` method, so the
+  revocation is rolled back: the reused token gets a 401, but the newest session stays alive.
+  `verifyPhone` in the same class uses `@Transactional(noRollbackFor = ApiException.class)`; `refresh`
+  probably needs the same. `tool/smoke_auth.dart` prints a WARN for this. The app is unaffected
+  (it never sends a refresh token twice).

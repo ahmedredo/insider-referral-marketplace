@@ -2,8 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/preferences.dart';
+import '../features/auth/login_screen.dart';
+import '../features/auth/onboarding_screen.dart';
+import '../features/auth/register_screen.dart';
+import '../features/auth/verify_phone_screen.dart';
+import '../features/referrer/verification_screen.dart';
 import '../features/common/placeholder_screens.dart';
 import '../features/common/settings_screen.dart';
 import '../features/common/splash_screen.dart';
@@ -24,13 +30,17 @@ StatefulShellBranch _tab(String path, String titleKey, {bool settings = false}) 
 
 int? _id(GoRouterState s) => int.tryParse(s.pathParameters['id'] ?? '');
 
+/// The routing rules + the deep link waiting for sign-in. Screens may set `pending` to pick
+/// where the user lands once the session changes (e.g. after phone verification).
+final appRedirectProvider = Provider<AppRedirect>((ref) => AppRedirect());
+
 final routerProvider = Provider<GoRouter>((ref) {
   // re-run the redirect whenever the session or onboarding flag changes
   final refresh = ValueNotifier(0);
   ref
     ..listen(sessionProvider, (_, _) => refresh.value++)
     ..listen(onboardingSeenProvider, (_, _) => refresh.value++);
-  final redirect = AppRedirect();
+  final redirect = ref.read(appRedirectProvider);
 
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -41,10 +51,17 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', redirect: (_, _) => Paths.splash),
       GoRoute(path: Paths.splash, builder: (_, _) => const SplashScreen()),
-      _soon(Paths.onboarding, 'app.name', settings: true),
-      _soon(Paths.login, 'auth.loginTitle', settings: true),
-      _soon(Paths.register, 'auth.registerTitle', settings: true),
-      _soon(Paths.verifyPhone, 'auth.phoneTitle', settings: true),
+      GoRoute(path: Paths.onboarding, builder: (_, _) => const OnboardingScreen()),
+      GoRoute(path: Paths.login, builder: (_, _) => const LoginScreen()),
+      GoRoute(
+        path: Paths.register,
+        builder: (_, s) => RegisterScreen(initialRole: switch (s.uri.queryParameters['role']) {
+          'REFERRER' => Role.referrer,
+          'CANDIDATE' => Role.candidate,
+          _ => null,
+        }),
+      ),
+      GoRoute(path: Paths.verifyPhone, builder: (_, _) => const VerifyPhoneScreen()),
       GoRoute(path: Paths.settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(path: Paths.webOnly, builder: (_, _) => const WebOnlyScreen()),
 
@@ -80,7 +97,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ComingSoonScreen(titleKey: 'req.title'),
         routes: [GoRoute(path: 'chat', builder: (_, _) => const ComingSoonScreen(titleKey: 'chat.title'))],
       ),
-      _soon(Paths.referrerVerification, 'verify.title', settings: true),
+      GoRoute(path: Paths.referrerVerification, builder: (_, _) => const VerificationScreen()),
       _soon(Paths.referrerCommissions, 'comm.title'),
     ],
   );
