@@ -10,6 +10,7 @@ import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/auth/session.dart';
 import 'package:insider_referral/core/i18n/i18n.dart';
 import 'package:insider_referral/core/preferences.dart';
+import 'package:insider_referral/features/opportunities/opportunity_detail_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
@@ -31,12 +32,14 @@ final _dicts = Dictionaries(ar: _read('ar.json'), en: _read('en.json'));
 Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {Lang lang = Lang.ar, String? goTo}) async {
   SharedPreferences.setMockInitialValues({'lang': lang.name, 'onboardingSeen': true});
   final prefs = await SharedPreferences.getInstance();
-  final c = ProviderContainer(overrides: [
-    sharedPrefsProvider.overrideWithValue(prefs),
-    dictionariesProvider.overrideWithValue(_dicts),
-    useGoogleFontsProvider.overrideWithValue(false),
-    sessionProvider.overrideWith(() => _FixedSession(session)),
-  ]);
+  final c = ProviderContainer(
+    overrides: [
+      sharedPrefsProvider.overrideWithValue(prefs),
+      dictionariesProvider.overrideWithValue(_dicts),
+      useGoogleFontsProvider.overrideWithValue(false),
+      sessionProvider.overrideWith(() => _FixedSession(session)),
+    ],
+  );
   addTearDown(c.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(container: c, child: const App()));
   await tester.pumpAndSettle();
@@ -78,8 +81,13 @@ void main() {
   });
 
   testWidgets('push deep link /opportunities/7 opens the full-screen page, not the tab', (tester) async {
-    await _pump(tester, _user('REFERRER', status: VerificationStatus.verified), lang: Lang.en, goTo: '/opportunities/7');
-    expect(find.text(_dicts.en['opp.chooseReferrer']!), findsOneWidget);
+    await _pump(
+      tester,
+      _user('REFERRER', status: VerificationStatus.verified),
+      lang: Lang.en,
+      goTo: '/opportunities/7',
+    );
+    expect(tester.widget<OpportunityDetailScreen>(find.byType(OpportunityDetailScreen)).id, 7);
     expect(find.byType(NavigationBar), findsNothing);
   });
 

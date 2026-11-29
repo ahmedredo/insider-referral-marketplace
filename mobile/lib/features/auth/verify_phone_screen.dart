@@ -139,7 +139,9 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
           const SizedBox(height: 8),
           Text(t.t(_sentAt == null ? 'auth.phoneText' : 'm.otp.sentTo'), textAlign: TextAlign.center),
           const SizedBox(height: 4),
-          Center(child: Ltr(phone, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+          Center(
+            child: Ltr(phone, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          ),
           const SizedBox(height: 24),
           if (banner != null) ...[NoticeBanner(banner), const SizedBox(height: 16)],
           OtpField(
@@ -156,24 +158,21 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
             child: cooldown > 0
                 ? Padding(
                     padding: const EdgeInsetsDirectional.symmetric(vertical: 14),
-                    child: Text(t.t('m.otp.resendIn', {'s': t.number(cooldown)}),
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+                    child: Text(
+                      t.t('m.otp.resendIn', {'s': t.number(cooldown)}),
+                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                    ),
                   )
-                : TextButton(
-                    onPressed: _sending ? null : _send,
-                    child: Text(t.t(_sentAt == null ? 'auth.sendCode' : 'auth.resendCode')),
-                  ),
+                : TextButton(onPressed: _sending ? null : _send, child: Text(t.t(_sentAt == null ? 'auth.sendCode' : 'auth.resendCode'))),
           ),
           const SizedBox(height: 16),
           Text(t.t('m.otp.wrongNumber'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-          Center(child: TextButton(onPressed: () => confirmLogout(context, ref), child: Text(t.t('nav.logout')))),
+          Center(
+            child: TextButton(onPressed: () => confirmLogout(context, ref), child: Text(t.t('nav.logout'))),
+          ),
         ],
       ),
-      bottom: BusyButton(
-        label: t.t('auth.verify'),
-        busy: _verifying,
-        onPressed: _code.text.length == 6 ? () => _verify(_code.text) : null,
-      ),
+      bottom: BusyButton(label: t.t('auth.verify'), busy: _verifying, onPressed: _code.text.length == 6 ? () => _verify(_code.text) : null),
     );
   }
 }

@@ -58,15 +58,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).register(RegisterRequest(
-            email: _email.text.trim(),
-            password: _password.text,
-            role: _picked!,
-            fullName: _name.text.trim(),
-            phone: normalizeDigits(_phone.text.trim()),
-            linkedinUrl: _linkedin.text.trim(),
-            locale: ref.read(langProvider).name,
-          ));
+      await ref
+          .read(sessionProvider.notifier)
+          .register(
+            RegisterRequest(
+              email: _email.text.trim(),
+              password: _password.text,
+              role: _picked!,
+              fullName: _name.text.trim(),
+              phone: normalizeDigits(_phone.text.trim()),
+              linkedinUrl: _linkedin.text.trim(),
+              locale: ref.read(langProvider).name,
+            ),
+          );
       TextInput.finishAutofillContext();
       // signed in with an unverified phone: the router opens the OTP screen
     } catch (e) {
@@ -126,14 +130,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       bottom: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FilledButton(
-            onPressed: _picked == null ? null : () => setState(() => _detailsStep = true),
-            child: Text(t.t('m.auth.continue')),
-          ),
-          TextButton(
-            onPressed: () => context.go(Paths.login),
-            child: Text('${t.t('auth.haveAccount')} ${t.t('nav.login')}'),
-          ),
+          FilledButton(onPressed: _picked == null ? null : () => setState(() => _detailsStep = true), child: Text(t.t('m.auth.continue'))),
+          TextButton(onPressed: () => context.go(Paths.login), child: Text('${t.t('auth.haveAccount')} ${t.t('nav.login')}')),
         ],
       ),
     );

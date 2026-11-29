@@ -13,10 +13,10 @@ class SettingsAction extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => IconButton(
-        tooltip: ref.watch(i18nProvider).t('m.settings.title'),
-        icon: const Icon(Icons.settings_outlined),
-        onPressed: () => context.push(Paths.settings),
-      );
+    tooltip: ref.watch(i18nProvider).t('m.settings.title'),
+    icon: const Icon(Icons.settings_outlined),
+    onPressed: () => context.push(Paths.settings),
+  );
 }
 
 /// Labelled text field. Emails, phones and links are always typed left-to-right.
@@ -55,32 +55,32 @@ class AuthField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: 16),
-        child: TextFormField(
-          controller: controller,
-          validator: validator,
-          keyboardType: keyboardType,
-          autofillHints: autofillHints,
-          obscureText: obscure,
-          autocorrect: !(ltr || obscure),
-          enableSuggestions: !(ltr || obscure),
-          textDirection: ltr ? TextDirection.ltr : null,
-          inputFormatters: inputFormatters,
-          textInputAction: textInputAction,
-          onFieldSubmitted: onSubmitted,
-          onChanged: onChanged,
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: hint,
-            hintTextDirection: ltr ? TextDirection.ltr : null,
-            helperText: helper,
-            helperMaxLines: 3,
-            errorText: serverError,
-            errorMaxLines: 3,
-            suffixIcon: suffix,
-          ),
-        ),
-      );
+    padding: const EdgeInsetsDirectional.only(bottom: 16),
+    child: TextFormField(
+      controller: controller,
+      validator: validator,
+      keyboardType: keyboardType,
+      autofillHints: autofillHints,
+      obscureText: obscure,
+      autocorrect: !(ltr || obscure),
+      enableSuggestions: !(ltr || obscure),
+      textDirection: ltr ? TextDirection.ltr : null,
+      inputFormatters: inputFormatters,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onSubmitted,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        hintTextDirection: ltr ? TextDirection.ltr : null,
+        helperText: helper,
+        helperMaxLines: 3,
+        errorText: serverError,
+        errorMaxLines: 3,
+        suffixIcon: suffix,
+      ),
+    ),
+  );
 }
 
 /// Phone input: Arabic digits become ASCII; digits and a leading + only.
@@ -92,6 +92,9 @@ class PhoneFormatter extends TextInputFormatter {
     var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.length > 13) digits = digits.substring(0, 13);
     final text = '$plus$digits';
-    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
   }
 }

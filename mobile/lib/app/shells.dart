@@ -23,8 +23,7 @@ class _RoleShell extends ConsumerWidget {
         // tapping the current tab again goes back to its first page
         onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
         destinations: [
-          for (final d in destinations(t.t))
-            NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selected), label: d.label),
+          for (final d in destinations(t.t)) NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selected), label: d.label),
         ],
       ),
     );
@@ -38,14 +37,14 @@ class CandidateShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _RoleShell(
-        shell: shell,
-        destinations: (t) => [
-          (icon: Icons.work_outline, selected: Icons.work, label: t('nav.opportunities')),
-          (icon: Icons.assignment_outlined, selected: Icons.assignment, label: t('nav.myRequests')),
-          (icon: Icons.notifications_outlined, selected: Icons.notifications, label: t('nav.notifications')),
-          (icon: Icons.person_outline, selected: Icons.person, label: t('nav.profile')),
-        ],
-      );
+    shell: shell,
+    destinations: (t) => [
+      (icon: Icons.work_outline, selected: Icons.work, label: t('nav.opportunities')),
+      (icon: Icons.assignment_outlined, selected: Icons.assignment, label: t('nav.myRequests')),
+      (icon: Icons.notifications_outlined, selected: Icons.notifications, label: t('nav.notifications')),
+      (icon: Icons.person_outline, selected: Icons.person, label: t('nav.profile')),
+    ],
+  );
 }
 
 class ReferrerShell extends StatelessWidget {
@@ -55,13 +54,13 @@ class ReferrerShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _RoleShell(
-        shell: shell,
-        destinations: (t) => [
-          (icon: Icons.inbox_outlined, selected: Icons.inbox, label: t('m.nav.requests')),
-          (icon: Icons.local_offer_outlined, selected: Icons.local_offer, label: t('nav.myOffers')),
-          (icon: Icons.add_circle_outline, selected: Icons.add_circle, label: t('m.nav.post')),
-          (icon: Icons.notifications_outlined, selected: Icons.notifications, label: t('nav.notifications')),
-          (icon: Icons.person_outline, selected: Icons.person, label: t('nav.profile')),
-        ],
-      );
+    shell: shell,
+    destinations: (t) => [
+      (icon: Icons.inbox_outlined, selected: Icons.inbox, label: t('m.nav.requests')),
+      (icon: Icons.local_offer_outlined, selected: Icons.local_offer, label: t('nav.myOffers')),
+      (icon: Icons.add_circle_outline, selected: Icons.add_circle, label: t('m.nav.post')),
+      (icon: Icons.notifications_outlined, selected: Icons.notifications, label: t('nav.notifications')),
+      (icon: Icons.person_outline, selected: Icons.person, label: t('nav.profile')),
+    ],
+  );
 }

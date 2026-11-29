@@ -28,7 +28,10 @@ class DigitsOnlyFormatter extends TextInputFormatter {
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
     var digits = normalizeDigits(newValue.text).replaceAll(RegExp(r'[^0-9]'), '');
     if (max != null && digits.length > max!) digits = digits.substring(0, max);
-    return TextEditingValue(text: digits, selection: TextSelection.collapsed(offset: digits.length));
+    return TextEditingValue(
+      text: digits,
+      selection: TextSelection.collapsed(offset: digits.length),
+    );
   }
 }
 
@@ -71,13 +74,11 @@ final _linkedin = RegExp(r'^(https?://)?([a-z]{2,3}\.)?linkedin\.com/in/[^/\s]+/
 
 String? validateRequired(String? v, I18n t) => (v ?? '').trim().isEmpty ? t.t('m.val.required') : null;
 
-String? validateEmail(String? v, I18n t) =>
-    validateRequired(v, t) ?? (_email.hasMatch(v!.trim()) ? null : t.t('m.val.email'));
+String? validateEmail(String? v, I18n t) => validateRequired(v, t) ?? (_email.hasMatch(v!.trim()) ? null : t.t('m.val.email'));
 
 String? validatePassword(String? v, I18n t) => (v ?? '').length < 8 ? t.t('m.val.password') : null;
 
 String? validatePhone(String? v, I18n t) =>
     validateRequired(v, t) ?? (_egMobile.hasMatch(normalizeDigits(v!).replaceAll(RegExp(r'[\s-]'), '')) ? null : t.t('m.val.phone'));
 
-String? validateLinkedin(String? v, I18n t) =>
-    validateRequired(v, t) ?? (_linkedin.hasMatch(v!.trim()) ? null : t.t('m.val.linkedinUrl'));
+String? validateLinkedin(String? v, I18n t) => validateRequired(v, t) ?? (_linkedin.hasMatch(v!.trim()) ? null : t.t('m.val.linkedinUrl'));

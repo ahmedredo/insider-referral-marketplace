@@ -46,11 +46,11 @@ class AppColors extends ThemeExtension<AppColors> {
   );
 
   (Color fg, Color bg) tone(Tone t) => switch (t) {
-        Tone.good => (good, goodSoft),
-        Tone.bad => (bad, badSoft),
-        Tone.info => (info, infoSoft),
-        Tone.muted => (muted, mutedSoft),
-      };
+    Tone.good => (good, goodSoft),
+    Tone.bad => (bad, badSoft),
+    Tone.info => (info, infoSoft),
+    Tone.muted => (muted, mutedSoft),
+  };
 
   @override
   AppColors copyWith() => this;
@@ -92,10 +92,16 @@ ThemeData buildTheme(Brightness brightness, Lang lang, {bool fonts = true}) {
     ),
     inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(borderRadius: radius)),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: const Size(64, 48), shape: const RoundedRectangleBorder(borderRadius: radius)),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 48),
+        shape: const RoundedRectangleBorder(borderRadius: radius),
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48), shape: const RoundedRectangleBorder(borderRadius: radius)),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(64, 48),
+        shape: const RoundedRectangleBorder(borderRadius: radius),
+      ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
     bottomSheetTheme: const BottomSheetThemeData(showDragHandle: true),

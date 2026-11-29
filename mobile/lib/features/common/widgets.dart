@@ -14,16 +14,15 @@ class StatusChip extends ConsumerWidget {
   final RequestStatus status;
 
   static Tone toneOf(RequestStatus s) => switch (s) {
-        RequestStatus.requested || RequestStatus.underReview => Tone.info,
-        RequestStatus.accepted ||
-        RequestStatus.referred ||
-        RequestStatus.interviewScheduled ||
-        RequestStatus.paid ||
-        RequestStatus.completed =>
-          Tone.good,
-        RequestStatus.rejected => Tone.bad,
-        _ => Tone.muted,
-      };
+    RequestStatus.requested || RequestStatus.underReview => Tone.info,
+    RequestStatus.accepted ||
+    RequestStatus.referred ||
+    RequestStatus.interviewScheduled ||
+    RequestStatus.paid ||
+    RequestStatus.completed => Tone.good,
+    RequestStatus.rejected => Tone.bad,
+    _ => Tone.muted,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,7 +43,10 @@ class ToneChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-      child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w600)),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }
@@ -60,8 +62,10 @@ class Ltr extends StatelessWidget {
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) =>
-      Directionality(textDirection: TextDirection.ltr, child: Text(text, style: style, textDirection: TextDirection.ltr));
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Text(text, style: style, textDirection: TextDirection.ltr),
+  );
 }
 
 /// Friendly empty / error / coming-soon state with at most one action.
@@ -140,10 +144,10 @@ class Skeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(color: context.colors.mutedSoft, borderRadius: BorderRadius.circular(radius)),
-      );
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: context.colors.mutedSoft, borderRadius: BorderRadius.circular(radius)),
+  );
 }
 
 /// A stack of skeleton cards for list and detail pages.
@@ -155,17 +159,17 @@ class SkeletonList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Semantics(
-        label: ref.watch(i18nProvider).t('common.loading'),
-        child: ExcludeSemantics(
-          child: ListView.separated(
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsetsDirectional.all(16),
-            itemCount: count,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, _) => Skeleton(height: cardHeight, radius: 12),
-          ),
-        ),
-      );
+    label: ref.watch(i18nProvider).t('common.loading'),
+    child: ExcludeSemantics(
+      child: ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsetsDirectional.all(16),
+        itemCount: count,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (_, _) => Skeleton(height: cardHeight, radius: 12),
+      ),
+    ),
+  );
 }
 
 /// Error state: the translated message and a Retry button.
@@ -209,7 +213,9 @@ class NoticeBanner extends StatelessWidget {
           children: [
             Icon(icon ?? (tone == Tone.bad ? Icons.error_outline : Icons.info_outline), color: fg, size: 20),
             const SizedBox(width: 8),
-            Expanded(child: Text(text, style: TextStyle(color: fg))),
+            Expanded(
+              child: Text(text, style: TextStyle(color: fg)),
+            ),
           ],
         ),
       ),
@@ -227,12 +233,7 @@ class BusyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilledButton(
-        onPressed: busy ? null : onPressed,
-        child: busy
-            ? SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.5, semanticsLabel: label),
-              )
-            : Text(label),
-      );
+    onPressed: busy ? null : onPressed,
+    child: busy ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5, semanticsLabel: label)) : Text(label),
+  );
 }

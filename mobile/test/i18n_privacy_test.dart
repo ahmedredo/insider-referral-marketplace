@@ -34,11 +34,15 @@ void main() {
       }
     });
 
-    test('generated files are up to date with the web dictionaries', () {
-      final result = Process.runSync('node', ['tool/sync_i18n.js']);
-      expect(result.exitCode, 0, reason: '${result.stderr}');
-      expect(dicts.ar, _read('ar.json'), reason: 'run node tool/sync_i18n.js and commit the result');
-    }, skip: Process.runSync('node', ['--version']).exitCode != 0 ? 'node not installed' : null);
+    test(
+      'generated files are up to date with the web dictionaries',
+      () {
+        final result = Process.runSync('node', ['tool/sync_i18n.js']);
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(dicts.ar, _read('ar.json'), reason: 'run node tool/sync_i18n.js and commit the result');
+      },
+      skip: Process.runSync('node', ['--version']).exitCode != 0 ? 'node not installed' : null,
+    );
 
     test('parameters, fallback and direction', () {
       expect(en.t('opp.remaining', {'n': 3}), '3 spots left');
@@ -58,12 +62,12 @@ void main() {
 
   group('privacy', () {
     PublicReferrer referrer({required bool anonymous}) => PublicReferrer.fromJson({
-          'displayName': 'Mona Ali',
-          'anonymous': anonymous,
-          'roleTitle': 'Backend Engineer',
-          'photoFileId': 9,
-          'linkedinUrl': 'https://www.linkedin.com/in/mona',
-        });
+      'displayName': 'Mona Ali',
+      'anonymous': anonymous,
+      'roleTitle': 'Backend Engineer',
+      'photoFileId': 9,
+      'linkedinUrl': 'https://www.linkedin.com/in/mona',
+    });
 
     test('anonymous referrers never show name, photo or LinkedIn, even if the server sent them', () {
       final r = referrer(anonymous: true);
@@ -111,6 +115,17 @@ void main() {
       });
       expect(n.link, '/requests/42');
       expect(n.read, isFalse);
+    });
+
+    test('signed file URLs: absolute kept, dev paths resolved against the API host', () {
+      expect(
+        AppConfig.resolveFileUrl('https://s3.example.com/b/k?sig=1', 'http://10.0.2.2:8090').toString(),
+        'https://s3.example.com/b/k?sig=1',
+      );
+      expect(
+        AppConfig.resolveFileUrl('/dev-files?key=cv%2F1.pdf', 'http://10.0.2.2:8090').toString(),
+        'http://10.0.2.2:8090/dev-files?key=cv%2F1.pdf',
+      );
     });
 
     test('websocket url follows the API base', () {

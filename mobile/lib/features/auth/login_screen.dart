@@ -101,10 +101,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           BusyButton(label: t.t('nav.login'), busy: _busy, onPressed: _submit),
-          TextButton(
-            onPressed: () => context.go(Paths.register),
-            child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}'),
-          ),
+          TextButton(onPressed: () => context.go(Paths.register), child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}')),
         ],
       ),
     );

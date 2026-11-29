@@ -44,6 +44,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   url_launcher: ^6.3.3
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:

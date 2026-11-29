@@ -26,9 +26,13 @@ Debug Android builds allow plain HTTP only to `10.0.2.2`, `localhost` and `127.0
 ```bash
 flutter analyze
 flutter test
-# auth + verification calls against a running dev backend (reads the OTP from its log; uses the dev admin)
-dart run tool/smoke_auth.dart ../backend/backend.log http://localhost:8090
+# the app's Api class against a running dev backend (reads the OTP from its log; uses the dev admin)
+dart run tool/smoke_auth.dart ../backend/backend.log http://localhost:8090        # sign-up, tokens, OTP, verification
+dart run tool/smoke_candidate.dart ../backend/backend.log http://localhost:8090   # browse, offers, CV, request, interests
 ```
+
+Signed file URLs: production returns absolute S3 URLs; the dev server returns `/dev-files?key=…`, which the app
+resolves against `API_BASE` (`AppConfig.resolveFileUrl`).
 
 ## Layout
 

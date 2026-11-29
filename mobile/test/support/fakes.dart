@@ -36,35 +36,32 @@ class FakeAdapter implements HttpClientAdapter {
 }
 
 Map<String, Object?> meJson({String role = 'CANDIDATE', bool phoneVerified = true}) => {
-      'id': 1,
-      'role': role,
-      'email': 'a@b.test',
-      'phoneVerified': phoneVerified,
-      'locale': 'ar',
-    };
+  'id': 1,
+  'role': role,
+  'email': 'a@b.test',
+  'phoneVerified': phoneVerified,
+  'locale': 'ar',
+};
 
 Me meFrom({String role = 'CANDIDATE', bool phoneVerified = true}) => Me.fromJson(meJson(role: role, phoneVerified: phoneVerified));
 
 /// Answers token refreshes (any refresh token is accepted) and delegates the rest.
 Handler withRefresh(Handler rest, {String role = 'CANDIDATE', bool phoneVerified = true}) => (o) async {
-      if (o.path.endsWith('/auth/refresh')) {
-        return (200, {...tokens('a-new', 'r-new', role: role), 'user': meJson(role: role, phoneVerified: phoneVerified)});
-      }
-      return rest(o);
-    };
+  if (o.path.endsWith('/auth/refresh')) {
+    return (200, {...tokens('a-new', 'r-new', role: role), 'user': meJson(role: role, phoneVerified: phoneVerified)});
+  }
+  return rest(o);
+};
 
 Map<String, Object?> tokens(String access, String refresh, {String role = 'CANDIDATE'}) => {
-      'accessToken': access,
-      'refreshToken': refresh,
-      'expiresIn': 900,
-      'user': meJson(role: role),
-    };
+  'accessToken': access,
+  'refreshToken': refresh,
+  'expiresIn': 900,
+  'user': meJson(role: role),
+};
 
 ProviderContainer container(FakeAdapter adapter, MemoryTokenStore store) {
-  final c = ProviderContainer(overrides: [
-    httpAdapterProvider.overrideWithValue(adapter),
-    tokenStoreProvider.overrideWithValue(store),
-  ]);
+  final c = ProviderContainer(overrides: [httpAdapterProvider.overrideWithValue(adapter), tokenStoreProvider.overrideWithValue(store)]);
   return c;
 }
 

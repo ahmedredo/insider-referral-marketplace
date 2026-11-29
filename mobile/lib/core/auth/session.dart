@@ -43,13 +43,15 @@ final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
 final httpAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
 
 final dioProvider = Provider<Dio>((ref) {
-  final dio = Dio(BaseOptions(
-    baseUrl: AppConfig.apiBase,
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 30),
-    // the backend returns the refresh token in the body (not a cookie) for mobile clients
-    headers: {'X-Client': 'mobile'},
-  ));
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: AppConfig.apiBase,
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 30),
+      // the backend returns the refresh token in the body (not a cookie) for mobile clients
+      headers: {'X-Client': 'mobile'},
+    ),
+  );
   final adapter = ref.watch(httpAdapterProvider);
   if (adapter != null) dio.httpClientAdapter = adapter;
   dio.interceptors.add(AuthInterceptor(dio, _LazyHooks(() => ref.read(sessionProvider.notifier))));
@@ -61,7 +63,12 @@ final apiProvider = Provider<Api>((ref) => Api(ref.watch(dioProvider)));
 final sessionProvider = NotifierProvider<SessionController, SessionState>(SessionController.new);
 
 /// Signed-in user, or null.
-final meProvider = Provider<Me?>((ref) => switch (ref.watch(sessionProvider)) { SignedIn(:final me) => me, _ => null });
+final meProvider = Provider<Me?>(
+  (ref) => switch (ref.watch(sessionProvider)) {
+    SignedIn(:final me) => me,
+    _ => null,
+  },
+);
 
 /// Owns the tokens. Access token in memory only; refresh token in [TokenStore].
 class SessionController extends Notifier<SessionState> implements TokenHooks {

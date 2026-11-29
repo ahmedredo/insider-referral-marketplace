@@ -17,10 +17,9 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final dicts = await Dictionaries.load(rootBundle);
 
-  final container = ProviderContainer(overrides: [
-    sharedPrefsProvider.overrideWithValue(prefs),
-    dictionariesProvider.overrideWithValue(dicts),
-  ]);
+  final container = ProviderContainer(
+    overrides: [sharedPrefsProvider.overrideWithValue(prefs), dictionariesProvider.overrideWithValue(dicts)],
+  );
   // reads the stored session; the splash screen shows until it's done
   unawaited(container.read(sessionProvider.notifier).restore());
 

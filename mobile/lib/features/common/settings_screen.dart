@@ -17,9 +17,9 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     Widget header(String key) => Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 16, 8),
-          child: Semantics(header: true, child: Text(t.t(key), style: theme.textTheme.titleSmall)),
-        );
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 16, 8),
+      child: Semantics(header: true, child: Text(t.t(key), style: theme.textTheme.titleSmall)),
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(t.t('m.settings.title'))),
@@ -71,6 +71,7 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
   final t = ref.read(i18nProvider);
   final ok = await showModalBottomSheet<bool>(
     context: context,
+    useRootNavigator: true,
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24),

@@ -6,8 +6,10 @@ import 'package:insider_referral/core/auth/session.dart';
 
 import 'support/fakes.dart';
 
-SignedIn signedIn({String role = 'CANDIDATE', bool phone = true, VerificationStatus? status}) =>
-    SignedIn(Me.fromJson(meJson(role: role, phoneVerified: phone)), referrerStatus: status);
+SignedIn signedIn({String role = 'CANDIDATE', bool phone = true, VerificationStatus? status}) => SignedIn(
+  Me.fromJson(meJson(role: role, phoneVerified: phone)),
+  referrerStatus: status,
+);
 
 void main() {
   String? go(AppRedirect r, SessionState s, String path, {bool seen = true}) => r(s, Uri.parse(path), onboardingSeen: seen);

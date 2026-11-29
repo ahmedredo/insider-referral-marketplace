@@ -27,9 +27,9 @@ class Api {
   static List<T> _l<T>(dynamic d, T Function(Json) f) => [for (final e in d as List) f(e as Json)];
 
   static Map<String, dynamic> _q(Map<String, Object?> m) => {
-        for (final e in m.entries)
-          if (e.value != null && e.value != '') e.key: e.value,
-      };
+    for (final e in m.entries)
+      if (e.value != null && e.value != '') e.key: e.value,
+  };
 
   // ---- auth (X-Client: mobile is a default header, so tokens come back in the body)
   Future<TokenResponse> register(RegisterRequest body) =>
@@ -46,20 +46,23 @@ class Api {
   Future<Me> me() => _call(_dio.get('$_b/me'), (d) => Me.fromJson(_j(d)));
 
   // ---- profiles
-  Future<CandidateProfile> getCandidateProfile() =>
-      _call(_dio.get('$_b/candidate/profile'), (d) => CandidateProfile.fromJson(_j(d)));
+  Future<CandidateProfile> getCandidateProfile() => _call(_dio.get('$_b/candidate/profile'), (d) => CandidateProfile.fromJson(_j(d)));
   Future<CandidateProfile> updateCandidateProfile({String? fullName, int? defaultCvFileId}) => _call(
-        _dio.put('$_b/candidate/profile', data: _q({'fullName': fullName, 'defaultCvFileId': defaultCvFileId})),
-        (d) => CandidateProfile.fromJson(_j(d)),
-      );
+    _dio.put('$_b/candidate/profile', data: _q({'fullName': fullName, 'defaultCvFileId': defaultCvFileId})),
+    (d) => CandidateProfile.fromJson(_j(d)),
+  );
   Future<List<Interest>> getInterests() => _call(_dio.get('$_b/candidate/interests'), (d) => _l(d, Interest.fromJson));
   Future<List<Interest>> replaceInterests(List<Interest> interests) => _call(
-        _dio.put('$_b/candidate/interests', data: {'interests': [for (final i in interests) i.toJson()]}),
-        (d) => _l(d, Interest.fromJson),
-      );
+    _dio.put(
+      '$_b/candidate/interests',
+      data: {
+        'interests': [for (final i in interests) i.toJson()],
+      },
+    ),
+    (d) => _l(d, Interest.fromJson),
+  );
   Future<PointsBalance> getPoints() => _call(_dio.get('$_b/candidate/points'), (d) => PointsBalance.fromJson(_j(d)));
-  Future<ReferrerProfile> getReferrerProfile() =>
-      _call(_dio.get('$_b/referrer/profile'), (d) => ReferrerProfile.fromJson(_j(d)));
+  Future<ReferrerProfile> getReferrerProfile() => _call(_dio.get('$_b/referrer/profile'), (d) => ReferrerProfile.fromJson(_j(d)));
   Future<ReferrerProfile> updateReferrerProfile(UpdateReferrerProfile body) =>
       _call(_dio.put('$_b/referrer/profile', data: body.toJson()), (d) => ReferrerProfile.fromJson(_j(d)));
   Future<PayoutPreview> payoutPreview({num? price}) =>
@@ -84,12 +87,11 @@ class Api {
   // ---- companies, verification
   Future<List<Company>> searchCompanies({String? q}) =>
       _call(_dio.get('$_b/companies', queryParameters: _q({'q': q})), (d) => _l(d, Company.fromJson));
-  Future<Verification> currentVerification() =>
-      _call(_dio.get('$_b/referrer/verification'), (d) => Verification.fromJson(_j(d)));
+  Future<Verification> currentVerification() => _call(_dio.get('$_b/referrer/verification'), (d) => Verification.fromJson(_j(d)));
   Future<Verification> startVerification(String companyName, String roleTitle) => _call(
-        _dio.post('$_b/referrer/verification', data: {'companyName': companyName, 'roleTitle': roleTitle}),
-        (d) => Verification.fromJson(_j(d)),
-      );
+    _dio.post('$_b/referrer/verification', data: {'companyName': companyName, 'roleTitle': roleTitle}),
+    (d) => Verification.fromJson(_j(d)),
+  );
 
   // ---- opportunities & offers
   Future<Page<Opportunity>> searchOpportunities({
@@ -100,19 +102,21 @@ class Api {
     String? location,
     int page = 0,
     int size = 20,
-  }) =>
-      _call(
-        _dio.get('$_b/opportunities', queryParameters: _q({
-          'q': q,
-          'companyId': companyId,
-          'roleCategory': roleCategory,
-          'seniority': seniority,
-          'location': location,
-          'page': page,
-          'size': size,
-        })),
-        (d) => Page.fromJson(_j(d), Opportunity.fromJson),
-      );
+  }) => _call(
+    _dio.get(
+      '$_b/opportunities',
+      queryParameters: _q({
+        'q': q,
+        'companyId': companyId,
+        'roleCategory': roleCategory,
+        'seniority': seniority,
+        'location': location,
+        'page': page,
+        'size': size,
+      }),
+    ),
+    (d) => Page.fromJson(_j(d), Opportunity.fromJson),
+  );
   Future<Opportunity> createOpportunity(CreateOpportunity body) =>
       _call(_dio.post('$_b/opportunities', data: body.toJson()), (d) => Opportunity.fromJson(_j(d)));
   Future<Opportunity> getOpportunity(int id) => _call(_dio.get('$_b/opportunities/$id'), (d) => Opportunity.fromJson(_j(d)));
@@ -120,9 +124,9 @@ class Api {
   Future<List<OfferCard>> listOffers(int opportunityId) =>
       _call(_dio.get('$_b/opportunities/$opportunityId/offers'), (d) => _l(d, OfferCard.fromJson));
   Future<OfferCard> joinOpportunity(int opportunityId, {num? price, required int capacity}) => _call(
-        _dio.post('$_b/opportunities/$opportunityId/offers', data: _q({'price': price, 'capacity': capacity})),
-        (d) => OfferCard.fromJson(_j(d)),
-      );
+    _dio.post('$_b/opportunities/$opportunityId/offers', data: _q({'price': price, 'capacity': capacity})),
+    (d) => OfferCard.fromJson(_j(d)),
+  );
   Future<List<MyOffer>> myOffers() => _call(_dio.get('$_b/referrer/offers'), (d) => _l(d, MyOffer.fromJson));
   Future<OfferCard> updateOffer(int offerId, {num? price, int? capacity}) =>
       _call(_dio.patch('$_b/offers/$offerId', data: _q({'price': price, 'capacity': capacity})), (d) => OfferCard.fromJson(_j(d)));
@@ -131,18 +135,20 @@ class Api {
 
   // ---- requests
   Future<List<RequestView>> listRequests({List<RequestStatus>? status, int page = 0, int size = 50}) => _call(
-        _dio.get('$_b/requests', queryParameters: _q({
-          'status': status == null || status.isEmpty ? null : [for (final s in status) s.wire],
-          'page': page,
-          'size': size,
-        })),
-        (d) => _l(d, RequestView.fromJson),
-      );
+    _dio.get(
+      '$_b/requests',
+      queryParameters: _q({
+        'status': status == null || status.isEmpty ? null : [for (final s in status) s.wire],
+        'page': page,
+        'size': size,
+      }),
+    ),
+    (d) => _l(d, RequestView.fromJson),
+  );
   Future<RequestView> createRequest(CreateRequest body) =>
       _call(_dio.post('$_b/requests', data: body.toJson()), (d) => RequestView.fromJson(_j(d)));
   Future<RequestView> getRequest(int id) => _call(_dio.get('$_b/requests/$id'), (d) => RequestView.fromJson(_j(d)));
-  Future<List<HistoryEntry>> requestHistory(int id) =>
-      _call(_dio.get('$_b/requests/$id/history'), (d) => _l(d, HistoryEntry.fromJson));
+  Future<List<HistoryEntry>> requestHistory(int id) => _call(_dio.get('$_b/requests/$id/history'), (d) => _l(d, HistoryEntry.fromJson));
   Future<RequestView> openRequest(int id) => _request(_dio.post('$_b/requests/$id/open'));
   Future<RequestView> acceptRequest(int id) => _request(_dio.post('$_b/requests/$id/accept'));
   Future<RequestView> rejectRequest(int id, RejectionReason reason, {String? feedback}) =>
@@ -157,10 +163,8 @@ class Api {
   Future<RequestView> _request(Future<Response<dynamic>> r) => _call(r, (d) => RequestView.fromJson(_j(d)));
 
   // ---- notifications & devices
-  Future<List<AppNotification>> listNotifications({int page = 0, int size = 30}) => _call(
-        _dio.get('$_b/notifications', queryParameters: {'page': page, 'size': size}),
-        (d) => _l(d, AppNotification.fromJson),
-      );
+  Future<List<AppNotification>> listNotifications({int page = 0, int size = 30}) =>
+      _call(_dio.get('$_b/notifications', queryParameters: {'page': page, 'size': size}), (d) => _l(d, AppNotification.fromJson));
   Future<int> unreadCount() => _call(_dio.get('$_b/notifications/unread-count'), (d) => ((d as Json)['count'] as num? ?? 0).toInt());
   Future<void> markNotificationRead(int id) => _void(_dio.post('$_b/notifications/$id/read'));
   Future<void> markAllNotificationsRead() => _void(_dio.post('$_b/notifications/read-all'));
@@ -169,21 +173,17 @@ class Api {
   Future<void> unregisterDevice(String token) => _void(_dio.delete('$_b/devices/${Uri.encodeComponent(token)}'));
 
   // ---- chat & proofs
-  Future<List<ChatMessage>> listChat(int requestId, {int? afterId}) => _call(
-        _dio.get('$_b/requests/$requestId/chat', queryParameters: _q({'afterId': afterId})),
-        (d) => _l(d, ChatMessage.fromJson),
-      );
+  Future<List<ChatMessage>> listChat(int requestId, {int? afterId}) =>
+      _call(_dio.get('$_b/requests/$requestId/chat', queryParameters: _q({'afterId': afterId})), (d) => _l(d, ChatMessage.fromJson));
   Future<ChatMessage> sendChat(int requestId, {String? body, int? attachmentFileId}) => _call(
-        _dio.post('$_b/requests/$requestId/chat', data: _q({'body': body, 'attachmentFileId': attachmentFileId})),
-        (d) => ChatMessage.fromJson(_j(d)),
-      );
+    _dio.post('$_b/requests/$requestId/chat', data: _q({'body': body, 'attachmentFileId': attachmentFileId})),
+    (d) => ChatMessage.fromJson(_j(d)),
+  );
   Future<List<Proof>> listProofs(int requestId) => _call(_dio.get('$_b/requests/$requestId/proofs'), (d) => _l(d, Proof.fromJson));
 
   /// Only REFERRAL and INTERVIEW proofs go through here; payment/commission proofs have their own calls.
-  Future<Proof> addProof(int requestId, ProofType type, int fileId) => _call(
-        _dio.post('$_b/requests/$requestId/proofs', data: {'type': type.wire, 'fileId': fileId}),
-        (d) => Proof.fromJson(_j(d)),
-      );
+  Future<Proof> addProof(int requestId, ProofType type, int fileId) =>
+      _call(_dio.post('$_b/requests/$requestId/proofs', data: {'type': type.wire, 'fileId': fileId}), (d) => Proof.fromJson(_j(d)));
 
   // ---- payments
   Future<Payment> getPayment(int requestId) => _payment(_dio.get('$_b/requests/$requestId/payment'));
@@ -198,24 +198,18 @@ class Api {
   Future<Payment> _payment(Future<Response<dynamic>> r) => _call(r, (d) => Payment.fromJson(_j(d)));
 
   // ---- reports & ratings
-  Future<Report> createReport(int requestId, ReportReason reason, String description, {List<int> attachmentFileIds = const []}) =>
-      _call(
-        _dio.post('$_b/requests/$requestId/reports', data: {
-          'reason': reason.wire,
-          'description': description,
-          'attachmentFileIds': attachmentFileIds,
-        }),
-        (d) => Report.fromJson(_j(d)),
-      );
-  Future<Report> disputeInterview(int requestId, {String? description}) => _call(
-        _dio.post('$_b/requests/$requestId/interview/dispute', data: _q({'description': description})),
-        (d) => Report.fromJson(_j(d)),
-      );
+  Future<Report> createReport(int requestId, ReportReason reason, String description, {List<int> attachmentFileIds = const []}) => _call(
+    _dio.post(
+      '$_b/requests/$requestId/reports',
+      data: {'reason': reason.wire, 'description': description, 'attachmentFileIds': attachmentFileIds},
+    ),
+    (d) => Report.fromJson(_j(d)),
+  );
+  Future<Report> disputeInterview(int requestId, {String? description}) =>
+      _call(_dio.post('$_b/requests/$requestId/interview/dispute', data: _q({'description': description})), (d) => Report.fromJson(_j(d)));
   Future<Rating> myRating(int requestId) => _call(_dio.get('$_b/requests/$requestId/rating'), (d) => Rating.fromJson(_j(d)));
-  Future<Rating> rate(int requestId, int stars, {String? comment}) => _call(
-        _dio.post('$_b/requests/$requestId/rating', data: _q({'stars': stars, 'comment': comment})),
-        (d) => Rating.fromJson(_j(d)),
-      );
+  Future<Rating> rate(int requestId, int stars, {String? comment}) =>
+      _call(_dio.post('$_b/requests/$requestId/rating', data: _q({'stars': stars, 'comment': comment})), (d) => Rating.fromJson(_j(d)));
 }
 
 /// Request option: never answer a 401 on this call with a token refresh.

@@ -118,15 +118,17 @@ void main() {
 
   testWidgets('OTP: wrong code shows an error, right code verifies and candidates go to their profile', (tester) async {
     var verified = false;
-    final adapter = FakeAdapter(withRefresh(phoneVerified: false, (o) async {
-      if (o.path.endsWith('/auth/phone/otp')) return (202, null);
-      if (o.path.endsWith('/auth/phone/verify')) {
-        if ((o.data as Map)['code'] != '123456') return (400, {'code': 'OTP_INVALID', 'message': 'Wrong code'});
-        verified = true;
-        return (200, meJson());
-      }
-      return (404, null);
-    }));
+    final adapter = FakeAdapter(
+      withRefresh(phoneVerified: false, (o) async {
+        if (o.path.endsWith('/auth/phone/otp')) return (202, null);
+        if (o.path.endsWith('/auth/phone/verify')) {
+          if ((o.data as Map)['code'] != '123456') return (400, {'code': 'OTP_INVALID', 'message': 'Wrong code'});
+          verified = true;
+          return (200, meJson());
+        }
+        return (404, null);
+      }),
+    );
     final c = await pumpApp(tester, adapter: adapter, store: signedInStore(phoneVerified: false));
     expect(loc(c), '/verify-phone');
     expect(adapter.count('/auth/phone/otp'), 1);

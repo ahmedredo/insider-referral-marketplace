@@ -29,16 +29,25 @@ Future<ProviderContainer> pumpApp(
   bool onboardingSeen = true,
   Map<String, Object> prefs = const {},
   bool settle = true,
+  List<Override> overrides = const [],
 }) async {
+  // a tall phone-width screen, so whole pages and sheets are built without scrolling
+  tester.view
+    ..physicalSize = const Size(412, 1600)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({'lang': lang.name, 'onboardingSeen': onboardingSeen, ...prefs});
   final sp = await SharedPreferences.getInstance();
-  final c = ProviderContainer(overrides: [
-    sharedPrefsProvider.overrideWithValue(sp),
-    dictionariesProvider.overrideWithValue(testDicts),
-    useGoogleFontsProvider.overrideWithValue(false),
-    httpAdapterProvider.overrideWithValue(adapter),
-    tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
-  ]);
+  final c = ProviderContainer(
+    overrides: [
+      ...overrides,
+      sharedPrefsProvider.overrideWithValue(sp),
+      dictionariesProvider.overrideWithValue(testDicts),
+      useGoogleFontsProvider.overrideWithValue(false),
+      httpAdapterProvider.overrideWithValue(adapter),
+      tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
+    ],
+  );
   addTearDown(c.dispose);
   await c.read(sessionProvider.notifier).restore();
   await tester.pumpWidget(UncontrolledProviderScope(container: c, child: const App()));

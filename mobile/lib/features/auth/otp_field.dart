@@ -111,11 +111,7 @@ class _OtpFieldState extends State<OtpField> {
                     enableSuggestions: false,
                     autocorrect: false,
                     style: const TextStyle(color: Colors.transparent, fontSize: 1),
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      counterText: '',
-                      contentPadding: EdgeInsets.zero,
-                    ),
+                    decoration: const InputDecoration(border: InputBorder.none, counterText: '', contentPadding: EdgeInsets.zero),
                   ),
                 ),
               ),
@@ -127,7 +123,11 @@ class _OtpFieldState extends State<OtpField> {
             padding: const EdgeInsetsDirectional.only(top: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text(widget.errorText!, textAlign: TextAlign.center, style: TextStyle(color: scheme.error)),
+              child: Text(
+                widget.errorText!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.error),
+              ),
             ),
           ),
       ],

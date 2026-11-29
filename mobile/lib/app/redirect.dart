@@ -41,7 +41,8 @@ class AppRedirect {
         }
 
         final candidate = me.role == Role.candidate;
-        final wrongRole = (loc.startsWith('/candidate/') && !candidate) ||
+        final wrongRole =
+            (loc.startsWith('/candidate/') && !candidate) ||
             (loc.startsWith('/referrer/') && candidate) ||
             (loc == Paths.opportunities && !candidate); // the browse tab lives in the candidate shell
         if (wrongRole) return homeFor(session);

@@ -29,9 +29,9 @@ String? _str(Object? v) => v == null ? null : '$v';
 List<T> _list<T>(Object? v, T Function(Json) f) => [for (final e in (v as List? ?? const [])) f(e as Json)];
 
 Json _compact(Json m) => {
-      for (final e in m.entries)
-        if (e.value != null) e.key: e.value,
-    };
+  for (final e in m.entries)
+    if (e.value != null) e.key: e.value,
+};
 
 // ---------------------------------------------------------------- enums
 
@@ -113,24 +113,24 @@ class Me {
   final String locale;
 
   factory Me.fromJson(Json j) => Me(
-        id: _int(j['id']),
-        role: _enum(Role.values, j['role'], Role.candidate),
-        email: '${j['email'] ?? ''}',
-        phone: _str(j['phone']),
-        phoneVerified: j['phoneVerified'] == true,
-        linkedinUrl: _str(j['linkedinUrl']),
-        locale: '${j['locale'] ?? 'ar'}',
-      );
+    id: _int(j['id']),
+    role: _enum(Role.values, j['role'], Role.candidate),
+    email: '${j['email'] ?? ''}',
+    phone: _str(j['phone']),
+    phoneVerified: j['phoneVerified'] == true,
+    linkedinUrl: _str(j['linkedinUrl']),
+    locale: '${j['locale'] ?? 'ar'}',
+  );
 
   Json toJson() => _compact({
-        'id': id,
-        'role': role.wire,
-        'email': email,
-        'phone': phone,
-        'phoneVerified': phoneVerified,
-        'linkedinUrl': linkedinUrl,
-        'locale': locale,
-      });
+    'id': id,
+    'role': role.wire,
+    'email': email,
+    'phone': phone,
+    'phoneVerified': phoneVerified,
+    'linkedinUrl': linkedinUrl,
+    'locale': locale,
+  });
 }
 
 class TokenResponse {
@@ -144,11 +144,11 @@ class TokenResponse {
   final Me user;
 
   factory TokenResponse.fromJson(Json j) => TokenResponse(
-        accessToken: '${j['accessToken']}',
-        refreshToken: _str(j['refreshToken']),
-        expiresIn: _int(j['expiresIn']),
-        user: Me.fromJson(j['user'] as Json),
-      );
+    accessToken: '${j['accessToken']}',
+    refreshToken: _str(j['refreshToken']),
+    expiresIn: _int(j['expiresIn']),
+    user: Me.fromJson(j['user'] as Json),
+  );
 }
 
 class RegisterRequest {
@@ -167,14 +167,14 @@ class RegisterRequest {
   final String? locale;
 
   Json toJson() => _compact({
-        'email': email,
-        'password': password,
-        'role': role.wire,
-        'fullName': fullName,
-        'phone': phone,
-        'linkedinUrl': linkedinUrl,
-        'locale': locale,
-      });
+    'email': email,
+    'password': password,
+    'role': role.wire,
+    'fullName': fullName,
+    'phone': phone,
+    'linkedinUrl': linkedinUrl,
+    'locale': locale,
+  });
 }
 
 // ---------------------------------------------------------------- profiles
@@ -188,11 +188,11 @@ class CandidateProfile {
   final int pointsBalance;
 
   factory CandidateProfile.fromJson(Json j) => CandidateProfile(
-        userId: _int(j['userId']),
-        fullName: '${j['fullName'] ?? ''}',
-        defaultCvFileId: _intN(j['defaultCvFileId']),
-        pointsBalance: _int(j['pointsBalance']),
-      );
+    userId: _int(j['userId']),
+    fullName: '${j['fullName'] ?? ''}',
+    defaultCvFileId: _intN(j['defaultCvFileId']),
+    pointsBalance: _int(j['pointsBalance']),
+  );
 }
 
 class Interest {
@@ -204,11 +204,11 @@ class Interest {
   final String? location;
 
   factory Interest.fromJson(Json j) => Interest(
-        roleCategory: _str(j['roleCategory']),
-        companyId: _intN(j['companyId']),
-        seniority: _str(j['seniority']),
-        location: _str(j['location']),
-      );
+    roleCategory: _str(j['roleCategory']),
+    companyId: _intN(j['companyId']),
+    seniority: _str(j['seniority']),
+    location: _str(j['location']),
+  );
 
   Json toJson() => _compact({'roleCategory': roleCategory, 'companyId': companyId, 'seniority': seniority, 'location': location});
 }
@@ -220,11 +220,8 @@ class PointsBalance {
   final int dailyAllowance;
   final DateTime? nextResetAt;
 
-  factory PointsBalance.fromJson(Json j) => PointsBalance(
-        balance: _int(j['balance']),
-        dailyAllowance: _int(j['dailyAllowance']),
-        nextResetAt: _dt(j['nextResetAt']),
-      );
+  factory PointsBalance.fromJson(Json j) =>
+      PointsBalance(balance: _int(j['balance']), dailyAllowance: _int(j['dailyAllowance']), nextResetAt: _dt(j['nextResetAt']));
 }
 
 class ReferrerStats {
@@ -336,18 +333,18 @@ class ReferrerProfile {
   bool get verified => verificationStatus == VerificationStatus.verified;
 
   factory ReferrerProfile.fromJson(Json j) => ReferrerProfile(
-        userId: _int(j['userId']),
-        fullName: '${j['fullName'] ?? ''}',
-        photoFileId: _intN(j['photoFileId']),
-        companyId: _intN(j['companyId']),
-        companyName: _str(j['companyName']),
-        roleTitle: _str(j['roleTitle']),
-        displayMode: _enum(DisplayMode.values, j['displayMode'], DisplayMode.anonymous),
-        verificationStatus: _enum(VerificationStatus.values, j['verificationStatus'], VerificationStatus.unverified),
-        payoutMode: _enum(PayoutMode.values, j['payoutMode'], PayoutMode.direct),
-        instapayNumber: _str(j['instapayNumber']),
-        stats: ReferrerStats.fromJson(j['stats'] as Json?),
-      );
+    userId: _int(j['userId']),
+    fullName: '${j['fullName'] ?? ''}',
+    photoFileId: _intN(j['photoFileId']),
+    companyId: _intN(j['companyId']),
+    companyName: _str(j['companyName']),
+    roleTitle: _str(j['roleTitle']),
+    displayMode: _enum(DisplayMode.values, j['displayMode'], DisplayMode.anonymous),
+    verificationStatus: _enum(VerificationStatus.values, j['verificationStatus'], VerificationStatus.unverified),
+    payoutMode: _enum(PayoutMode.values, j['payoutMode'], PayoutMode.direct),
+    instapayNumber: _str(j['instapayNumber']),
+    stats: ReferrerStats.fromJson(j['stats'] as Json?),
+  );
 }
 
 class UpdateReferrerProfile {
@@ -359,12 +356,12 @@ class UpdateReferrerProfile {
   final PayoutMode? payoutMode;
 
   Json toJson() => _compact({
-        'fullName': fullName,
-        'photoFileId': photoFileId,
-        'displayMode': displayMode?.wire,
-        'payoutMode': payoutMode?.wire,
-        'instapayNumber': instapayNumber,
-      });
+    'fullName': fullName,
+    'photoFileId': photoFileId,
+    'displayMode': displayMode?.wire,
+    'payoutMode': payoutMode?.wire,
+    'instapayNumber': instapayNumber,
+  });
 }
 
 class PayoutPreview {
@@ -379,12 +376,12 @@ class PayoutPreview {
   final double price, directCommissionPct, directNet, platformCommissionPct, platformNet;
 
   factory PayoutPreview.fromJson(Json j) => PayoutPreview(
-        price: _num(j['price']),
-        directCommissionPct: _num(j['directCommissionPct']),
-        directNet: _num(j['directNet']),
-        platformCommissionPct: _num(j['platformCommissionPct']),
-        platformNet: _num(j['platformNet']),
-      );
+    price: _num(j['price']),
+    directCommissionPct: _num(j['directCommissionPct']),
+    directNet: _num(j['directNet']),
+    platformCommissionPct: _num(j['platformCommissionPct']),
+    platformNet: _num(j['platformNet']),
+  );
 }
 
 // ---------------------------------------------------------------- files, companies, verification
@@ -398,12 +395,12 @@ class FileInfo {
   final int size;
 
   factory FileInfo.fromJson(Json j) => FileInfo(
-        id: _int(j['id']),
-        purpose: _enum(FilePurpose.values, j['purpose'], FilePurpose.proof),
-        originalName: '${j['originalName'] ?? ''}',
-        mime: '${j['mime'] ?? ''}',
-        size: _int(j['size']),
-      );
+    id: _int(j['id']),
+    purpose: _enum(FilePurpose.values, j['purpose'], FilePurpose.proof),
+    originalName: '${j['originalName'] ?? ''}',
+    mime: '${j['mime'] ?? ''}',
+    size: _int(j['size']),
+  );
 }
 
 class DownloadUrl {
@@ -450,18 +447,18 @@ class Verification {
   final bool expired;
 
   factory Verification.fromJson(Json j) => Verification(
-        id: _int(j['id']),
-        status: _enum(VerificationCodeStatus.values, j['status'], VerificationCodeStatus.pending),
-        otp: _str(j['otp']),
-        platformLinkedinUrl: '${j['platformLinkedinUrl'] ?? ''}',
-        linkedinUrl: _str(j['linkedinUrl']),
-        companyName: _str(j['companyName']),
-        roleTitle: _str(j['roleTitle']),
-        expiresAt: _dt(j['expiresAt']),
-        expired: j['expired'] == true,
-        reason: _str(j['reason']),
-        createdAt: _dt(j['createdAt']),
-      );
+    id: _int(j['id']),
+    status: _enum(VerificationCodeStatus.values, j['status'], VerificationCodeStatus.pending),
+    otp: _str(j['otp']),
+    platformLinkedinUrl: '${j['platformLinkedinUrl'] ?? ''}',
+    linkedinUrl: _str(j['linkedinUrl']),
+    companyName: _str(j['companyName']),
+    roleTitle: _str(j['roleTitle']),
+    expiresAt: _dt(j['expiresAt']),
+    expired: j['expired'] == true,
+    reason: _str(j['reason']),
+    createdAt: _dt(j['createdAt']),
+  );
 }
 
 // ---------------------------------------------------------------- opportunities & offers
@@ -485,16 +482,16 @@ class CreateOpportunity {
   final int capacity;
 
   Json toJson() => _compact({
-        'title': title,
-        'jobLink': jobLink,
-        'jobExternalId': jobExternalId,
-        'roleCategory': roleCategory,
-        'seniority': seniority,
-        'location': location,
-        'description': description,
-        'price': price,
-        'capacity': capacity,
-      });
+    'title': title,
+    'jobLink': jobLink,
+    'jobExternalId': jobExternalId,
+    'roleCategory': roleCategory,
+    'seniority': seniority,
+    'location': location,
+    'description': description,
+    'price': price,
+    'capacity': capacity,
+  });
 }
 
 class Opportunity {
@@ -521,20 +518,20 @@ class Opportunity {
   final DateTime? createdAt;
 
   factory Opportunity.fromJson(Json j) => Opportunity(
-        id: _int(j['id']),
-        companyId: _int(j['companyId']),
-        companyName: '${j['companyName'] ?? ''}',
-        title: '${j['title'] ?? ''}',
-        jobLink: _str(j['jobLink']),
-        jobExternalId: _str(j['jobExternalId']),
-        roleCategory: '${j['roleCategory'] ?? 'OTHER'}',
-        seniority: _str(j['seniority']),
-        location: _str(j['location']),
-        description: _str(j['description']),
-        status: _enum(OpportunityStatus.values, j['status'], OpportunityStatus.open),
-        openOffers: _int(j['openOffers']),
-        createdAt: _dt(j['createdAt']),
-      );
+    id: _int(j['id']),
+    companyId: _int(j['companyId']),
+    companyName: '${j['companyName'] ?? ''}',
+    title: '${j['title'] ?? ''}',
+    jobLink: _str(j['jobLink']),
+    jobExternalId: _str(j['jobExternalId']),
+    roleCategory: '${j['roleCategory'] ?? 'OTHER'}',
+    seniority: _str(j['seniority']),
+    location: _str(j['location']),
+    description: _str(j['description']),
+    status: _enum(OpportunityStatus.values, j['status'], OpportunityStatus.open),
+    openOffers: _int(j['openOffers']),
+    createdAt: _dt(j['createdAt']),
+  );
 }
 
 class Page<T> {
@@ -546,12 +543,12 @@ class Page<T> {
   bool get isLast => number + 1 >= totalPages;
 
   factory Page.fromJson(Json j, T Function(Json) item) => Page(
-        content: _list(j['content'], item),
-        totalElements: _int(j['totalElements']),
-        totalPages: _int(j['totalPages']),
-        number: _int(j['number']),
-        size: _int(j['size']),
-      );
+    content: _list(j['content'], item),
+    totalElements: _int(j['totalElements']),
+    totalPages: _int(j['totalPages']),
+    number: _int(j['number']),
+    size: _int(j['size']),
+  );
 }
 
 class OfferCard {
@@ -570,13 +567,13 @@ class OfferCard {
   final PublicReferrer referrer;
 
   factory OfferCard.fromJson(Json j) => OfferCard(
-        offerId: _int(j['offerId']),
-        price: _num(j['price']),
-        capacity: _int(j['capacity']),
-        remainingCapacity: _int(j['remainingCapacity']),
-        status: _enum(OfferStatus.values, j['status'], OfferStatus.open),
-        referrer: PublicReferrer.fromJson(j['referrer'] as Json?),
-      );
+    offerId: _int(j['offerId']),
+    price: _num(j['price']),
+    capacity: _int(j['capacity']),
+    remainingCapacity: _int(j['remainingCapacity']),
+    status: _enum(OfferStatus.values, j['status'], OfferStatus.open),
+    referrer: PublicReferrer.fromJson(j['referrer'] as Json?),
+  );
 }
 
 class MyOffer {
@@ -597,14 +594,14 @@ class MyOffer {
   final DateTime? createdAt;
 
   factory MyOffer.fromJson(Json j) => MyOffer(
-        offerId: _int(j['offerId']),
-        opportunity: Opportunity.fromJson(j['opportunity'] as Json),
-        price: _num(j['price']),
-        capacity: _int(j['capacity']),
-        acceptedCount: _int(j['acceptedCount']),
-        status: _enum(OfferStatus.values, j['status'], OfferStatus.open),
-        createdAt: _dt(j['createdAt']),
-      );
+    offerId: _int(j['offerId']),
+    opportunity: Opportunity.fromJson(j['opportunity'] as Json),
+    price: _num(j['price']),
+    capacity: _int(j['capacity']),
+    acceptedCount: _int(j['acceptedCount']),
+    status: _enum(OfferStatus.values, j['status'], OfferStatus.open),
+    createdAt: _dt(j['createdAt']),
+  );
 }
 
 class ClearResult {
@@ -643,14 +640,14 @@ class OpportunitySummary {
   final String? seniority, location, jobLink;
 
   factory OpportunitySummary.fromJson(Json? j) => OpportunitySummary(
-        id: _int(j?['id']),
-        title: '${j?['title'] ?? ''}',
-        companyName: '${j?['companyName'] ?? ''}',
-        roleCategory: '${j?['roleCategory'] ?? 'OTHER'}',
-        seniority: _str(j?['seniority']),
-        location: _str(j?['location']),
-        jobLink: _str(j?['jobLink']),
-      );
+    id: _int(j?['id']),
+    title: '${j?['title'] ?? ''}',
+    companyName: '${j?['companyName'] ?? ''}',
+    roleCategory: '${j?['roleCategory'] ?? 'OTHER'}',
+    seniority: _str(j?['seniority']),
+    location: _str(j?['location']),
+    jobLink: _str(j?['jobLink']),
+  );
 }
 
 /// Only present for the referrer (and admins).
@@ -697,22 +694,22 @@ class RequestView {
   final CandidateSummary? candidate;
 
   factory RequestView.fromJson(Json j) => RequestView(
-        id: _int(j['id']),
-        status: _enum(RequestStatus.values, j['status'], RequestStatus.unknown),
-        disputed: j['disputed'] == true,
-        opportunity: OpportunitySummary.fromJson(j['opportunity'] as Json?),
-        offerId: _int(j['offerId']),
-        price: _num(j['price']),
-        payoutMode: _enumN(PayoutMode.values, j['payoutMode']),
-        message: _str(j['message']),
-        rejectionReason: _enumN(RejectionReason.values, j['rejectionReason']),
-        expiresAt: _dt(j['expiresAt']),
-        interviewConfirmDeadline: _dt(j['interviewConfirmDeadline']),
-        createdAt: _dt(j['createdAt']),
-        updatedAt: _dt(j['updatedAt']),
-        referrer: PublicReferrer.fromJson(j['referrer'] as Json?),
-        candidate: j['candidate'] == null ? null : CandidateSummary.fromJson(j['candidate'] as Json),
-      );
+    id: _int(j['id']),
+    status: _enum(RequestStatus.values, j['status'], RequestStatus.unknown),
+    disputed: j['disputed'] == true,
+    opportunity: OpportunitySummary.fromJson(j['opportunity'] as Json?),
+    offerId: _int(j['offerId']),
+    price: _num(j['price']),
+    payoutMode: _enumN(PayoutMode.values, j['payoutMode']),
+    message: _str(j['message']),
+    rejectionReason: _enumN(RejectionReason.values, j['rejectionReason']),
+    expiresAt: _dt(j['expiresAt']),
+    interviewConfirmDeadline: _dt(j['interviewConfirmDeadline']),
+    createdAt: _dt(j['createdAt']),
+    updatedAt: _dt(j['updatedAt']),
+    referrer: PublicReferrer.fromJson(j['referrer'] as Json?),
+    candidate: j['candidate'] == null ? null : CandidateSummary.fromJson(j['candidate'] as Json),
+  );
 }
 
 class HistoryEntry {
@@ -725,13 +722,13 @@ class HistoryEntry {
   final DateTime? createdAt;
 
   factory HistoryEntry.fromJson(Json j) => HistoryEntry(
-        fromStatus: _enumN(RequestStatus.values, j['fromStatus']),
-        toStatus: _enum(RequestStatus.values, j['toStatus'], RequestStatus.unknown),
-        actorType: _enum(ActorType.values, j['actorType'], ActorType.system),
-        reasonCode: _str(j['reasonCode']),
-        reasonText: _str(j['reasonText']),
-        createdAt: _dt(j['createdAt']),
-      );
+    fromStatus: _enumN(RequestStatus.values, j['fromStatus']),
+    toStatus: _enum(RequestStatus.values, j['toStatus'], RequestStatus.unknown),
+    actorType: _enum(ActorType.values, j['actorType'], ActorType.system),
+    reasonCode: _str(j['reasonCode']),
+    reasonText: _str(j['reasonText']),
+    createdAt: _dt(j['createdAt']),
+  );
 }
 
 // ---------------------------------------------------------------- notifications
@@ -753,12 +750,12 @@ class AppNotification {
   String? get link => _str(payload['link']);
 
   factory AppNotification.fromJson(Json j) => AppNotification(
-        id: _int(j['id']),
-        type: '${j['type'] ?? ''}',
-        payload: _decodePayload(j['payloadJson']),
-        readAt: _dt(j['readAt']),
-        createdAt: _dtReq(j['createdAt']),
-      );
+    id: _int(j['id']),
+    type: '${j['type'] ?? ''}',
+    payload: _decodePayload(j['payloadJson']),
+    readAt: _dt(j['readAt']),
+    createdAt: _dtReq(j['createdAt']),
+  );
 }
 
 Json _decodePayload(Object? raw) {
@@ -795,18 +792,25 @@ class ChatMessage {
   final DateTime createdAt;
 
   factory ChatMessage.fromJson(Json j) => ChatMessage(
-        id: _int(j['id']),
-        requestId: _int(j['requestId']),
-        senderRole: _enum(ActorType.values, j['senderRole'], ActorType.system),
-        mine: j['mine'] == true,
-        body: _str(j['body']),
-        attachmentFileId: _intN(j['attachmentFileId']),
-        createdAt: _dtReq(j['createdAt']),
-      );
+    id: _int(j['id']),
+    requestId: _int(j['requestId']),
+    senderRole: _enum(ActorType.values, j['senderRole'], ActorType.system),
+    mine: j['mine'] == true,
+    body: _str(j['body']),
+    attachmentFileId: _intN(j['attachmentFileId']),
+    createdAt: _dtReq(j['createdAt']),
+  );
 }
 
 class Proof {
-  const Proof({required this.id, required this.type, required this.uploadedByRole, required this.mine, required this.fileId, this.createdAt});
+  const Proof({
+    required this.id,
+    required this.type,
+    required this.uploadedByRole,
+    required this.mine,
+    required this.fileId,
+    this.createdAt,
+  });
 
   final int id, fileId;
   final ProofType type;
@@ -815,13 +819,13 @@ class Proof {
   final DateTime? createdAt;
 
   factory Proof.fromJson(Json j) => Proof(
-        id: _int(j['id']),
-        type: _enum(ProofType.values, j['type'], ProofType.referral),
-        uploadedByRole: _enum(ActorType.values, j['uploadedByRole'], ActorType.system),
-        mine: j['mine'] == true,
-        fileId: _int(j['fileId']),
-        createdAt: _dt(j['createdAt']),
-      );
+    id: _int(j['id']),
+    type: _enum(ProofType.values, j['type'], ProofType.referral),
+    uploadedByRole: _enum(ActorType.values, j['uploadedByRole'], ActorType.system),
+    mine: j['mine'] == true,
+    fileId: _int(j['fileId']),
+    createdAt: _dt(j['createdAt']),
+  );
 }
 
 // ---------------------------------------------------------------- payments
@@ -867,21 +871,21 @@ class Payment {
   final DateTime? dueAt, paidMarkedAt, confirmedAt, payoutAt;
 
   factory Payment.fromJson(Json j) => Payment(
-        id: _int(j['id']),
-        requestId: _int(j['requestId']),
-        mode: _enum(PayoutMode.values, j['mode'], PayoutMode.direct),
-        status: _enum(PaymentStatus.values, j['status'], PaymentStatus.due),
-        amount: _num(j['amount']),
-        commissionPct: _numN(j['commissionPct']),
-        commissionAmount: _numN(j['commissionAmount']),
-        referrerNet: _numN(j['referrerNet']),
-        instructions: j['instructions'] == null ? null : PaymentInstructions.fromJson(j['instructions'] as Json),
-        payoutReference: _str(j['payoutReference']),
-        dueAt: _dt(j['dueAt']),
-        paidMarkedAt: _dt(j['paidMarkedAt']),
-        confirmedAt: _dt(j['confirmedAt']),
-        payoutAt: _dt(j['payoutAt']),
-      );
+    id: _int(j['id']),
+    requestId: _int(j['requestId']),
+    mode: _enum(PayoutMode.values, j['mode'], PayoutMode.direct),
+    status: _enum(PaymentStatus.values, j['status'], PaymentStatus.due),
+    amount: _num(j['amount']),
+    commissionPct: _numN(j['commissionPct']),
+    commissionAmount: _numN(j['commissionAmount']),
+    referrerNet: _numN(j['referrerNet']),
+    instructions: j['instructions'] == null ? null : PaymentInstructions.fromJson(j['instructions'] as Json),
+    payoutReference: _str(j['payoutReference']),
+    dueAt: _dt(j['dueAt']),
+    paidMarkedAt: _dt(j['paidMarkedAt']),
+    confirmedAt: _dt(j['confirmedAt']),
+    payoutAt: _dt(j['payoutAt']),
+  );
 }
 
 class Commission {
@@ -907,16 +911,16 @@ class Commission {
   final int? proofFileId;
 
   factory Commission.fromJson(Json j) => Commission(
-        id: _int(j['id']),
-        paymentId: _int(j['paymentId']),
-        requestId: _int(j['requestId']),
-        amount: _num(j['amount']),
-        status: _enum(CommissionStatus.values, j['status'], CommissionStatus.pending),
-        dueAt: _dt(j['dueAt']),
-        overdue: j['overdue'] == true,
-        proofFileId: _intN(j['proofFileId']),
-        createdAt: _dt(j['createdAt']),
-      );
+    id: _int(j['id']),
+    paymentId: _int(j['paymentId']),
+    requestId: _int(j['requestId']),
+    amount: _num(j['amount']),
+    status: _enum(CommissionStatus.values, j['status'], CommissionStatus.pending),
+    dueAt: _dt(j['dueAt']),
+    overdue: j['overdue'] == true,
+    proofFileId: _intN(j['proofFileId']),
+    createdAt: _dt(j['createdAt']),
+  );
 }
 
 // ---------------------------------------------------------------- reports, ratings
@@ -944,17 +948,17 @@ class Report {
   final DateTime? createdAt, resolvedAt;
 
   factory Report.fromJson(Json j) => Report(
-        id: _int(j['id']),
-        requestId: _int(j['requestId']),
-        reporterRole: _enum(ActorType.values, j['reporterRole'], ActorType.system),
-        reason: _enum(ReportReason.values, j['reason'], ReportReason.other),
-        description: _str(j['description']),
-        status: _enum(ReportStatus.values, j['status'], ReportStatus.open),
-        resolution: _str(j['resolution']),
-        attachmentFileIds: [for (final v in (j['attachmentFileIds'] as List? ?? const [])) _int(v)],
-        createdAt: _dt(j['createdAt']),
-        resolvedAt: _dt(j['resolvedAt']),
-      );
+    id: _int(j['id']),
+    requestId: _int(j['requestId']),
+    reporterRole: _enum(ActorType.values, j['reporterRole'], ActorType.system),
+    reason: _enum(ReportReason.values, j['reason'], ReportReason.other),
+    description: _str(j['description']),
+    status: _enum(ReportStatus.values, j['status'], ReportStatus.open),
+    resolution: _str(j['resolution']),
+    attachmentFileIds: [for (final v in (j['attachmentFileIds'] as List? ?? const [])) _int(v)],
+    createdAt: _dt(j['createdAt']),
+    resolvedAt: _dt(j['resolvedAt']),
+  );
 }
 
 class Rating {

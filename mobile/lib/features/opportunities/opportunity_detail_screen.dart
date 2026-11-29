@@ -1,0 +1,284 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/api/models.dart';
+import '../../core/auth/session.dart';
+import '../../core/catalog.dart';
+import '../../core/preferences.dart';
+import '../../core/privacy.dart';
+import '../../core/theme/app_theme.dart';
+import '../common/widgets.dart';
+import 'opportunity_providers.dart';
+import 'request_sheet.dart';
+
+class OpportunityDetailScreen extends ConsumerWidget {
+  const OpportunityDetailScreen({super.key, required this.id});
+
+  final int id;
+
+  Future<void> _refresh(WidgetRef ref) async {
+    ref
+      ..invalidate(opportunityProvider(id))
+      ..invalidate(offersProvider(id));
+    await Future.wait([ref.read(opportunityProvider(id).future), ref.read(offersProvider(id).future)]);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final opp = ref.watch(opportunityProvider(id));
+    final offers = ref.watch(offersProvider(id));
+    final isCandidate = ref.watch(meProvider)?.role == Role.candidate;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(opp.valueOrNull?.companyName ?? '')),
+      body: opp.when(
+        loading: () => const SkeletonList(count: 3, cardHeight: 140),
+        error: (e, _) => ErrorView(error: e, onRetry: () => _refresh(ref)),
+        data: (o) => RefreshIndicator(
+          onRefresh: () => _refresh(ref),
+          child: ListView(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
+            children: [
+              _JobCard(o),
+              const SizedBox(height: 24),
+              Semantics(header: true, child: Text(t.t('opp.chooseReferrer'), style: Theme.of(context).textTheme.titleLarge)),
+              const SizedBox(height: 12),
+              ...offers.when(
+                loading: () => [const Skeleton(height: 180, radius: 12)],
+                error: (e, _) => [ErrorView(error: e, onRetry: () => ref.invalidate(offersProvider(id)))],
+                data: (list) => list.isEmpty
+                    ? [MessageView(icon: Icons.person_search_outlined, text: t.t('m.opp.noReferrers'))]
+                    : [
+                        for (final c in list) ...[
+                          ReferrerOfferCard(
+                            offer: c,
+                            onRequest: isCandidate && c.status == OfferStatus.open ? () => showRequestSheet(context, offer: c) : null,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _JobCard extends ConsumerWidget {
+  const _JobCard(this.o);
+
+  final Opportunity o;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(o.companyName, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            const SizedBox(height: 4),
+            Semantics(
+              header: true,
+              child: Text(
+                o.title,
+                textDirection: textDirOf(o.title),
+                style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ToneChip(t.t('roleCat.${o.roleCategory}'), Tone.info),
+                if (o.seniority != null) ToneChip(t.t('seniority.${o.seniority}'), Tone.muted),
+                if (o.status != OpportunityStatus.open) ToneChip(t.t('opp.status.${o.status.wire}'), Tone.muted),
+              ],
+            ),
+            if ((o.location ?? '').isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.place_outlined, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(o.location!)),
+                ],
+              ),
+            ],
+            if ((o.jobExternalId ?? '').isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Ltr('#${o.jobExternalId}', style: theme.textTheme.bodySmall),
+            ],
+            if ((o.description ?? '').isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(t.t('opp.description'), style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(o.description!, textDirection: textDirOf(o.description!)),
+            ],
+            if ((o.jobLink ?? '').isNotEmpty) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final uri = Uri.tryParse(o.jobLink!);
+                  if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
+                },
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: Text(t.t('opp.jobLink')),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A referrer's offer as candidates see it. Name / photo / LinkedIn only through the privacy helpers.
+class ReferrerOfferCard extends ConsumerWidget {
+  const ReferrerOfferCard({super.key, required this.offer, this.onRequest});
+
+  final OfferCard offer;
+  final VoidCallback? onRequest;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final r = offer.referrer;
+    final label = referrerLabel(r, t);
+    final linkedin = referrerLinkedin(r);
+    final stats = r.stats;
+    final full = offer.status == OfferStatus.full || offer.remainingCapacity <= 0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  child: r.anonymous
+                      ? Icon(Icons.person_outline, color: theme.colorScheme.onPrimaryContainer, semanticLabel: t.t('opp.anonymous'))
+                      : Text(
+                          label.isEmpty ? '?' : label.characters.first,
+                          style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onPrimaryContainer),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      Text(
+                        [r.roleTitle, r.companyName].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (r.verifiedProfile) ToneChip('✓ ${t.t('opp.verified')}', Tone.good),
+                if (linkedin != null)
+                  TextButton.icon(
+                    onPressed: () => launchUrl(Uri.parse(linkedin), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: Text(t.t('req.linkedin')),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(t.t('opp.track', {'referred': t.number(stats.referralsSent), 'interviews': t.number(stats.reachedInterview)})),
+            const SizedBox(height: 2),
+            Semantics(
+              label: stats.averageRating == null
+                  ? t.t('opp.noRating')
+                  : t.t('m.opp.ratingA11y', {'stars': stats.averageRating!.toStringAsFixed(1), 'n': stats.ratingCount}),
+              excludeSemantics: true,
+              child: Row(
+                children: [
+                  Icon(Icons.star_rounded, size: 18, color: stats.averageRating == null ? theme.disabledColor : const Color(0xFFF5A623)),
+                  const SizedBox(width: 4),
+                  Text(
+                    stats.averageRating == null
+                        ? t.t('opp.noRating')
+                        : '${t.number(double.parse(stats.averageRating!.toStringAsFixed(1)))} (${t.number(stats.ratingCount)})',
+                  ),
+                ],
+              ),
+            ),
+            for (final rv in r.recentReviews.take(2)) ...[const SizedBox(height: 8), _Review(rv)],
+            if (stats.avgResponseMinutes != null) ...[
+              const SizedBox(height: 8),
+              Text(t.t('opp.responseTime', {'t': responseTime(stats.avgResponseMinutes!, t)}), style: theme.textTheme.bodySmall),
+            ],
+            const Divider(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(t.money(offer.price), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                full ? ToneChip(t.t('opp.full'), Tone.muted) : Text(t.t('opp.remaining', {'n': t.number(offer.remainingCapacity)})),
+              ],
+            ),
+            if (onRequest != null && !full) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(onPressed: onRequest, child: Text(t.t('opp.request'))),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Review extends ConsumerWidget {
+  const _Review(this.rv);
+
+  final Review rv;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        border: BorderDirectional(start: BorderSide(color: theme.colorScheme.outlineVariant, width: 3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            label: t.t('m.opp.starsA11y', {'n': rv.stars}),
+            excludeSemantics: true,
+            child: Text('★' * rv.stars.clamp(0, 5), style: const TextStyle(color: Color(0xFFF5A623))),
+          ),
+          if ((rv.comment ?? '').isNotEmpty) Text(rv.comment!, textDirection: textDirOf(rv.comment!), style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}

@@ -43,8 +43,7 @@ class VerificationController extends AutoDisposeAsyncNotifier<Verification?> {
   }
 }
 
-final verificationProvider =
-    AsyncNotifierProvider.autoDispose<VerificationController, Verification?>(VerificationController.new);
+final verificationProvider = AsyncNotifierProvider.autoDispose<VerificationController, Verification?>(VerificationController.new);
 
 class VerificationScreen extends ConsumerStatefulWidget {
   const VerificationScreen({super.key});
@@ -85,9 +84,7 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> with Wi
     // approval seen here -> unlock the referrer pages without waiting for the next app start
     ref.listen(verificationProvider, (_, next) {
       final s = ref.read(sessionProvider);
-      if (next.valueOrNull?.status == VerificationCodeStatus.approved &&
-          s is SignedIn &&
-          s.referrerStatus != VerificationStatus.verified) {
+      if (next.valueOrNull?.status == VerificationCodeStatus.approved && s is SignedIn && s.referrerStatus != VerificationStatus.verified) {
         ref.read(sessionProvider.notifier).reloadReferrerStatus().catchError((_) {});
       }
     });
@@ -96,11 +93,17 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> with Wi
     return async.when(
       skipLoadingOnReload: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 120)),
-      error: (e, _) => Scaffold(appBar: appBar, body: ErrorView(error: e, onRetry: _refresh)),
+      error: (e, _) => Scaffold(
+        appBar: appBar,
+        body: ErrorView(error: e, onRetry: _refresh),
+      ),
       data: (v) => switch (v) {
         Verification(status: VerificationCodeStatus.pending, expired: false) => _PendingView(v: v, appBar: appBar, onRefresh: _refresh),
-        Verification(status: VerificationCodeStatus.approved) when !_changing =>
-          _ApprovedView(v: v, appBar: appBar, onChange: () => setState(() => _changing = true)),
+        Verification(status: VerificationCodeStatus.approved) when !_changing => _ApprovedView(
+          v: v,
+          appBar: appBar,
+          onChange: () => setState(() => _changing = true),
+        ),
         _ => _StartView(current: v, appBar: appBar),
       },
     );
@@ -170,9 +173,7 @@ class _StartViewState extends ConsumerState<_StartView> {
               const SizedBox(height: 16),
             ],
             if (v != null && v.status == VerificationCodeStatus.rejected) ...[
-              NoticeBanner(
-                v.reason == null ? t.t('verify.status.REJECTED') : t.t('verify.reason', {'reason': v.reason}),
-              ),
+              NoticeBanner(v.reason == null ? t.t('verify.status.REJECTED') : t.t('verify.reason', {'reason': v.reason})),
               const SizedBox(height: 16),
             ],
             if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
@@ -289,6 +290,7 @@ class _PendingView extends ConsumerWidget {
   Future<void> _newCode(BuildContext context, WidgetRef ref, I18n t) async {
     final ok = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24),
@@ -387,7 +389,9 @@ class _PendingView extends ConsumerWidget {
             const SizedBox(height: 16),
             NoticeBanner(t.t('m.verify.pendingNote'), tone: Tone.info, icon: Icons.notifications_active_outlined),
             const SizedBox(height: 8),
-            Center(child: TextButton(onPressed: () => _newCode(context, ref, t), child: Text(t.t('verify.regenerate')))),
+            Center(
+              child: TextButton(onPressed: () => _newCode(context, ref, t), child: Text(t.t('verify.regenerate'))),
+            ),
           ],
         ),
       ),
@@ -466,14 +470,22 @@ class _ApprovedView extends ConsumerWidget {
         children: [
           Icon(Icons.verified_rounded, size: 72, color: context.colors.good),
           const SizedBox(height: 16),
-          Text(t.t('verify.status.APPROVED'),
-              textAlign: TextAlign.center, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            t.t('verify.status.APPROVED'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 8),
           Text([v.roleTitle, v.companyName].whereType<String>().join(' · '), textAlign: TextAlign.center),
           const SizedBox(height: 16),
           Text(t.t('notif.VERIFICATION_APPROVED'), textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
           const SizedBox(height: 24),
-          Center(child: TextButton(onPressed: onChange, child: Text(t.t('verify.changeNote'), textAlign: TextAlign.center))),
+          Center(
+            child: TextButton(
+              onPressed: onChange,
+              child: Text(t.t('verify.changeNote'), textAlign: TextAlign.center),
+            ),
+          ),
         ],
       ),
       bottom: FilledButton(onPressed: () => context.go(Paths.referrerRequests), child: Text(t.t('m.verify.goHome'))),

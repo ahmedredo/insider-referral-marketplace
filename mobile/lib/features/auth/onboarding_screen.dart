@@ -47,10 +47,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         actions: [
-          TextButton(
-            onPressed: () => ref.read(langProvider.notifier).set(t.isAr ? Lang.en : Lang.ar),
-            child: Text(t.t('lang.switch')),
-          ),
+          TextButton(onPressed: () => ref.read(langProvider.notifier).set(t.isAr ? Lang.en : Lang.ar), child: Text(t.t('lang.switch'))),
           if (!last) TextButton(onPressed: () => _finish(Paths.login), child: Text(t.t('m.onb.skip'))),
         ],
       ),

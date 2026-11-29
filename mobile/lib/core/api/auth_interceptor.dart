@@ -56,11 +56,8 @@ class AuthInterceptor extends Interceptor {
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final o = err.requestOptions;
-    final skip = err.response?.statusCode != 401 ||
-        _isPublic(o) ||
-        o.extra[_retried] == true ||
-        o.extra[noRefresh] == true ||
-        !_hooks.hasSession;
+    final skip =
+        err.response?.statusCode != 401 || _isPublic(o) || o.extra[_retried] == true || o.extra[noRefresh] == true || !_hooks.hasSession;
     if (skip) return handler.next(err);
 
     final String token;

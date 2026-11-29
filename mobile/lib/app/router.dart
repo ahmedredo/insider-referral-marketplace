@@ -9,6 +9,10 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/onboarding_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/auth/verify_phone_screen.dart';
+import '../features/candidate/candidate_profile_screen.dart';
+import '../features/opportunities/opportunity_detail_screen.dart';
+import '../features/opportunities/opportunity_list_screen.dart';
+import '../features/requests/request_list_screen.dart';
 import '../features/referrer/verification_screen.dart';
 import '../features/common/placeholder_screens.dart';
 import '../features/common/settings_screen.dart';
@@ -21,9 +25,9 @@ import 'shells.dart';
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 GoRoute _soon(String path, String titleKey, {bool settings = false, bool tab = false}) => GoRoute(
-      path: path,
-      builder: (_, _) => ComingSoonScreen(titleKey: titleKey, showSettings: settings, inShell: tab),
-    );
+  path: path,
+  builder: (_, _) => ComingSoonScreen(titleKey: titleKey, showSettings: settings, inShell: tab),
+);
 
 StatefulShellBranch _tab(String path, String titleKey, {bool settings = false}) =>
     StatefulShellBranch(routes: [_soon(path, titleKey, settings: settings, tab: true)]);
@@ -55,11 +59,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Paths.login, builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: Paths.register,
-        builder: (_, s) => RegisterScreen(initialRole: switch (s.uri.queryParameters['role']) {
-          'REFERRER' => Role.referrer,
-          'CANDIDATE' => Role.candidate,
-          _ => null,
-        }),
+        builder: (_, s) => RegisterScreen(
+          initialRole: switch (s.uri.queryParameters['role']) {
+            'REFERRER' => Role.referrer,
+            'CANDIDATE' => Role.candidate,
+            _ => null,
+          },
+        ),
       ),
       GoRoute(path: Paths.verifyPhone, builder: (_, _) => const VerifyPhoneScreen()),
       GoRoute(path: Paths.settings, builder: (_, _) => const SettingsScreen()),
@@ -68,10 +74,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => CandidateShell(shell),
         branches: [
-          _tab(Paths.opportunities, 'nav.opportunities'),
-          _tab(Paths.candidateRequests, 'nav.myRequests'),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Paths.opportunities, builder: (_, _) => const OpportunityListScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Paths.candidateRequests, builder: (_, _) => const MyRequestsScreen())],
+          ),
           _tab(Paths.candidateNotifications, 'notif.title'),
-          _tab(Paths.candidateProfile, 'candidate.profileTitle', settings: true),
+          StatefulShellBranch(
+            routes: [GoRoute(path: Paths.candidateProfile, builder: (_, _) => const CandidateProfileScreen())],
+          ),
         ],
       ),
       StatefulShellRoute.indexedStack(
@@ -89,13 +101,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/opportunities/:id',
         redirect: (_, s) => _id(s) == null ? Paths.splash : null,
-        builder: (_, _) => const ComingSoonScreen(titleKey: 'opp.chooseReferrer'),
+        builder: (_, s) => OpportunityDetailScreen(id: _id(s)!),
       ),
       GoRoute(
         path: '/requests/:id',
         redirect: (_, s) => _id(s) == null ? Paths.splash : null,
         builder: (_, _) => const ComingSoonScreen(titleKey: 'req.title'),
-        routes: [GoRoute(path: 'chat', builder: (_, _) => const ComingSoonScreen(titleKey: 'chat.title'))],
+        routes: [
+          GoRoute(
+            path: 'chat',
+            builder: (_, _) => const ComingSoonScreen(titleKey: 'chat.title'),
+          ),
+        ],
       ),
       GoRoute(path: Paths.referrerVerification, builder: (_, _) => const VerificationScreen()),
       _soon(Paths.referrerCommissions, 'comm.title'),

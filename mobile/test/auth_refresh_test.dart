@@ -97,7 +97,10 @@ void main() {
       }
       if (o.path.endsWith('/referrer/profile')) {
         expect(o.headers['Authorization'], 'Bearer a1');
-        return (200, {'userId': 1, 'fullName': 'X', 'verificationStatus': 'PENDING_VERIFICATION', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'});
+        return (
+          200,
+          {'userId': 1, 'fullName': 'X', 'verificationStatus': 'PENDING_VERIFICATION', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
+        );
       }
       return (404, null);
     });
@@ -118,14 +121,16 @@ void main() {
   });
 
   test('backend errors are mapped to code, message and field errors', () async {
-    final adapter = FakeAdapter((o) async => (
-          400,
-          {
-            'code': 'VALIDATION_FAILED',
-            'message': 'Invalid',
-            'fields': {'phone': 'must be an Egyptian mobile number'},
-          }
-        ));
+    final adapter = FakeAdapter(
+      (o) async => (
+        400,
+        {
+          'code': 'VALIDATION_FAILED',
+          'message': 'Invalid',
+          'fields': {'phone': 'must be an Egyptian mobile number'},
+        },
+      ),
+    );
     final c = container(adapter, MemoryTokenStore());
     final e = await c.read(apiProvider).login('x', 'y').then<ApiError?>((_) => null, onError: (Object e) => e as ApiError);
     expect(e?.status, 400);
