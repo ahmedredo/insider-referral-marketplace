@@ -103,7 +103,8 @@ class MessageView extends StatelessWidget {
 /// Short success vibration.
 void hapticSuccess() => HapticFeedback.mediumImpact();
 
-/// Page with the primary action in a bar pinned to the bottom (it rides above the keyboard).
+/// Page with the primary action in a bar pinned to the bottom. The bar rides above the keyboard, and
+/// snack bars appear above the bar (not on top of the button the user needs next).
 class StickyActionScaffold extends StatelessWidget {
   const StickyActionScaffold({super.key, this.appBar, required this.body, required this.bottom});
 
@@ -114,20 +115,28 @@ class StickyActionScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Scaffold(
       appBar: appBar,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(child: body),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.scaffoldBackgroundColor,
-                border: Border(top: BorderSide(color: theme.dividerColor.withValues(alpha: .4))),
-              ),
-              child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12), child: bottom),
+      // the bar carries the keyboard height itself, so the body ends right above it
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(bottom: false, child: body),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsetsDirectional.only(bottom: keyboard),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor,
+            border: Border(top: BorderSide(color: theme.dividerColor.withValues(alpha: .4))),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: keyboard > 0 ? EdgeInsets.zero : const EdgeInsets.only(bottom: 4),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
+              // as a non-flex child of a min-size column, a Column passed as [bottom] takes only its own height
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [bottom]),
             ),
-          ],
+          ),
         ),
       ),
     );

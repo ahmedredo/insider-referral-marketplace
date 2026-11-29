@@ -9,6 +9,7 @@ import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/widgets.dart';
+import '../referrer/join_card.dart';
 import 'opportunity_providers.dart';
 import 'request_sheet.dart';
 
@@ -42,6 +43,7 @@ class OpportunityDetailScreen extends ConsumerWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
             children: [
               _JobCard(o),
+              if (!isCandidate) ...[const SizedBox(height: 12), JoinOpportunityCard(opportunity: o)],
               const SizedBox(height: 24),
               Semantics(header: true, child: Text(t.t('opp.chooseReferrer'), style: Theme.of(context).textTheme.titleLarge)),
               const SizedBox(height: 12),

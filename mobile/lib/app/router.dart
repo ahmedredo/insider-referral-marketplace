@@ -12,8 +12,14 @@ import '../features/auth/verify_phone_screen.dart';
 import '../features/candidate/candidate_profile_screen.dart';
 import '../features/opportunities/opportunity_detail_screen.dart';
 import '../features/opportunities/opportunity_list_screen.dart';
-import '../features/requests/request_list_screen.dart';
+import '../features/referrer/commissions_screen.dart';
+import '../features/referrer/incoming_requests_screen.dart';
+import '../features/referrer/my_offers_screen.dart';
+import '../features/referrer/post_opportunity_screen.dart';
+import '../features/referrer/referrer_profile_screen.dart';
 import '../features/referrer/verification_screen.dart';
+import '../features/requests/request_detail_screen.dart';
+import '../features/requests/request_list_screen.dart';
 import '../features/common/placeholder_screens.dart';
 import '../features/common/settings_screen.dart';
 import '../features/common/splash_screen.dart';
@@ -31,6 +37,10 @@ GoRoute _soon(String path, String titleKey, {bool settings = false, bool tab = f
 
 StatefulShellBranch _tab(String path, String titleKey, {bool settings = false}) =>
     StatefulShellBranch(routes: [_soon(path, titleKey, settings: settings, tab: true)]);
+
+StatefulShellBranch _page(String path, Widget Function(GoRouterState) build) => StatefulShellBranch(
+  routes: [GoRoute(path: path, builder: (_, s) => build(s))],
+);
 
 int? _id(GoRouterState s) => int.tryParse(s.pathParameters['id'] ?? '');
 
@@ -89,11 +99,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => ReferrerShell(shell),
         branches: [
-          _tab(Paths.referrerRequests, 'nav.incoming'),
-          _tab(Paths.referrerOffers, 'offers.title'),
-          _tab(Paths.referrerPost, 'post.title'),
+          _page(Paths.referrerRequests, (_) => const IncomingRequestsScreen()),
+          _page(Paths.referrerOffers, (_) => const MyOffersScreen()),
+          _page(Paths.referrerPost, (_) => const PostOpportunityScreen()),
           _tab(Paths.referrerNotifications, 'notif.title'),
-          _tab(Paths.referrerProfile, 'ref.profileTitle', settings: true),
+          _page(Paths.referrerProfile, (_) => const ReferrerProfileScreen()),
         ],
       ),
 
@@ -106,7 +116,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/requests/:id',
         redirect: (_, s) => _id(s) == null ? Paths.splash : null,
-        builder: (_, _) => const ComingSoonScreen(titleKey: 'req.title'),
+        builder: (_, s) => RequestDetailScreen(id: _id(s)!),
         routes: [
           GoRoute(
             path: 'chat',
@@ -115,7 +125,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: Paths.referrerVerification, builder: (_, _) => const VerificationScreen()),
-      _soon(Paths.referrerCommissions, 'comm.title'),
+      GoRoute(path: Paths.referrerCommissions, builder: (_, _) => const CommissionsScreen()),
     ],
   );
   ref.onDispose(() {

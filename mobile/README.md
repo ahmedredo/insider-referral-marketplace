@@ -29,7 +29,10 @@ flutter test
 # the app's Api class against a running dev backend (reads the OTP from its log; uses the dev admin)
 dart run tool/smoke_auth.dart ../backend/backend.log http://localhost:8090        # sign-up, tokens, OTP, verification
 dart run tool/smoke_candidate.dart ../backend/backend.log http://localhost:8090   # browse, offers, CV, request, interests
+dart run tool/smoke_referrer.dart ../backend/backend.log http://localhost:8090    # post, dedup + join, review, offers, profile
 ```
+
+Login is rate limited (10 per email per 15 minutes); the scripts log in as the dev admin once per run.
 
 Signed file URLs: production returns absolute S3 URLs; the dev server returns `/dev-files?key=…`, which the app
 resolves against `API_BASE` (`AppConfig.resolveFileUrl`).
@@ -60,6 +63,9 @@ or if the generated files are out of date.
   the sign-up language until the API supports updating it.
 - **No password reset.** There is no forgot-password / reset endpoint, so the login screen has no
   "Forgot password?" link.
+- **The existing opportunity's id on OPPORTUNITY_EXISTS is only in the message text** ("… id=42").
+  The app (like the web) parses it to offer "Join instead"; a structured field (e.g. `fields.opportunityId`)
+  would be safer.
 - **No way to change the phone number.** A user who typed a wrong number at sign-up can't fix it before
   the OTP step; the OTP screen says so and offers log out.
 

@@ -38,6 +38,8 @@ Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {Lang
       dictionariesProvider.overrideWithValue(_dicts),
       useGoogleFontsProvider.overrideWithValue(false),
       sessionProvider.overrideWith(() => _FixedSession(session)),
+      // screens load data; answer everything with an empty 404 instead of touching the network
+      httpAdapterProvider.overrideWithValue(FakeAdapter((o) async => (404, {'code': 'NOT_FOUND', 'message': ''}))),
     ],
   );
   addTearDown(c.dispose);
@@ -94,6 +96,7 @@ void main() {
   testWidgets('/requests/42/chat opens the chat page', (tester) async {
     await _pump(tester, _user('CANDIDATE'), lang: Lang.en, goTo: '/requests/42/chat');
     expect(find.text(_dicts.en['chat.title']!), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
   });
 
   testWidgets('signed out goes to login; language switch in settings flips the app instantly', (tester) async {

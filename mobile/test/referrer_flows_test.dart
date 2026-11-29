@@ -1,0 +1,380 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:insider_referral/app/router.dart';
+import 'package:insider_referral/core/files.dart';
+import 'package:insider_referral/features/requests/request_list_screen.dart';
+
+import 'support/app_harness.dart';
+import 'support/fakes.dart';
+
+class FakePicker implements FilePicking {
+  PickedFile? next;
+
+  @override
+  Future<PickedFile?> pickPdf() async => next;
+
+  @override
+  Future<PickedFile?> pickProof() async => next;
+}
+
+Map<String, Object?> req(int id, String status, {String? deadline}) => {
+  'id': id,
+  'status': status,
+  'disputed': false,
+  'opportunity': {'id': 7, 'title': 'Backend $id', 'companyName': 'Acme', 'roleCategory': 'BACKEND'},
+  'offerId': 1,
+  'price': 300,
+  'payoutMode': status == 'REQUESTED' || status == 'UNDER_REVIEW' ? null : 'DIRECT',
+  'message': 'Hello, I have 3 years with Spring',
+  'createdAt': '2026-11-01T10:00:00Z',
+  'updatedAt': '2026-11-01T10:00:00Z',
+  'interviewConfirmDeadline': deadline,
+  'referrer': {'displayName': 'Me', 'anonymous': true, 'roleTitle': 'Backend Engineer', 'stats': {}},
+  'candidate': {'fullName': 'Sara Candidate', 'linkedinUrl': 'https://www.linkedin.com/in/sara', 'cvFileId': 11},
+};
+
+Map<String, Object?> profile({String mode = 'ANONYMOUS', String payout = 'DIRECT', String? instapay = '01012345678'}) => {
+  'userId': 1,
+  'fullName': 'Mona Referrer',
+  'companyId': 1,
+  'companyName': 'Acme',
+  'roleTitle': 'Backend Engineer',
+  'displayMode': mode,
+  'verificationStatus': 'VERIFIED',
+  'payoutMode': payout,
+  'instapayNumber': instapay,
+  'stats': {'referralsSent': 4, 'reachedInterview': 2, 'ratingCount': 0},
+};
+
+/// A small fake backend for the referrer side.
+class Backend {
+  final statuses = <int, String>{1: 'REQUESTED', 2: 'UNDER_REVIEW', 3: 'ACCEPTED', 4: 'REFERRED'};
+  final calls = <String>[];
+  final bodies = <String, Object?>{};
+  final listQueries = <Object?>[];
+  final uploads = <FormData>[];
+  bool exists = false;
+  bool overdue = true;
+
+  late final adapter = FakeAdapter(
+    withRefresh(role: 'REFERRER', (o) async {
+      final p = o.path.replaceFirst('/api/v1', '');
+      calls.add('${o.method} $p');
+      bodies['${o.method} $p'] = o.data;
+      final m = RegExp(r'^/requests/(\d+)(/.*)?$').firstMatch(p);
+      if (m != null) {
+        final id = int.parse(m[1]!);
+        final action = m[2] ?? '';
+        switch ((o.method, action)) {
+          case ('GET', ''):
+            return (200, req(id, statuses[id]!));
+          case ('GET', '/history'):
+            return (
+              200,
+              [
+                {'toStatus': 'REQUESTED', 'actorType': 'CANDIDATE', 'createdAt': '2026-11-01T10:00:00Z'},
+              ],
+            );
+          case ('POST', '/open'):
+            statuses[id] = 'UNDER_REVIEW';
+          case ('POST', '/accept'):
+            statuses[id] = 'ACCEPTED';
+          case ('POST', '/reject'):
+            statuses[id] = 'REJECTED';
+          case ('POST', '/referred'):
+            statuses[id] = 'REFERRED';
+          case ('POST', '/interview'):
+            statuses[id] = 'INTERVIEW_SCHEDULED';
+        }
+        return (200, req(id, statuses[id]!));
+      }
+      if (p == '/requests') {
+        listQueries.add(o.queryParameters['status']);
+        return (200, [for (final e in statuses.entries) req(e.key, e.value)]);
+      }
+      if (p == '/referrer/profile' && o.method == 'GET') return (200, profile());
+      if (p == '/referrer/profile' && o.method == 'PUT') {
+        final b = o.data as Map;
+        if (b['payoutMode'] == 'DIRECT' && b['instapayNumber'] == null) {
+          return (400, {'code': 'INSTAPAY_REQUIRED', 'message': 'Direct payout needs an InstaPay number'});
+        }
+        return (200, profile(mode: '${b['displayMode']}', payout: '${b['payoutMode']}'));
+      }
+      if (p == '/referrer/payout-preview') {
+        return (200, {'price': 200, 'directCommissionPct': 20, 'directNet': 160, 'platformCommissionPct': 25, 'platformNet': 150});
+      }
+      if (p == '/referrer/offers') {
+        return (
+          200,
+          [
+            {
+              'offerId': 1,
+              'opportunity': {
+                'id': 7,
+                'companyId': 1,
+                'companyName': 'Acme',
+                'title': 'Backend 7',
+                'roleCategory': 'BACKEND',
+                'status': 'OPEN',
+                'openOffers': 1,
+              },
+              'price': 300,
+              'capacity': 5,
+              'acceptedCount': 2,
+              'status': 'OPEN',
+              'createdAt': '2026-11-01T10:00:00Z',
+            },
+          ],
+        );
+      }
+      if (p == '/offers/1/clear') return (200, {'offerId': 1, 'closedRequests': 3});
+      if (p == '/opportunities' && o.method == 'POST') {
+        if (exists) return (409, {'code': 'OPPORTUNITY_EXISTS', 'message': 'This opportunity already exists — join it instead. id=42'});
+        return (
+          201,
+          {'id': 9, 'companyId': 1, 'companyName': 'Acme', 'title': 'x', 'roleCategory': 'BACKEND', 'status': 'OPEN', 'openOffers': 1},
+        );
+      }
+      if (p == '/opportunities/42') {
+        return (
+          200,
+          {
+            'id': 42,
+            'companyId': 1,
+            'companyName': 'Acme',
+            'title': 'Existing',
+            'roleCategory': 'BACKEND',
+            'status': 'OPEN',
+            'openOffers': 1,
+          },
+        );
+      }
+      if (p == '/opportunities/42/offers') return (200, <Object?>[]);
+      if (p == '/referrer/commissions') {
+        return (
+          200,
+          [
+            {
+              'id': 5,
+              'paymentId': 1,
+              'requestId': 4,
+              'amount': 60,
+              'status': 'PENDING',
+              'dueAt': '2026-11-20T10:00:00Z',
+              'overdue': overdue,
+            },
+          ],
+        );
+      }
+      if (p == '/referrer/commissions/5/proof') {
+        return (200, {'id': 5, 'paymentId': 1, 'requestId': 4, 'amount': 60, 'status': 'PROOF_UPLOADED', 'overdue': false});
+      }
+      if (p == '/files') {
+        uploads.add(o.data as FormData);
+        return (201, {'id': 70, 'purpose': o.queryParameters['purpose'], 'originalName': 'p.jpg', 'mime': 'image/jpeg', 'size': 10});
+      }
+      return (404, {'code': 'NOT_FOUND', 'message': p});
+    }),
+  );
+}
+
+Finder inSheet(Finder f) => find.descendant(of: find.byType(BottomSheet), matching: f);
+
+String top(dynamic c) => c.read(routerProvider).routerDelegate.currentConfiguration.last.matchedLocation as String;
+
+void main() {
+  testWidgets('incoming: filter chips query the server; opening a new request marks it under review', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+    );
+    expect(top(c), '/referrer/requests');
+    expect(b.listQueries.last, ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID']);
+
+    await tester.tap(find.text(en.t('m.incoming.toReview')));
+    await tester.pumpAndSettle();
+    expect(b.listQueries.last, ['REQUESTED', 'UNDER_REVIEW']);
+
+    await tester.tap(find.widgetWithText(RequestCard, 'Backend 1'));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /requests/1/open'));
+    expect(find.text(en.t('status.UNDER_REVIEW')), findsOneWidget);
+    expect(find.text(en.t('m.next.r.UNDER_REVIEW')), findsOneWidget);
+    expect(find.text('${en.t('req.candidate')}: Sara Candidate'), findsOneWidget);
+    expect(find.text(en.t('req.openCv')), findsOneWidget);
+  });
+
+  testWidgets('reject: feedback required for "needs improvement", reason + feedback sent', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+    );
+    c.read(routerProvider).push('/requests/2');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(OutlinedButton, en.t('req.reject')));
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet(find.text(en.t('reason.CV_NEEDS_IMPROVEMENT'))));
+    await tester.pump();
+    final rejectBtn = inSheet(find.widgetWithText(FilledButton, en.t('req.reject')));
+    expect(tester.widget<FilledButton>(rejectBtn).onPressed, isNull);
+
+    await tester.enterText(inSheet(find.byType(TextField)), 'Add measurable results to each role');
+    await tester.pump();
+    await tester.tap(rejectBtn);
+    await tester.pumpAndSettle();
+
+    expect(b.bodies['POST /requests/2/reject'], {'reason': 'CV_NEEDS_IMPROVEMENT', 'feedback': 'Add measurable results to each role'});
+    expect(find.text(en.t('status.REJECTED')), findsWidgets);
+  });
+
+  testWidgets('accept, then "sent to HR" with a proof photo uploaded as PROOF', (tester) async {
+    final b = Backend();
+    final picker = FakePicker()..next = const PickedFile(name: 'proof.jpg', size: 2048, bytes: [255, 216, 255, 0]);
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+      overrides: [filePickingProvider.overrideWithValue(picker)],
+    );
+    c.read(routerProvider).push('/requests/2');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, en.t('req.accept')));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /requests/2/accept'));
+    expect(find.text(en.t('m.next.r.ACCEPTED')), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, en.t('req.sentToHr')));
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet(find.text(en.t('chat.attach'))));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text('proof.jpg')), findsOneWidget);
+    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('common.confirmBtn'))));
+    await tester.pumpAndSettle();
+
+    expect(b.uploads.single.files.single.value.contentType.toString(), 'image/jpeg');
+    expect(b.calls.where((x) => x.startsWith('POST /files')), hasLength(1));
+    expect(b.bodies['POST /requests/2/referred'], {'proofFileId': 70});
+    expect(find.text(en.t('m.next.r.REFERRED')), findsOneWidget);
+  });
+
+  testWidgets('candidate: "I got an interview" explains the payment before confirming', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(tester, adapter: FakeAdapter(withRefresh(b.adapter.handler)), store: signedInStore());
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('m.next.c.REFERRED')), findsOneWidget);
+    expect(find.text('Anonymous · Backend Engineer'), findsOneWidget);
+    expect(find.text(en.t('req.openCv')), findsNothing, reason: 'candidates never see the candidate block');
+
+    await tester.tap(find.widgetWithText(FilledButton, en.t('req.iGotInterview')));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text(en.t('m.req.iGotInterviewText', {'amount': en.money(300)}))), findsOneWidget);
+    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('common.confirmBtn'))));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /requests/4/interview'));
+  });
+
+  testWidgets('my offers: capacity bar, CLEAR explains refunds first', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+    );
+    c.read(routerProvider).go('/referrer/offers');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('offers.accepted', {'n': '2', 'cap': '5'})), findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(.4, .001));
+
+    await tester.tap(find.text(en.t('offers.clear')));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text(en.t('offers.clearConfirm'))), findsOneWidget);
+    expect(b.calls, isNot(contains('POST /offers/1/clear')));
+    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('offers.clear'))));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /offers/1/clear'));
+    expect(find.text(en.t('offers.cleared', {'n': '3'})), findsOneWidget);
+  });
+
+  testWidgets('post: OPPORTUNITY_EXISTS offers "join instead" and opens the existing one', (tester) async {
+    final b = Backend()..exists = true;
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+    );
+    c.read(routerProvider).go('/referrer/post');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Senior Backend');
+    await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobLink')), 'https://jobs.acme.com/1');
+    await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
+    await tester.pumpAndSettle();
+
+    final sent = b.bodies['POST /opportunities'] as Map;
+    expect(sent['title'], 'Senior Backend');
+    expect(sent['price'], 200);
+    expect(sent['capacity'], 10);
+    expect(find.text(en.t('post.exists')), findsOneWidget);
+
+    await tester.tap(find.text(en.t('m.post.joinInstead')));
+    await tester.pumpAndSettle();
+    expect(top(c), '/opportunities/42');
+    expect(find.text(en.t('post.join')), findsWidgets, reason: 'verified referrer of the same company can join');
+  });
+
+  testWidgets('profile: live preview follows the anonymity choice; InstaPay error under its field', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+    );
+    c.read(routerProvider).go('/referrer/profile');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anonymous · Backend Engineer'), findsOneWidget);
+    await tester.tap(find.text(en.t('ref.public')));
+    await tester.pump();
+    expect(find.text('Mona Referrer'), findsWidgets);
+    expect(find.text('Anonymous · Backend Engineer'), findsNothing);
+    expect(find.text(en.t('ref.netPreview', {'price': '200', 'net': '160'})), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, en.t('ref.instapay')), '');
+    await tester.tap(find.widgetWithText(FilledButton, en.t('common.save')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('err.INSTAPAY_REQUIRED')), findsOneWidget);
+    expect((b.bodies['PUT /referrer/profile'] as Map)['displayMode'], 'PUBLIC');
+  });
+
+  testWidgets('commissions: overdue banner; proof upload', (tester) async {
+    final b = Backend();
+    final picker = FakePicker()..next = const PickedFile(name: 'transfer.pdf', size: 3000, bytes: [37, 80, 68, 70]);
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+      overrides: [filePickingProvider.overrideWithValue(picker)],
+    );
+    c.read(routerProvider).push('/referrer/commissions');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('comm.overdueBlock')), findsOneWidget);
+    expect(find.text(en.t('comm.overdue')), findsOneWidget);
+    b.overdue = false;
+    await tester.tap(find.text(en.t('comm.uploadProof')));
+    await tester.pumpAndSettle();
+    expect(b.uploads.single.files.single.value.contentType.toString(), 'application/pdf');
+    expect(b.bodies['POST /referrer/commissions/5/proof'], {'fileId': 70});
+    expect(find.text(en.t('comm.proofSent')), findsOneWidget);
+  });
+}

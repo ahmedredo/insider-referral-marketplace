@@ -45,6 +45,7 @@ const _codeToField = {
   'OTP_INVALID': 'code',
   'OTP_EXPIRED': 'code',
   'OTP_NOT_FOUND': 'code',
+  'INSTAPAY_REQUIRED': 'instapayNumber',
 };
 
 /// Server error for [field], shown under that input (localized where we can).

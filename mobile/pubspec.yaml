@@ -45,6 +45,7 @@ dependencies:
     sdk: flutter
   url_launcher: ^6.3.3
   file_picker: ^13.4.1
+  flutter_image_compress: ^2.5.1
 
 dev_dependencies:
   flutter_test:

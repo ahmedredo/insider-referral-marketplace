@@ -98,7 +98,10 @@ class Smoke {
     return api;
   }
 
-  Future<Dio> admin() async => client((await anon.login('admin@local.test', 'admin12345')).accessToken);
+  Dio? _admin;
+
+  /// One admin login per run (login is rate limited).
+  Future<Dio> admin() async => _admin ??= client((await anon.login('admin@local.test', 'admin12345')).accessToken);
 
   /// A referrer whose LinkedIn verification the dev admin approved.
   Future<Api> newVerifiedReferrer(String company, String roleTitle) async {

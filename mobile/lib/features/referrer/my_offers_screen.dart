@@ -1,0 +1,269 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/paths.dart';
+import '../../core/api/models.dart';
+import '../../core/auth/session.dart';
+import '../../core/i18n/i18n.dart';
+import '../../core/preferences.dart';
+import '../../core/theme/app_theme.dart';
+import '../common/sheets.dart';
+import '../common/widgets.dart';
+import '../requests/request_providers.dart';
+import 'offer_fields.dart';
+import 'referrer_providers.dart';
+
+class MyOffersScreen extends ConsumerWidget {
+  const MyOffersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final async = ref.watch(myOffersProvider);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.t('offers.title')),
+        actions: [IconButton(tooltip: t.t('nav.post'), icon: const Icon(Icons.add), onPressed: () => context.go(Paths.referrerPost))],
+      ),
+      body: async.when(
+        skipLoadingOnRefresh: true,
+        loading: () => const SkeletonList(cardHeight: 150),
+        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(myOffersProvider)),
+        data: (list) => RefreshIndicator(
+          onRefresh: () => ref.refresh(myOffersProvider.future),
+          child: list.isEmpty
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    const SizedBox(height: 48),
+                    MessageView(
+                      icon: Icons.local_offer_outlined,
+                      text: t.t('m.offers.empty'),
+                      actionLabel: t.t('nav.post'),
+                      onAction: () => context.go(Paths.referrerPost),
+                    ),
+                  ],
+                )
+              : ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsetsDirectional.all(16),
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) => _OfferCard(list[i]),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OfferCard extends ConsumerStatefulWidget {
+  const _OfferCard(this.o);
+
+  final MyOffer o;
+
+  @override
+  ConsumerState<_OfferCard> createState() => _OfferCardState();
+}
+
+class _OfferCardState extends ConsumerState<_OfferCard> {
+  bool _busy = false;
+
+  MyOffer get o => widget.o;
+
+  /// Runs [call], which returns the success message.
+  Future<void> _do(Future<String> Function() call) async {
+    setState(() => _busy = true);
+    try {
+      final okText = await call();
+      hapticSuccess();
+      ref
+        ..invalidate(myOffersProvider)
+        ..invalidate(incomingRequestsProvider);
+      if (mounted) showToast(context, okText);
+    } catch (e) {
+      if (mounted) showToast(context, ref.read(i18nProvider).error(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _edit(I18n t) async {
+    final saved = await showModalBottomSheet<(int, int)>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (_) => _EditOfferSheet(o),
+    );
+    if (saved == null) return;
+    await _do(() async {
+      await ref.read(apiProvider).updateOffer(o.offerId, price: saved.$1, capacity: saved.$2);
+      return t.t('common.saved');
+    });
+  }
+
+  Future<void> _clear(I18n t) async {
+    final ok = await confirmSheet(
+      context,
+      title: t.t('offers.clear'),
+      text: t.t('offers.clearConfirm'),
+      confirmLabel: t.t('offers.clear'),
+      cancelLabel: t.t('common.cancel'),
+      destructive: true,
+    );
+    if (!ok) return;
+    await _do(() async {
+      final n = (await ref.read(apiProvider).clearOffer(o.offerId)).closedRequests;
+      return t.t('offers.cleared', {'n': t.number(n)});
+    });
+  }
+
+  Future<void> _delete(I18n t) async {
+    final ok = await confirmSheet(
+      context,
+      title: t.t('offers.delete'),
+      text: t.t('m.offers.deleteText'),
+      confirmLabel: t.t('offers.delete'),
+      cancelLabel: t.t('common.cancel'),
+      destructive: true,
+    );
+    if (!ok) return;
+    await _do(() async {
+      await ref.read(apiProvider).deleteOffer(o.offerId);
+      return t.t('m.offers.deleted');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final live = o.status == OfferStatus.open || o.status == OfferStatus.full;
+    final fill = o.capacity == 0 ? 0.0 : (o.acceptedCount / o.capacity).clamp(0.0, 1.0);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () => context.push(Paths.opportunity(o.opportunity.id)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(o.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        Text('${o.opportunity.companyName} · ${t.date(o.createdAt, withTime: false)}', style: theme.textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                ),
+                ToneChip(t.t('offers.status.${o.status.wire}'), o.status == OfferStatus.open ? Tone.good : Tone.muted),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Text(t.money(o.price), style: theme.textTheme.titleSmall),
+                const Spacer(),
+                Text(t.t('offers.accepted', {'n': t.number(o.acceptedCount), 'cap': t.number(o.capacity)})),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Semantics(
+              label: t.t('offers.accepted', {'n': o.acceptedCount, 'cap': o.capacity}),
+              excludeSemantics: true,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: fill, minHeight: 8, backgroundColor: context.colors.mutedSoft),
+              ),
+            ),
+            if (live) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 4,
+                children: [
+                  TextButton.icon(
+                    onPressed: _busy ? null : () => _edit(t),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(t.t('offers.edit')),
+                  ),
+                  TextButton.icon(
+                    onPressed: _busy ? null : () => _clear(t),
+                    icon: const Icon(Icons.done_all),
+                    label: Text(t.t('offers.clear')),
+                  ),
+                  TextButton.icon(
+                    onPressed: _busy ? null : () => _delete(t),
+                    icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+                    label: Text(t.t('offers.delete'), style: TextStyle(color: theme.colorScheme.error)),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EditOfferSheet extends ConsumerStatefulWidget {
+  const _EditOfferSheet(this.o);
+
+  final MyOffer o;
+
+  @override
+  ConsumerState<_EditOfferSheet> createState() => _EditOfferSheetState();
+}
+
+class _EditOfferSheetState extends ConsumerState<_EditOfferSheet> {
+  final _form = GlobalKey<FormState>();
+  late final _price = TextEditingController(text: widget.o.price.round().toString());
+  late final _capacity = TextEditingController(text: widget.o.capacity.toString());
+
+  @override
+  void dispose() {
+    _price.dispose();
+    _capacity.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    return Padding(
+      padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24),
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t.t('offers.edit'), style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              PriceCapacityFields(price: _price, capacity: _capacity, minCapacity: widget.o.acceptedCount),
+              const SizedBox(height: 8),
+              Text(t.t('m.offers.priceNote'), style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () {
+                  if (_form.currentState!.validate()) Navigator.pop(context, (int.parse(_price.text), int.parse(_capacity.text)));
+                },
+                child: Text(t.t('common.save')),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
