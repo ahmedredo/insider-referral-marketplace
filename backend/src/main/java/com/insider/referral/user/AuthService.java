@@ -60,15 +60,15 @@ public class AuthService {
 
     @Transactional
     public TokenResponse register(RegisterRequest r) {
-        User u = createUser(r.role(), r.email(), encoder.encode(r.password()), null, r.fullName(),
+        User u = createUser(r.role(), r.username(), null, encoder.encode(r.password()), null, r.fullName(),
                 r.linkedinUrl(), r.locale());
         return issueTokens(u);
     }
 
     /**
-     * Sign in with Google. A known Google account (or an existing account with the same, Google-verified
-     * email, which gets linked) is signed in. A new one gets GOOGLE_SIGNUP_REQUIRED until the client sends
-     * the token again with role, name and LinkedIn; referrer verification still applies.
+     * Sign in with Google. A known Google account (or an existing Google-linked account with the same,
+     * Google-verified email) is signed in. A new one gets GOOGLE_SIGNUP_REQUIRED until the client sends the
+     * token again with role, username, name and LinkedIn; referrer verification still applies.
      */
     @Transactional
     public TokenResponse google(GoogleAuthRequest r, String clientIp) {
@@ -81,32 +81,36 @@ public class AuthService {
             if (u.getGoogleSub() == null) u.setGoogleSub(g.subject());
             return issueTokens(u);
         }
-        if (r.role() == null || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
+        if (r.role() == null || isBlank(r.username()) || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "GOOGLE_SIGNUP_REQUIRED", "Finish creating your account");
         }
-        return issueTokens(createUser(r.role(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(), r.locale()));
+        return issueTokens(createUser(r.role(), r.username(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(), r.locale()));
     }
 
     public GoogleConfigResponse googleConfig() {
         return new GoogleConfigResponse(google.clientId());
     }
 
-    private User createUser(Role role, String rawEmail, String passwordHash, String googleSub, String fullName,
+    /** {@code rawEmail} only for Google accounts (the Google-verified address); null for username sign-ups. */
+    private User createUser(Role role, String rawUsername, String rawEmail, String passwordHash, String googleSub, String fullName,
                             String rawLinkedin, String locale) {
         if (role == Role.ADMIN) throw ApiException.forbidden("Admins cannot self-register");
+        String username = Normalizers.validUsername(rawUsername);
         String email = Normalizers.email(rawEmail);
         String linkedin = Normalizers.linkedin(rawLinkedin);
 
-        // Blocks stick: a blocked user's email + LinkedIn can't come back (spec 7).
-        if (blacklist.existsByEmailIgnoreCase(email) || blacklist.existsByLinkedinUrl(linkedin)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "BLACKLISTED", "This email or LinkedIn profile is not allowed on the platform");
+        // Blocks stick: a blocked user's LinkedIn (and Google email) can't come back (spec 7).
+        if ((email != null && blacklist.existsByEmailIgnoreCase(email)) || blacklist.existsByLinkedinUrl(linkedin)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "BLACKLISTED", "This LinkedIn profile is not allowed on the platform");
         }
-        if (users.existsByEmailIgnoreCase(email)) throw ApiException.conflict("EMAIL_TAKEN", "Email already registered");
+        if (users.existsByUsername(username)) throw ApiException.conflict("USERNAME_TAKEN", "Username already taken");
+        if (email != null && users.existsByEmailIgnoreCase(email)) throw ApiException.conflict("EMAIL_TAKEN", "Email already registered");
         if (users.existsByLinkedinUrl(linkedin)) throw ApiException.conflict("LINKEDIN_TAKEN", "LinkedIn profile already registered");
 
         Instant now = Instant.now(clock);
         User u = new User();
         u.setRole(role);
+        u.setUsername(username);
         u.setEmail(email);
         u.setPasswordHash(passwordHash);
         u.setGoogleSub(googleSub);
@@ -139,12 +143,12 @@ public class AuthService {
 
     @Transactional
     public TokenResponse login(LoginRequest r, String clientIp) {
-        String email = Normalizers.email(r.email());
-        rateLimiter.check("login:" + email, 10, Duration.ofMinutes(15));
+        String username = Normalizers.username(r.username());
+        rateLimiter.check("login:" + username, 10, Duration.ofMinutes(15));
         rateLimiter.check("login-ip:" + clientIp, 50, Duration.ofMinutes(15));
-        User u = users.findByEmailIgnoreCase(email)
+        User u = users.findByUsername(username)
                 .filter(x -> x.getPasswordHash() != null && encoder.matches(r.password(), x.getPasswordHash()))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Wrong email or password"));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Wrong username or password"));
         requireActive(u);
         return issueTokens(u);
     }

@@ -35,7 +35,7 @@ import com.insider.referral.file.StorageService;
  * told about it: verified colleagues at the same company and candidates interested in the company.
  */
 @SpringBootTest(properties = {
-        "app.admin.email=admin@post.test",
+        "app.admin.username=admin_post.test",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
         "app.jobs.interview-confirm-delay=PT1H"
@@ -51,7 +51,7 @@ class OpportunityPostIntegrationTest {
     @Test
     void postDetailsAndWhoIsNotified() throws Exception {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
-        String admin = token(post(null, "/api/v1/auth/login", Map.of("email", "admin@post.test", "password", "admin-pass-123")));
+        String admin = token(post(null, "/api/v1/auth/login", Map.of("username", "admin_post.test", "password", "admin-pass-123")));
 
         String poster = verifiedReferrer(admin, "poster@post.test", "Umbrella");
         String colleague = verifiedReferrer(admin, "colleague@post.test", "Umbrella");
@@ -124,11 +124,11 @@ class OpportunityPostIntegrationTest {
     }
 
     private String verifiedReferrer(String admin, String email, String company) throws Exception {
-        String t = token(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", "REFERRER",
+        String t = token(post(null, "/api/v1/auth/register", Map.of("username", email.replace("@", "_"), "password", "password123", "role", "REFERRER",
                 "fullName", "Ref " + email, "linkedinUrl", "linkedin.com/in/" + email.replace("@", "-").replace(".", "-"))));
         post(t, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());
         for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
-            if (v.get("email").asText().equals(email)) {
+            if (v.get("username").asText().equals(email.replace("@", "_"))) {
                 post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
             }
         }
@@ -138,7 +138,7 @@ class OpportunityPostIntegrationTest {
     }
 
     private String candidate(String email) throws Exception {
-        String t = token(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", "CANDIDATE",
+        String t = token(post(null, "/api/v1/auth/register", Map.of("username", email.replace("@", "_"), "password", "password123", "role", "CANDIDATE",
                 "fullName", "Cand " + email, "linkedinUrl", "linkedin.com/in/" + email.replace("@", "-").replace(".", "-"))));
         MockMultipartFile file = new MockMultipartFile("file", "cv.pdf", "application/pdf", "%PDF-1.4 test".getBytes(StandardCharsets.US_ASCII));
         long cv = body(mvc.perform(multipart("/api/v1/files").file(file).param("purpose", "CV")

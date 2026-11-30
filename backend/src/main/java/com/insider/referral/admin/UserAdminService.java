@@ -37,7 +37,7 @@ import com.insider.referral.user.UserRepository;
 @Service
 public class UserAdminService {
     /** {@code role}: the role used last; {@code roles}: every role held. */
-    public record AdminUserDto(Long id, Role role, java.util.List<Role> roles, String fullName, String email,
+    public record AdminUserDto(Long id, Role role, java.util.List<Role> roles, String fullName, String username, String email,
                                String linkedinUrl, User.Status status, Instant createdAt, Instant blockedAt,
                                String blockedReason, String companyName, String roleTitle,
                                ReferrerProfile.VerificationStatus verificationStatus,
@@ -87,8 +87,8 @@ public class UserAdminService {
     }
 
     /**
-     * Block = can't log in (tokens revoked, every request rejected by the auth filter), email + LinkedIn
-     * blacklisted against re-registration, open offers / requests closed with refunds and notifications.
+     * Block = can't log in (tokens revoked, every request rejected by the auth filter), LinkedIn (and the Google
+     * email, if any) blacklisted against re-registration, open offers / requests closed with refunds and notifications.
      */
     @Transactional
     public AdminUserDto block(Long adminId, Long userId, String reason) {
@@ -158,7 +158,7 @@ public class UserAdminService {
             company = p.getCompanyId() == null ? null : companies.findById(p.getCompanyId()).map(Company::getName).orElse(null);
             if (withStats) stats = presenter.stats(u.getId());
         }
-        return new AdminUserDto(u.getId(), u.getRole(), roles, name, u.getEmail(),
+        return new AdminUserDto(u.getId(), u.getRole(), roles, name, u.getUsername(), u.getEmail(),
                 u.getLinkedinUrl(), u.getStatus(), u.getCreatedAt(), u.getBlockedAt(), u.getBlockedReason(), company,
                 roleTitle, vs, dm, stats);
     }

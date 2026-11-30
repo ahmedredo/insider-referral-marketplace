@@ -25,7 +25,7 @@ services:
       DB_USER: referral
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (48+ random chars)}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?set ADMIN_USERNAME}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
       CORS_ORIGINS: https://${DOMAIN}
       WEB_BASE_URL: https://${DOMAIN}

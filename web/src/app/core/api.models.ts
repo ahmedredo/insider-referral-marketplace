@@ -19,17 +19,17 @@ export interface ErrorBody { code: string; message: string; fields?: Record<stri
 
 export interface Me {
   /** role: the role this session acts as; roles: every role the account holds. */
-  id: number; role: Role; roles?: Role[]; email: string; linkedinUrl?: string; locale: string;
+  id: number; role: Role; roles?: Role[]; username: string; /** only for Google accounts */ email?: string; linkedinUrl?: string; locale: string;
 }
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
-  email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
+  username: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
   linkedinUrl: string; locale?: 'ar' | 'en';
 }
 
 /** First call: idToken only. A new user sends it again with the sign-up fields. */
 export interface GoogleAuthRequest {
-  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; linkedinUrl?: string; locale?: 'ar' | 'en';
+  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; username?: string; fullName?: string; linkedinUrl?: string; locale?: 'ar' | 'en';
 }
 
 export interface CandidateProfile { userId: number; fullName: string; defaultCvFileId?: number; pointsBalance: number; }
@@ -64,7 +64,7 @@ export interface Verification {
   createdAt: string;
 }
 export interface AdminVerification {
-  id: number; userId: number; fullName: string; email: string; otp: string; linkedinUrl: string; companyName: string;
+  id: number; userId: number; fullName: string; username: string; email?: string; otp: string; linkedinUrl: string; companyName: string;
   roleTitle: string; expiresAt: string; expired: boolean; createdAt: string;
 }
 
@@ -140,7 +140,7 @@ export interface ReportCase {
 export interface Rating { requestId: number; stars: number; comment?: string; createdAt: string; }
 
 export interface AdminUser {
-  id: number; role: Role; roles?: Role[]; fullName?: string; email: string; linkedinUrl?: string;
+  id: number; role: Role; roles?: Role[]; fullName?: string; username: string; email?: string; linkedinUrl?: string;
   status: 'ACTIVE' | 'BLOCKED'; createdAt: string; blockedAt?: string; blockedReason?: string; companyName?: string;
   roleTitle?: string; verificationStatus?: VerificationStatus; displayMode?: DisplayMode; referrerStats?: ReferrerStats;
 }

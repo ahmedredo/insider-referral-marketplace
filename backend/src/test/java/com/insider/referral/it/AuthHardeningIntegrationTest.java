@@ -32,7 +32,7 @@ class AuthHardeningIntegrationTest {
 
     private MockHttpServletResponse register(String email, String linkedin, boolean mobile) throws Exception {
         var req = post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("email", email, "password", "password123", "role", "CANDIDATE",
+                .content(json.writeValueAsBytes(Map.of("username", email.replace("@", "_"), "password", "password123", "role", "CANDIDATE",
                         "fullName", "X", "linkedinUrl", linkedin)));
         if (mobile) req.header("X-Client", "mobile");
         return mvc.perform(req).andExpect(status().isCreated()).andReturn().getResponse();
@@ -72,7 +72,7 @@ class AuthHardeningIntegrationTest {
     @Test
     void failedLoginsAreCountedEvenThoughTheLoginRollsBack() throws Exception {
         register("brute@hard.test", "linkedin.com/in/hard-brute", false);
-        byte[] wrong = json.writeValueAsBytes(Map.of("email", "brute@hard.test", "password", "wrong-password"));
+        byte[] wrong = json.writeValueAsBytes(Map.of("username", "brute_hard.test", "password", "wrong-password"));
         for (int i = 0; i < 10; i++) {
             mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrong)).andExpect(status().isUnauthorized());
         }

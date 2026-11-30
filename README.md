@@ -30,7 +30,7 @@ npm install
 API_TARGET=http://localhost:8090 npm start     # http://localhost:4200
 ```
 
-Admin login: `admin@local.test` / `admin12345`.
+Admin login: username `admin` / `admin12345`.
 
 ## Run locally with Docker
 
@@ -42,8 +42,8 @@ docker compose up --build
 - API: http://localhost:8080 (health: `/actuator/health`)
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 - Mailpit (dev inbox for notification emails): http://localhost:8025
-- Seeded admin: `admin@local.test` / `admin12345` (set via `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
-- Accounts have no phone number: sign up with email + password or with Google.
+- Seeded admin: `admin` / `admin12345` (set via `ADMIN_USERNAME` / `ADMIN_PASSWORD`)
+- Accounts have no phone number and no email: sign up with a username + password (3-30 of `a-z 0-9 . _`, case-insensitive) or with Google (which also asks for a username). Without email or phone there is no password reset and no notification emails for username accounts; Google accounts keep their Google email.
 
 Backend only (needs PostgreSQL on :5432 and MinIO on :9000, e.g. `docker compose up db minio minio-init`):
 
@@ -130,7 +130,7 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 - **Disputes**: candidate can dispute a referrer's interview claim (stops auto-confirm). Either party can
   report from ACCEPTED onward. Admin case file = request, timeline, chat, proofs; actions: dismiss,
   block reported / reporter, confirm interview, close without payment. All audit-logged.
-- **Blocking**: login refused immediately, tokens revoked, email + LinkedIn blacklisted. A blocked referrer's
+- **Blocking**: login refused immediately, tokens revoked, LinkedIn (and Google email, if any) blacklisted. A blocked referrer's
   offers close (pending candidates refunded); a blocked candidate's pending requests become `CANCELLED`
   (new terminal status, no refund). Unblock removes the blacklist entries.
 - **Ratings**: after COMPLETED / NOT_SELECTED; candidate→referrer feeds the public track record,
@@ -157,4 +157,4 @@ Every `[CONFIG]` value from the spec is a runtime setting (`SettingKey`), editab
 - **Points** reset at 00:00 Africa/Cairo and are also lazily reset on access; refunds are capped at the daily allowance and happen once per request.
 - **Capacity** counts accepted requests; an accepted request that expires frees its slot.
 - Blocked users lose access immediately (checked on every request, not only at token expiry).
-- Emails and LinkedIn URLs are normalized before uniqueness/blacklist checks.
+- Usernames (lowercase), emails and LinkedIn URLs are normalized before uniqueness/blacklist checks. Migration V8 gave every existing account a username from its email (`sara@x.com` -> `sara`, `sara2` if taken).

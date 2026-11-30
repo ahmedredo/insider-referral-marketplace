@@ -84,7 +84,8 @@ public class NotificationDispatcher {
         });
 
         // Chat messages are too chatty for email; the in-app badge and push cover them.
-        if (mailEnabled && e.type() != NotificationType.NEW_CHAT_MESSAGE) {
+        // Only Google accounts have an email address; username accounts get in-app + push only.
+        if (mailEnabled && e.type() != NotificationType.NEW_CHAT_MESSAGE && user.getEmail() != null && !user.getEmail().isBlank()) {
             JavaMailSender sender = mail.getIfAvailable();
             if (sender == null) return;
             String url = link == null ? null : webBaseUrl + link;

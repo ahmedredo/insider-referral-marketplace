@@ -30,7 +30,7 @@ import com.insider.referral.it.TestDatabase;
  */
 public class DevServer {
     public static void main(String[] args) {
-        System.setProperty("app.admin.email", System.getProperty("app.admin.email", "admin@local.test"));
+        System.setProperty("app.admin.username", System.getProperty("app.admin.username", "admin"));
         System.setProperty("app.admin.password", System.getProperty("app.admin.password", "admin12345"));
         SpringApplication.from(ReferralApplication::main).with(DevConfig.class).run(args);
     }

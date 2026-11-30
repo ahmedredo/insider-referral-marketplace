@@ -39,7 +39,7 @@ public class VerificationService {
                                   boolean expired, String reason, Instant createdAt) {}
 
     /** What the admin queue shows. */
-    public record AdminVerificationDto(Long id, Long userId, String fullName, String email, String otp,
+    public record AdminVerificationDto(Long id, Long userId, String fullName, String username, String email, String otp,
                                        String linkedinUrl, String companyName, String roleTitle,
                                        Instant expiresAt, boolean expired, Instant createdAt) {}
 
@@ -166,7 +166,7 @@ public class VerificationService {
     private AdminVerificationDto toAdminDto(VerificationRequest v) {
         User u = users.findById(v.getUserId()).orElseThrow();
         String name = referrers.findById(v.getUserId()).map(ReferrerProfile::getFullName).orElse(null);
-        return new AdminVerificationDto(v.getId(), v.getUserId(), name, u.getEmail(), v.getOtp(),
+        return new AdminVerificationDto(v.getId(), v.getUserId(), name, u.getUsername(), u.getEmail(), v.getOtp(),
                 "https://www." + v.getLinkedinUrl(), companyName(v.getCompanyId()), v.getRoleTitle(),
                 v.getExpiresAt(), v.getExpiresAt().isBefore(Instant.now(clock)), v.getCreatedAt());
     }

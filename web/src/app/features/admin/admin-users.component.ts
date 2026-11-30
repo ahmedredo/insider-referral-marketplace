@@ -32,8 +32,8 @@ import { Toast, TrackRecordComponent } from '../../shared/shared';
         <div class="card" style="overflow-x:auto"><table><tbody>
           @for (u of p.content; track u.id) {
             <tr>
-              <td><a [routerLink]="['/admin/users', u.id]"><strong>{{ u.fullName || u.email }}</strong></a>
-                <div class="small muted" dir="ltr">{{ u.email }}</div></td>
+              <td><a [routerLink]="['/admin/users', u.id]"><strong>{{ u.fullName || u.username }}</strong></a>
+                <div class="small muted" dir="ltr">&#64;{{ u.username }}@if (u.email) { · {{ u.email }} }</div></td>
               <td class="small">@for (r of (u.roles ?? [u.role]); track r) { <span class="badge" data-tone="muted">{{ 'actor.' + r | t }}</span> }
                 @if (u.companyName) { <div class="muted">{{ u.roleTitle }} · {{ u.companyName }}</div> }</td>
               <td><span class="badge" [attr.data-tone]="u.status === 'BLOCKED' ? 'bad' : 'good'">{{ 'admin.userStatus.' + u.status | t }}</span></td>
@@ -74,11 +74,11 @@ export class AdminUsersComponent implements OnInit {
       @if (u(); as x) {
         <section class="card stack">
           <div class="row spread">
-            <h1>{{ x.fullName || x.email }}</h1>
+            <h1>{{ x.fullName || x.username }}</h1>
             <span class="badge" [attr.data-tone]="x.status === 'BLOCKED' ? 'bad' : 'good'">{{ 'admin.userStatus.' + x.status | t }}</span>
           </div>
           <span class="muted">@for (r of (x.roles ?? [x.role]); track r; let last = $last) {{{ 'actor.' + r | t }}@if (!last) { + }} · {{ 'admin.since' | t: { t: i18n.date(x.createdAt, false) } }}</span>
-          <div class="small" dir="ltr">{{ x.email }}</div>
+          <div class="small" dir="ltr">&#64;{{ x.username }}@if (x.email) { · {{ x.email }} }</div>
           @if (x.linkedinUrl) { <a class="small" [href]="'https://www.' + x.linkedinUrl" target="_blank" rel="noopener" dir="ltr">{{ x.linkedinUrl }} ↗</a> }
           @if ((x.roles ?? [x.role]).includes('REFERRER')) {
             <div class="small">{{ x.roleTitle }} · {{ x.companyName }} ·

@@ -20,7 +20,7 @@ import { Toast } from '../../shared/shared';
               <tr>
                 <td><span class="mono" style="font-size:1.2rem;font-weight:700" dir="ltr">{{ v.otp }}</span>
                   @if (v.expired) { <div><span class="badge" data-tone="bad">{{ 'admin.expired' | t }}</span></div> }</td>
-                <td><strong>{{ v.fullName }}</strong><div class="muted small" dir="ltr">{{ v.email }}</div></td>
+                <td><strong>{{ v.fullName }}</strong><div class="muted small" dir="ltr">&#64;{{ v.username }}@if (v.email) { · {{ v.email }} }</div></td>
                 <td><a [href]="v.linkedinUrl" target="_blank" rel="noopener" dir="ltr">{{ v.linkedinUrl }}</a></td>
                 <td>{{ v.roleTitle }}<div class="muted small">{{ v.companyName }}</div></td>
                 <td class="small muted">{{ i18n.date(v.createdAt) }}</td>

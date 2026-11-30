@@ -68,7 +68,7 @@ paths:
       description: >
         Sign in with a Google ID token. A known Google account, or an account with the same Google-verified
         email (which gets linked), is signed in. A new account gets 404 GOOGLE_SIGNUP_REQUIRED; send the token
-        again with role, fullName and linkedinUrl to create it.
+        again with role, username, fullName and linkedinUrl to create it.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GoogleAuthRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
@@ -584,7 +584,7 @@ paths:
       tags: [admin]
       operationId: adminSearchUsers
       parameters:
-        - { name: q, in: query, schema: { type: string }, description: 'email / LinkedIn contains' }
+        - { name: q, in: query, schema: { type: string }, description: 'username / email / LinkedIn contains' }
         - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
         - { name: status, in: query, schema: { type: string, enum: [ACTIVE, BLOCKED] } }
         - { $ref: '#/components/parameters/Page' }
@@ -601,7 +601,7 @@ paths:
     post:
       tags: [admin]
       operationId: adminBlockUser
-      description: Login refused, tokens revoked, email + LinkedIn blacklisted, open offers/requests closed (candidates refunded).
+      description: Login refused, tokens revoked, LinkedIn (and Google email) blacklisted, open offers/requests closed (candidates refunded).
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } } }
       responses: { '200': { $ref: '#/components/responses/AdminUser' } }
@@ -672,9 +672,9 @@ components:
 
     RegisterRequest:
       type: object
-      required: [email, password, role, fullName, linkedinUrl]
+      required: [username, password, role, fullName, linkedinUrl]
       properties:
-        email: { type: string, format: email }
+        username: { type: string, pattern: '^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$', description: 'Sign-in name; case-insensitive, stored lowercase. USERNAME_TAKEN / INVALID_USERNAME.' }
         password: { type: string, minLength: 8 }
         role: { type: string, enum: [CANDIDATE, REFERRER] }
         fullName: { type: string }
@@ -686,13 +686,14 @@ components:
       properties:
         idToken: { type: string, description: Google ID token (credential) from Google Identity Services }
         role: { type: string, enum: [CANDIDATE, REFERRER] }
+        username: { type: string, description: Required to finish a new Google sign-up }
         fullName: { type: string }
         linkedinUrl: { type: string }
         locale: { type: string, enum: [ar, en] }
     LoginRequest:
       type: object
-      required: [email, password]
-      properties: { email: { type: string }, password: { type: string } }
+      required: [username, password]
+      properties: { username: { type: string, description: case-insensitive }, password: { type: string } }
     RefreshRequest:
       type: object
       required: [refreshToken]
@@ -704,7 +705,8 @@ components:
         id: { type: integer, format: int64 }
         role: { $ref: '#/components/schemas/Role' }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' }, description: Every role the account holds }
-        email: { type: string }
+        username: { type: string }
+        email: { type: string, description: Only for Google accounts }
         linkedinUrl: { type: string }
         locale: { type: string }
     TokenResponse:
@@ -838,7 +840,8 @@ components:
         id: { type: integer, format: int64 }
         userId: { type: integer, format: int64 }
         fullName: { type: string }
-        email: { type: string }
+        username: { type: string }
+        email: { type: string, description: Only for Google accounts }
         otp: { type: string }
         linkedinUrl: { type: string }
         companyName: { type: string }
@@ -1105,7 +1108,8 @@ components:
         id: { type: integer, format: int64 }
         role: { $ref: '#/components/schemas/Role' }
         fullName: { type: string }
-        email: { type: string }
+        username: { type: string }
+        email: { type: string, description: Only for Google accounts }
         linkedinUrl: { type: string }
         status: { type: string, enum: [ACTIVE, BLOCKED] }
         createdAt: { type: string, format: date-time }

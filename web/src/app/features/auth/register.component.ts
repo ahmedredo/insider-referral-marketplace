@@ -28,8 +28,11 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
         </fieldset>
 
         <label>{{ 'auth.fullName' | t }} <input formControlName="fullName" autocomplete="name"></label>
+        <label>{{ 'auth.username' | t }}
+          <input formControlName="username" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" maxlength="30">
+          <span class="muted small">{{ 'auth.usernameHint' | t }}</span>
+        </label>
         @if (!g.pending()) {
-          <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
           <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="new-password" minlength="8"></label>
         }
         <label>{{ 'auth.linkedin' | t }}
@@ -51,26 +54,26 @@ export class RegisterComponent {
   form = inject(FormBuilder).nonNullable.group({
     role: [(inject(ActivatedRoute).snapshot.queryParamMap.get('role') === 'REFERRER' ? 'REFERRER' : 'CANDIDATE') as 'CANDIDATE' | 'REFERRER'],
     fullName: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
+    // same rule as the server (Normalizers.validUsername); case doesn't matter
+    username: ['', [Validators.required, Validators.pattern(USERNAME)]],
     password: ['', [Validators.required, Validators.minLength(8)]],
     linkedinUrl: ['', Validators.required],
   });
 
   constructor() {
     const p = this.g.pending();
-    if (p) this.useGoogle(p.name);
+    if (p) this.useGoogle(p.name, p.email);
   }
 
-  /** Google gives us the email and proves it, so no email/password fields. */
-  private useGoogle(name?: string) {
-    this.form.controls.email.disable();
+  /** Google proves who the user is, so no password; they still pick a username (suggested from the Google email). */
+  private useGoogle(name?: string, email?: string) {
     this.form.controls.password.disable();
     if (name && !this.form.controls.fullName.value) this.form.controls.fullName.setValue(name);
+    if (!this.form.controls.username.value) this.form.controls.username.setValue(suggestUsername(email));
   }
 
   cancelGoogle() {
     this.g.pending.set(null);
-    this.form.controls.email.enable();
     this.form.controls.password.enable();
   }
 
@@ -79,7 +82,7 @@ export class RegisterComponent {
     this.error.set('');
     this.g.signIn(idToken).subscribe({
       error: e => {
-        if (e?.error?.code === 'GOOGLE_SIGNUP_REQUIRED') this.useGoogle(this.g.pending()?.name);
+        if (e?.error?.code === 'GOOGLE_SIGNUP_REQUIRED') this.useGoogle(this.g.pending()?.name, this.g.pending()?.email);
         else this.error.set(this.i18n.error(e));
         this.busy.set(false);
       },
@@ -95,11 +98,21 @@ export class RegisterComponent {
       next: (t: { user: Me }) => { this.g.pending.set(null); this.router.navigateByUrl(this.auth.homeFor(t.user)); },
       error: (e: unknown) => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
     };
+    const username = v.username.trim().toLowerCase();
     if (pending) {
-      this.auth.google({ idToken: pending.idToken, role: v.role, fullName: v.fullName, linkedinUrl: v.linkedinUrl,
+      this.auth.google({ idToken: pending.idToken, role: v.role, username, fullName: v.fullName, linkedinUrl: v.linkedinUrl,
         locale: this.i18n.lang() }).subscribe(done);
     } else {
-      this.auth.register({ ...v, locale: this.i18n.lang() }).subscribe(done);
+      this.auth.register({ ...v, username, locale: this.i18n.lang() }).subscribe(done);
     }
   }
+}
+
+/** 3-30 of letters, digits, "." and "_", not starting or ending with "." (the server lowercases it). */
+export const USERNAME = /^[A-Za-z0-9_][A-Za-z0-9._]{1,28}[A-Za-z0-9_]$/;
+
+/** "Sara.Ali+jobs@gmail.com" -> "sara.alijobs": a starting point the user can change. */
+export function suggestUsername(email?: string): string {
+  const base = (email ?? '').split('@')[0].toLowerCase().replace(/[^a-z0-9._]/g, '').replace(/^\.+|\.+$/g, '').slice(0, 30);
+  return USERNAME.test(base) ? base : '';
 }

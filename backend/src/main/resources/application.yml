@@ -36,7 +36,7 @@ app:
     access-ttl: PT15M
     refresh-ttl: P30D
   admin:
-    email: ${ADMIN_EMAIL:}
+    username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:}
   cors:
     origins: ${CORS_ORIGINS:http://localhost:4200}

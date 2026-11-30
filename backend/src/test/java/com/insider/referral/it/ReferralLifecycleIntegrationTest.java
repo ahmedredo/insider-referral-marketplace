@@ -34,7 +34,7 @@ import com.insider.referral.file.StorageService;
  * request lifecycle, points, CLEAR refund and authorization.
  */
 @SpringBootTest(properties = {
-        "app.admin.email=admin@test.local",
+        "app.admin.username=admin_test.local",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
         "app.jobs.interview-confirm-delay=PT1H"
@@ -53,11 +53,11 @@ class ReferralLifecycleIntegrationTest {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
 
         // --- sign up both sides
-        String referrer = register("REFERRER", "ref@test.local", REFERRER_NAME, "https://www.linkedin.com/in/ref-one/");
-        String candidate = register("CANDIDATE", "cand@test.local", "Cand Idate", "linkedin.com/in/cand-one");
+        String referrer = register("REFERRER", "ref_test.local", REFERRER_NAME, "https://www.linkedin.com/in/ref-one/");
+        String candidate = register("CANDIDATE", "cand_test.local", "Cand Idate", "linkedin.com/in/cand-one");
 
         // duplicate LinkedIn with different formatting is refused
-        post(null, "/api/v1/auth/register", Map.of("email", "x@test.local", "password", "password123", "role", "CANDIDATE",
+        post(null, "/api/v1/auth/register", Map.of("username", "x_test.local", "password", "password123", "role", "CANDIDATE",
                 "fullName", "X", "linkedinUrl", "http://linkedin.com/in/CAND-ONE?x=1"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LINKEDIN_TAKEN"));
 
@@ -69,7 +69,7 @@ class ReferralLifecycleIntegrationTest {
         JsonNode v = body(post(referrer, "/api/v1/referrer/verification", Map.of("companyName", "Acme Corp", "roleTitle", "Backend Engineer"))
                 .andExpect(status().isCreated()));
         assertThat(v.get("otp").asText()).matches("\\d{6}");
-        String admin = login("admin@test.local", "admin-pass-123");
+        String admin = login("admin_test.local", "admin-pass-123");
         JsonNode queue = body(get(admin, "/api/v1/admin/verifications").andExpect(status().isOk()));
         assertThat(queue.get(0).get("otp").asText()).isEqualTo(v.get("otp").asText());
         get(referrer, "/api/v1/admin/verifications").andExpect(status().isForbidden());
@@ -146,14 +146,14 @@ class ReferralLifecycleIntegrationTest {
                 "seniority", "SENIOR", "location", "Cairo", "capacity", 5);
     }
 
-    private String register(String role, String email, String name, String linkedin) throws Exception {
-        JsonNode r = body(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123",
+    private String register(String role, String username, String name, String linkedin) throws Exception {
+        JsonNode r = body(post(null, "/api/v1/auth/register", Map.of("username", username, "password", "password123",
                 "role", role, "fullName", name, "linkedinUrl", linkedin)).andExpect(status().isCreated()));
         return r.get("accessToken").asText();
     }
 
-    private String login(String email, String password) throws Exception {
-        return body(post(null, "/api/v1/auth/login", Map.of("email", email, "password", password))
+    private String login(String username, String password) throws Exception {
+        return body(post(null, "/api/v1/auth/login", Map.of("username", username, "password", password))
                 .andExpect(status().isOk())).get("accessToken").asText();
     }
 

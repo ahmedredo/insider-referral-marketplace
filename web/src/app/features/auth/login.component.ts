@@ -14,7 +14,9 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
       <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
         <h1>{{ 'auth.loginTitle' | t }}</h1>
         @if (error()) { <div class="notice bad">{{ error() }}</div> }
-        <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
+        <label>{{ 'auth.username' | t }}
+          <input formControlName="username" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr">
+        </label>
         <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="current-password"></label>
         <button type="submit" [disabled]="form.invalid || busy()">{{ 'nav.login' | t }}</button>
         <app-google-button (credential)="google($event)" />
@@ -29,7 +31,7 @@ export class LoginComponent {
   busy = signal(false);
   error = signal('');
   form = inject(FormBuilder).nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    username: ['', Validators.required],
     password: ['', Validators.required],
   });
 
@@ -46,8 +48,8 @@ export class LoginComponent {
   submit() {
     this.busy.set(true);
     this.error.set('');
-    const { email, password } = this.form.getRawValue();
-    this.auth.login(email, password).subscribe({
+    const { username, password } = this.form.getRawValue();
+    this.auth.login(username.trim(), password).subscribe({
       next: t => this.router.navigateByUrl(this.auth.homeFor(t.user)),
       error: e => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
     });

@@ -24,4 +24,15 @@ class NormalizersTest {
         assertThatThrownBy(() -> Normalizers.linkedin("https://linkedin.com/feed")).isInstanceOf(ApiException.class);
     }
 
+    @Test
+    void usernamesAreLowercaseAndChecked() {
+        assertThat(Normalizers.validUsername("  Ahmed.Hisham_1 ")).isEqualTo("ahmed.hisham_1");
+        assertThat(Normalizers.validUsername("abc")).isEqualTo("abc");
+        assertThat(Normalizers.validUsername("a".repeat(30))).hasSize(30);
+        for (String bad : new String[] {"ab", "a".repeat(31), ".ahmed", "ahmed.", "ahmed hisham", "ahmed@x.com", "أحمد", "ah-med", ""}) {
+            assertThatThrownBy(() -> Normalizers.validUsername(bad)).as(bad)
+                    .isInstanceOf(ApiException.class).hasFieldOrPropertyWithValue("code", "INVALID_USERNAME");
+        }
+        assertThatThrownBy(() -> Normalizers.validUsername(null)).isInstanceOf(ApiException.class);
+    }
 }

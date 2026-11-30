@@ -50,7 +50,7 @@ describe('roleGuard', () => {
     const http = TestBed.inject(HttpTestingController);
     const req = http.expectOne('/api/v1/auth/switch-role');
     expect(req.request.body).toEqual({ role: 'REFERRER' });
-    req.flush({ accessToken: 'a', expiresIn: 900, user: { id: 4, role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'], email: 'x', locale: 'ar' } });
+    req.flush({ accessToken: 'a', expiresIn: 900, user: { id: 4, role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'], username: 'x', locale: 'ar' } });
     expect(await done).toBeTrue();
   });
 
