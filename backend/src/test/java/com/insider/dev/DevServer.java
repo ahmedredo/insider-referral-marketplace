@@ -7,9 +7,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Clock;
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -21,8 +24,18 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.insider.referral.ReferralApplication;
+import com.insider.referral.common.AuditService;
+import com.insider.referral.common.RateLimiter;
+import com.insider.referral.company.CompanyRepository;
+import com.insider.referral.company.CompanyService;
 import com.insider.referral.file.StorageService;
 import com.insider.referral.it.TestDatabase;
+import com.insider.referral.notification.NotificationService;
+import com.insider.referral.profile.ReferrerProfileRepository;
+import com.insider.referral.settings.SettingsService;
+import com.insider.referral.user.UserRepository;
+import com.insider.referral.verification.VerificationRequestRepository;
+import com.insider.referral.verification.VerificationService;
 
 /**
  * Local dev without Docker: embedded PostgreSQL + files on local disk.
@@ -64,6 +77,21 @@ public class DevServer {
 
         @Bean
         DevFilesController devFilesController() { return new DevFilesController(); }
+
+        /** Skips LinkedIn verification locally. Off with env DEV_AUTOVERIFY=false. */
+        @Bean
+        @Primary
+        @ConditionalOnProperty(name = "dev.autoverify", havingValue = "true", matchIfMissing = true)
+        VerificationService autoApproveVerification(VerificationRequestRepository repo, ReferrerProfileRepository referrers,
+                                                    UserRepository users, CompanyService companyService,
+                                                    CompanyRepository companies, SettingsService settings,
+                                                    NotificationService notifications, AuditService audit,
+                                                    RateLimiter rateLimiter, Clock clock,
+                                                    @Value("${app.admin.username:admin}") String adminUsername) {
+            System.out.println("[dev] LinkedIn verification is AUTO-APPROVED (set DEV_AUTOVERIFY=false for the real flow)");
+            return new AutoApproveVerificationService(repo, referrers, users, companyService, companies, settings,
+                    notifications, audit, rateLimiter, clock, adminUsername);
+        }
     }
 
     /** Dev stand-in for signed S3 URLs. Unauthenticated: dev only. */

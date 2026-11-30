@@ -82,7 +82,11 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> with Wi
     final async = ref.watch(verificationProvider);
 
     // approval seen here -> unlock the referrer pages without waiting for the next app start
-    ref.listen(verificationProvider, (_, next) {
+    ref.listen(verificationProvider, (prev, next) {
+      // a new request was started from the "change company/role" form -> leave the form
+      if (_changing && next.valueOrNull != null && next.valueOrNull?.id != prev?.valueOrNull?.id) {
+        setState(() => _changing = false);
+      }
       final s = ref.read(sessionProvider);
       if (next.valueOrNull?.status == VerificationCodeStatus.approved && s is SignedIn && s.referrerStatus != VerificationStatus.verified) {
         ref.read(sessionProvider.notifier).reloadReferrerStatus().catchError((_) {});
