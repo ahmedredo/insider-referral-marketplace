@@ -34,15 +34,47 @@ class Api {
   // ---- auth (X-Client: mobile is a default header, so tokens come back in the body)
   Future<TokenResponse> register(RegisterRequest body) =>
       _call(_dio.post('$_b/auth/register', data: body.toJson()), (d) => TokenResponse.fromJson(_j(d)));
-  Future<TokenResponse> login(String email, String password) =>
-      _call(_dio.post('$_b/auth/login', data: {'email': email, 'password': password}), (d) => TokenResponse.fromJson(_j(d)));
+
+  /// [username] is case-insensitive.
+  Future<TokenResponse> login(String username, String password) =>
+      _call(_dio.post('$_b/auth/login', data: {'username': username, 'password': password}), (d) => TokenResponse.fromJson(_j(d)));
   Future<TokenResponse> refresh(String refreshToken) =>
       _call(_dio.post('$_b/auth/refresh', data: {'refreshToken': refreshToken}), (d) => TokenResponse.fromJson(_j(d)));
 
+  /// Sign in (or finish a new sign-up) with a Google ID token. A new account gets GOOGLE_SIGNUP_REQUIRED
+  /// until the call is repeated with role, username, fullName and linkedinUrl.
+  Future<TokenResponse> googleSignIn(
+    String idToken, {
+    Role? role,
+    String? username,
+    String? fullName,
+    String? linkedinUrl,
+    String? locale,
+  }) => _call(
+    _dio.post(
+      '$_b/auth/google',
+      data: _q({
+        'idToken': idToken,
+        'role': role?.wire,
+        'username': username,
+        'fullName': fullName,
+        'linkedinUrl': linkedinUrl,
+        'locale': locale,
+      }),
+    ),
+    (d) => TokenResponse.fromJson(_j(d)),
+  );
+
+  /// The OAuth client id for Google sign-in, or null when it is off on this server.
+  Future<String?> googleConfig() => _call(_dio.get('$_b/auth/google/config'), (d) => (d as Json)['clientId'] as String?);
+
+  /// Act as [role]; the first switch to a role creates its profile. Returns tokens for that role
+  /// (the refresh token rotates like on /auth/refresh).
+  Future<TokenResponse> switchRole(Role role) =>
+      _call(_dio.post('$_b/auth/switch-role', data: {'role': role.wire}), (d) => TokenResponse.fromJson(_j(d)));
+
   /// Revokes every session of the user. Never retried through a refresh.
   Future<void> logout() => _void(_dio.post('$_b/auth/logout', options: Options(extra: {noRefresh: true})));
-  Future<void> sendPhoneOtp() => _void(_dio.post('$_b/auth/phone/otp'));
-  Future<Me> verifyPhone(String code) => _call(_dio.post('$_b/auth/phone/verify', data: {'code': code}), (d) => Me.fromJson(_j(d)));
   Future<Me> me() => _call(_dio.get('$_b/me'), (d) => Me.fromJson(_j(d)));
 
   // ---- profiles

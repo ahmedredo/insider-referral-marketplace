@@ -9,9 +9,9 @@ import '../../core/api/models.dart';
 import '../../core/catalog.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
-import '../../core/theme/app_theme.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
+import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
 
 class OpportunityListScreen extends ConsumerStatefulWidget {
@@ -291,8 +291,7 @@ class OpportunityCard extends ConsumerWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  ToneChip(t.t('roleCat.${o.roleCategory}'), Tone.info),
-                  if (o.seniority != null) ToneChip(t.t('seniority.${o.seniority}'), Tone.muted),
+                  OpportunityBadges(o),
                   if (o.location != null && o.location!.isNotEmpty)
                     Row(
                       mainAxisSize: MainAxisSize.min,

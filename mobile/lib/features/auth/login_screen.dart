@@ -19,7 +19,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  final _username = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
@@ -27,7 +27,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
-    _email.dispose();
+    _username.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -39,7 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).login(_email.text.trim(), _password.text);
+      await ref.read(sessionProvider.notifier).login(_username.text.trim(), _password.text);
       TextInput.finishAutofillContext();
       // the router moves on by itself once the session is signed in
     } catch (e) {
@@ -72,12 +72,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const SizedBox(height: 24),
               if (banner != null) ...[NoticeBanner(banner), const SizedBox(height: 16)],
               AuthField(
-                controller: _email,
-                label: t.t('auth.email'),
+                controller: _username,
+                label: t.t('auth.username'),
                 ltr: true,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email, AutofillHints.username],
-                validator: (v) => validateEmail(v, t),
+                keyboardType: TextInputType.visiblePassword, // no autocorrect / auto-capitalisation on usernames
+                autofillHints: const [AutofillHints.username],
+                validator: (v) => validateRequired(v, t),
               ),
               AuthField(
                 controller: _password,

@@ -26,9 +26,8 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _email = TextEditingController();
+  final _username = TextEditingController();
   final _password = TextEditingController();
-  final _phone = TextEditingController();
   final _linkedin = TextEditingController();
 
   Role? _picked;
@@ -45,7 +44,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _password, _phone, _linkedin]) {
+    for (final c in [_name, _username, _password, _linkedin]) {
       c.dispose();
     }
     super.dispose();
@@ -62,17 +61,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           .read(sessionProvider.notifier)
           .register(
             RegisterRequest(
-              email: _email.text.trim(),
+              username: _username.text.trim().toLowerCase(),
               password: _password.text,
               role: _picked!,
               fullName: _name.text.trim(),
-              phone: normalizeDigits(_phone.text.trim()),
               linkedinUrl: _linkedin.text.trim(),
               locale: ref.read(langProvider).name,
             ),
           );
       TextInput.finishAutofillContext();
-      // signed in with an unverified phone: the router opens the OTP screen
+      // signed in: the router opens the role's home
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -109,6 +107,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 8),
           Text(t.t('m.auth.chooseRole'), style: theme.textTheme.bodyLarge),
+          const SizedBox(height: 4),
+          Text(t.t('auth.bothRolesHint'), style: theme.textTheme.bodySmall),
           const SizedBox(height: 24),
           _RoleCard(
             icon: Icons.work_outline_rounded,
@@ -175,13 +175,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 onChanged: _clearServerError,
               ),
               AuthField(
-                controller: _email,
-                label: t.t('auth.email'),
+                controller: _username,
+                label: t.t('auth.username'),
+                helper: t.t('auth.usernameHint'),
                 ltr: true,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                validator: (v) => validateEmail(v, t),
-                serverError: fieldError(_error, 'email', t),
+                keyboardType: TextInputType.visiblePassword, // no autocorrect / auto-capitalisation on usernames
+                autofillHints: const [AutofillHints.newUsername],
+                inputFormatters: [LengthLimitingTextInputFormatter(30)],
+                validator: (v) => validateUsername(v, t),
+                serverError: fieldError(_error, 'username', t),
                 onChanged: _clearServerError,
               ),
               AuthField(
@@ -198,18 +200,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
-              ),
-              AuthField(
-                controller: _phone,
-                label: t.t('auth.phone'),
-                hint: t.t('m.auth.phoneHint'),
-                ltr: true,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                inputFormatters: [PhoneFormatter()],
-                validator: (v) => validatePhone(v, t),
-                serverError: fieldError(_error, 'phone', t),
-                onChanged: _clearServerError,
               ),
               AuthField(
                 controller: _linkedin,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
+import 'role_switch.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -54,6 +55,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
           if (signedIn) ...[
             const Divider(height: 32),
+            const Padding(padding: EdgeInsetsDirectional.symmetric(horizontal: 16), child: RoleSwitchCard()),
+            const SizedBox(height: 8),
             ListTile(
               leading: Icon(Icons.logout, color: theme.colorScheme.error),
               title: Text(t.t('nav.logout'), style: TextStyle(color: theme.colorScheme.error)),

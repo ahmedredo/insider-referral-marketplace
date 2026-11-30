@@ -61,9 +61,9 @@ Future<ProviderContainer> pumpApp(
 }
 
 /// A store that restores into a signed-in user.
-MemoryTokenStore signedInStore({String role = 'CANDIDATE', bool phoneVerified = true}) => MemoryTokenStore()
+MemoryTokenStore signedInStore({String role = 'CANDIDATE', List<String>? roles}) => MemoryTokenStore()
   ..refreshToken = 'r1'
-  ..user = meFrom(role: role, phoneVerified: phoneVerified);
+  ..user = meFrom(role: role, roles: roles);
 
 /// The text field labelled [label].
 Finder field(String label) => find.ancestor(of: find.text(label), matching: find.byType(TextField));

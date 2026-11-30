@@ -8,7 +8,6 @@ import '../core/preferences.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/onboarding_screen.dart';
 import '../features/auth/register_screen.dart';
-import '../features/auth/verify_phone_screen.dart';
 import '../features/candidate/candidate_profile_screen.dart';
 import '../features/opportunities/opportunity_detail_screen.dart';
 import '../features/opportunities/opportunity_list_screen.dart';
@@ -21,6 +20,7 @@ import '../features/referrer/verification_screen.dart';
 import '../features/requests/request_detail_screen.dart';
 import '../features/requests/request_list_screen.dart';
 import '../features/common/placeholder_screens.dart';
+import '../features/common/role_switch.dart';
 import '../features/common/settings_screen.dart';
 import '../features/common/splash_screen.dart';
 import '../features/common/widgets.dart';
@@ -77,7 +77,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           },
         ),
       ),
-      GoRoute(path: Paths.verifyPhone, builder: (_, _) => const VerifyPhoneScreen()),
+      GoRoute(
+        path: Paths.switchRole,
+        builder: (_, s) => SwitchRoleScreen(
+          to: switch (s.uri.queryParameters['to']) {
+            'REFERRER' => Role.referrer,
+            'CANDIDATE' => Role.candidate,
+            _ => null,
+          },
+          next: s.uri.queryParameters['next'] ?? '/',
+        ),
+      ),
       GoRoute(path: Paths.settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(path: Paths.webOnly, builder: (_, _) => const WebOnlyScreen()),
 

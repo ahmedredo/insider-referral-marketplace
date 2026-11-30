@@ -6,8 +6,8 @@ import 'package:insider_referral/core/auth/session.dart';
 
 import 'support/fakes.dart';
 
-SignedIn signedIn({String role = 'CANDIDATE', bool phone = true, VerificationStatus? status}) => SignedIn(
-  Me.fromJson(meJson(role: role, phoneVerified: phone)),
+SignedIn signedIn({String role = 'CANDIDATE', List<String>? roles, VerificationStatus? status}) => SignedIn(
+  Me.fromJson(meJson(role: role, roles: roles)),
   referrerStatus: status,
 );
 
@@ -29,11 +29,21 @@ void main() {
     expect(go(r, signedIn(), Paths.login), Paths.candidateProfile);
   });
 
-  test('phone not verified -> OTP screen before anything else', () {
+  test('no phone step any more: signed in goes straight to the role home', () {
     final r = AppRedirect();
-    expect(go(r, signedIn(phone: false), Paths.opportunities), Paths.verifyPhone);
-    expect(go(r, signedIn(phone: false), Paths.verifyPhone), isNull);
-    expect(go(r, signedIn(phone: false), Paths.settings), isNull);
+    expect(go(r, signedIn(), Paths.login), Paths.opportunities);
+    expect(go(r, signedIn(), '/verify-phone'), isNull, reason: 'old route is simply unknown (not found page)');
+  });
+
+  test('a page of the other role switches roles first when the account holds both', () {
+    final r = AppRedirect();
+    final both = signedIn(roles: ['CANDIDATE', 'REFERRER']);
+    final to = Uri.parse(go(r, both, '/referrer/requests')!);
+    expect(to.path, Paths.switchRole);
+    expect(to.queryParameters, {'to': 'REFERRER', 'next': '/referrer/requests'});
+    expect(go(r, both, Paths.switchRole), isNull);
+    final refBoth = signedIn(role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'], status: VerificationStatus.verified);
+    expect(Uri.parse(go(r, refBoth, Paths.opportunities)!).queryParameters['to'], 'CANDIDATE');
   });
 
   test('role homes', () {

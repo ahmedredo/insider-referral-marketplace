@@ -17,33 +17,33 @@ void main() {
     expect(out.text, '123456');
   });
 
-  test('Egyptian mobile numbers', () {
-    for (final ok in ['01012345678', '01112345678', '01212345678', '01512345678', '+201012345678', '٠١٠١٢٣٤٥٦٧٨']) {
-      expect(validatePhone(ok, en), isNull, reason: ok);
+  test('usernames follow the server rule (3-30 of letters, digits, . and _)', () {
+    for (final ok in ['abc', 'Mona.Test', 'sara_ali1', 'a' * 30, '_x_']) {
+      expect(validateUsername(ok, en), isNull, reason: ok);
     }
-    for (final bad in ['0101234567', '01312345678', '12345', '']) {
-      expect(validatePhone(bad, en), isNotNull, reason: bad);
+    for (final bad in ['ab', 'a' * 31, '.mona', 'mona.', 'mona test', 'a@b.com', 'منى', 'mo-na', '']) {
+      expect(validateUsername(bad, en), isNotNull, reason: bad);
     }
+    expect(validateUsername('mo-na', ar), ar.t('err.INVALID_USERNAME'));
   });
 
-  test('LinkedIn, email and password checks', () {
+  test('LinkedIn and password checks', () {
     expect(validateLinkedin('https://www.linkedin.com/in/mona-ali', en), isNull);
     expect(validateLinkedin('linkedin.com/in/mona', en), isNull);
     expect(validateLinkedin('https://linkedin.com/company/acme', en), isNotNull);
-    expect(validateEmail('a@b.co', en), isNull);
-    expect(validateEmail('a@b', en), isNotNull);
     expect(validatePassword('1234567', en), isNotNull);
     expect(validatePassword('12345678', en), isNull);
   });
 
   test('server errors go under the matching input, everything else in the banner', () {
-    const taken = ApiError(status: 409, code: 'EMAIL_TAKEN', message: 'taken');
-    expect(fieldError(taken, 'email', en), en.t('err.EMAIL_TAKEN'));
-    expect(fieldError(taken, 'phone', en), isNull);
+    const taken = ApiError(status: 409, code: 'USERNAME_TAKEN', message: 'taken');
+    expect(fieldError(taken, 'username', en), en.t('err.USERNAME_TAKEN'));
+    expect(fieldError(taken, 'password', en), isNull);
     expect(formError(taken, en), isNull);
+    expect(fieldError(const ApiError(code: 'JOB_LINK_REQUIRED'), 'jobLink', en), en.t('err.JOB_LINK_REQUIRED'));
 
-    const validation = ApiError(status: 400, code: 'VALIDATION_FAILED', fields: {'phone': 'must not be blank', 'nickname': 'odd'});
-    expect(fieldError(validation, 'phone', ar), ar.t('m.val.phone'), reason: 'our own localized text wins');
+    const validation = ApiError(status: 400, code: 'VALIDATION_FAILED', fields: {'fullName': 'must not be blank', 'nickname': 'odd'});
+    expect(fieldError(validation, 'fullName', ar), ar.t('m.val.fullName'), reason: 'our own localized text wins');
     expect(fieldError(validation, 'nickname', en), 'odd');
     expect(formError(validation, en), en.t('err.VALIDATION_FAILED'));
 

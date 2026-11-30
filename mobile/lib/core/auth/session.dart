@@ -70,6 +70,13 @@ final meProvider = Provider<Me?>(
   },
 );
 
+/// Who is asking: account + the role it acts as. Data that depends on the user watches this, so it
+/// reloads after a sign-in as someone else or a switch between job seeker and referrer.
+final sessionKeyProvider = Provider<(int, Role)?>((ref) {
+  final me = ref.watch(meProvider);
+  return me == null ? null : (me.id, me.role);
+});
+
 /// Owns the tokens. Access token in memory only; refresh token in [TokenStore].
 class SessionController extends Notifier<SessionState> implements TokenHooks {
   String? _access;
@@ -111,9 +118,13 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
     }
   }
 
-  Future<void> login(String email, String password) => _signIn(_api.login(email, password));
+  /// [username] is case-insensitive. The session continues in the role the user used last.
+  Future<void> login(String username, String password) => _signIn(_api.login(username, password));
 
   Future<void> register(RegisterRequest body) => _signIn(_api.register(body));
+
+  /// Act as [role] (adds it on first use). The server returns new tokens for that role.
+  Future<void> switchRole(Role role) => _signIn(_api.switchRole(role));
 
   Future<void> _signIn(Future<TokenResponse> call) async {
     final t = await call;
@@ -125,6 +136,8 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
       } on ApiError {
         // unknown for now; the router doesn't gate on an unknown status and it's reloaded later
       }
+    } else {
+      await _store.writeReferrerStatus(null);
     }
     state = SignedIn(t.user, referrerStatus: status);
   }
@@ -169,7 +182,7 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
     state = const SignedOut();
   }
 
-  /// After phone verification or any call that returns a fresh Me.
+  /// After any call that returns a fresh Me.
   Future<void> updateMe(Me me) async {
     await _store.writeUser(me);
     if (state case final SignedIn s) state = s.copyWith(me: me);

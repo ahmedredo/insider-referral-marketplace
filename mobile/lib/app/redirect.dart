@@ -23,12 +23,7 @@ class AppRedirect {
       case SignedIn(:final me, :final referrerStatus):
         if (me.role == Role.admin) return loc == Paths.webOnly ? null : Paths.webOnly;
 
-        // phone verification comes before everything else
-        if (!me.phoneVerified) {
-          if (loc == Paths.verifyPhone || loc == Paths.settings) return null;
-          _remember(uri);
-          return Paths.verifyPhone;
-        }
+        if (loc == Paths.switchRole) return null;
 
         if (loc == Paths.notifications) {
           return me.role == Role.candidate ? Paths.candidateNotifications : Paths.referrerNotifications;
@@ -40,12 +35,17 @@ class AppRedirect {
           return next ?? homeFor(session);
         }
 
+        // a page of the other role (e.g. a notification link): switch to that role first if the account
+        // holds it, otherwise go home
         final candidate = me.role == Role.candidate;
-        final wrongRole =
-            (loc.startsWith('/candidate/') && !candidate) ||
-            (loc.startsWith('/referrer/') && candidate) ||
-            (loc == Paths.opportunities && !candidate); // the browse tab lives in the candidate shell
-        if (wrongRole) return homeFor(session);
+        final needs = loc.startsWith('/candidate/') || loc == Paths.opportunities
+            ? Role.candidate
+            : loc.startsWith('/referrer/')
+            ? Role.referrer
+            : null;
+        if (needs != null && needs != me.role) {
+          return me.holds(needs) ? Paths.switchTo(needs.wire, uri.toString()) : homeFor(session);
+        }
 
         // unknown status (offline) doesn't gate; the server still enforces it
         final unverified = referrerStatus != null && referrerStatus != VerificationStatus.verified;

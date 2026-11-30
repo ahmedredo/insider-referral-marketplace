@@ -9,6 +9,7 @@ import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/forms.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
@@ -42,6 +43,10 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
   final _capacity = TextEditingController(text: '10');
   String _role = 'SOFTWARE_ENGINEER';
   String? _level;
+  bool _internal = false;
+  EmploymentType? _employment;
+  WorkMode? _workMode;
+  DateTime? _deadline;
   bool _busy = false;
   Object? _error;
 
@@ -70,8 +75,12 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               title: _title.text.trim(),
               jobLink: _blank(_link),
               jobExternalId: _blank(_jobId),
+              internal: _internal,
               roleCategory: _role,
               seniority: _level,
+              employmentType: _employment,
+              workMode: _workMode,
+              applicationDeadline: _deadline,
               location: _blank(_location),
               description: _blank(_description),
               price: int.tryParse(_price.text),
@@ -85,6 +94,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
       for (final c in [_title, _link, _jobId, _location, _description]) {
         c.clear();
       }
+      setState(() => _deadline = null);
       if (!mounted) return;
       showToast(context, t.t('post.created'));
       context.push(Paths.opportunity(o.id));
@@ -148,6 +158,14 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               textInputAction: TextInputAction.next,
             ),
             const SizedBox(height: 16),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _internal,
+              onChanged: (v) => setState(() => _internal = v),
+              title: Text(t.t('post.internal')),
+              subtitle: Text(t.t('post.internalHint')),
+            ),
+            const SizedBox(height: 8),
             Text(t.t('m.post.dedupTitle'), style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
             Text(t.t('post.dedupHint'), style: theme.textTheme.bodySmall),
@@ -156,10 +174,16 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               controller: _link,
               keyboardType: TextInputType.url,
               textDirection: TextDirection.ltr,
-              decoration: InputDecoration(labelText: t.t('post.jobLink'), hintText: 'https://'),
+              decoration: InputDecoration(
+                labelText: _internal ? '${t.t('post.jobLink')} (${t.t('common.optional')})' : t.t('post.jobLink'),
+                hintText: 'https://',
+                errorText: fieldError(_error, 'jobLink', t),
+              ),
               validator: (v) {
                 final s = (v ?? '').trim();
-                return s.isEmpty || RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
+                // a public role needs the link to the job post (JOB_LINK_REQUIRED)
+                if (s.isEmpty) return _internal ? null : t.t('err.JOB_LINK_REQUIRED');
+                return RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
               },
               textInputAction: TextInputAction.next,
             ),
@@ -192,6 +216,54 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               );
               if (v != null) setState(() => _level = v.isEmpty ? null : v);
             }),
+            const SizedBox(height: 12),
+            picker(t.t('post.employmentType'), _employment == null ? '—' : t.t('employment.${_employment!.wire}'), () async {
+              final v = await showChoiceSheet<EmploymentType?>(
+                context,
+                title: t.t('post.employmentType'),
+                options: [for (final e in EmploymentType.values) (e, t.t('employment.${e.wire}'))],
+                selected: _employment,
+              );
+              if (v != null) setState(() => _employment = v);
+            }),
+            const SizedBox(height: 12),
+            picker(t.t('post.workMode'), _workMode == null ? '—' : t.t('workMode.${_workMode!.wire}'), () async {
+              final v = await showChoiceSheet<WorkMode?>(
+                context,
+                title: t.t('post.workMode'),
+                options: [for (final m in WorkMode.values) (m, t.t('workMode.${m.wire}'))],
+                selected: _workMode,
+              );
+              if (v != null) setState(() => _workMode = v);
+            }),
+            const SizedBox(height: 12),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                final today = DateTime.now();
+                final d = await showDatePicker(
+                  context: context,
+                  firstDate: DateTime(today.year, today.month, today.day),
+                  lastDate: today.add(const Duration(days: 365)),
+                  initialDate: _deadline ?? today.add(const Duration(days: 14)),
+                  helpText: t.t('m.post.pickDeadline'),
+                );
+                if (d != null) setState(() => _deadline = d);
+              },
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: '${t.t('post.deadline')} (${t.t('common.optional')})',
+                  suffixIcon: _deadline == null
+                      ? const Icon(Icons.event_outlined)
+                      : IconButton(
+                          tooltip: t.t('m.post.noDeadline'),
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _deadline = null),
+                        ),
+                ),
+                child: Text(_deadline == null ? t.t('m.post.noDeadline') : t.date(_deadline, withTime: false)),
+              ),
+            ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _location,

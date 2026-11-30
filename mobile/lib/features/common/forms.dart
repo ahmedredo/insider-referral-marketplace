@@ -37,15 +37,12 @@ class DigitsOnlyFormatter extends TextInputFormatter {
 
 /// Backend error codes that belong to one input.
 const _codeToField = {
-  'EMAIL_TAKEN': 'email',
-  'PHONE_TAKEN': 'phone',
-  'INVALID_PHONE': 'phone',
+  'USERNAME_TAKEN': 'username',
+  'INVALID_USERNAME': 'username',
   'LINKEDIN_TAKEN': 'linkedinUrl',
   'INVALID_LINKEDIN_URL': 'linkedinUrl',
-  'OTP_INVALID': 'code',
-  'OTP_EXPIRED': 'code',
-  'OTP_NOT_FOUND': 'code',
   'INSTAPAY_REQUIRED': 'instapayNumber',
+  'JOB_LINK_REQUIRED': 'jobLink',
 };
 
 /// Server error for [field], shown under that input (localized where we can).
@@ -69,17 +66,16 @@ String? formError(Object? error, I18n t) {
 
 // ---- client-side checks (the server validates again)
 
-final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-final _egMobile = RegExp(r'^(\+?20|0020)?0?1[0125]\d{8}$');
+/// Same rule as the server (Normalizers.validUsername): 3-30 of letters, digits, "." and "_",
+/// not starting or ending with "."; case doesn't matter (stored lowercase).
+final usernamePattern = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9._]{1,28}[A-Za-z0-9_]$');
 final _linkedin = RegExp(r'^(https?://)?([a-z]{2,3}\.)?linkedin\.com/in/[^/\s]+/?$', caseSensitive: false);
 
 String? validateRequired(String? v, I18n t) => (v ?? '').trim().isEmpty ? t.t('m.val.required') : null;
 
-String? validateEmail(String? v, I18n t) => validateRequired(v, t) ?? (_email.hasMatch(v!.trim()) ? null : t.t('m.val.email'));
+String? validateUsername(String? v, I18n t) =>
+    validateRequired(v, t) ?? (usernamePattern.hasMatch(v!.trim()) ? null : t.t('err.INVALID_USERNAME'));
 
 String? validatePassword(String? v, I18n t) => (v ?? '').length < 8 ? t.t('m.val.password') : null;
-
-String? validatePhone(String? v, I18n t) =>
-    validateRequired(v, t) ?? (_egMobile.hasMatch(normalizeDigits(v!).replaceAll(RegExp(r'[\s-]'), '')) ? null : t.t('m.val.phone'));
 
 String? validateLinkedin(String? v, I18n t) => validateRequired(v, t) ?? (_linkedin.hasMatch(v!.trim()) ? null : t.t('m.val.linkedinUrl'));

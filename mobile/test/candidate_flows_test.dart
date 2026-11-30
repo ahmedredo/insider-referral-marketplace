@@ -75,6 +75,9 @@ class Backend {
   final created = <Map<dynamic, dynamic>>[];
   final uploads = <FormData>[];
   List<Object?> interests = [];
+
+  /// Extra fields for opportunity 7 (internal, employmentType, applicationDeadline, deadlinePassed…).
+  Map<String, Object?> opp7 = {};
   final searches = <Map<String, dynamic>>[];
 
   late final adapter = FakeAdapter(
@@ -105,7 +108,7 @@ class Backend {
           ],
         );
       }
-      if (p.endsWith('/opportunities/7')) return (200, opp(7));
+      if (p.endsWith('/opportunities/7')) return (200, {...opp(7), ...opp7});
       if (p.endsWith('/opportunities/7/offers')) return (200, [offer(1, anonymous: true), offer(2, anonymous: false, remaining: 0)]);
       if (p.endsWith('/candidate/points')) {
         return (200, {'balance': points, 'dailyAllowance': 10, 'nextResetAt': '2026-11-30T22:00:00Z'});
@@ -317,5 +320,49 @@ void main() {
     await tester.tap(find.byTooltip(en.t('candidate.remove')));
     await tester.pumpAndSettle();
     expect(b.interests, isEmpty);
+  });
+
+  testWidgets('opportunity details: internal / type / mode / deadline badges; no requests after the deadline', (tester) async {
+    final b = Backend()
+      ..opp7 = {
+        'internal': true,
+        'employmentType': 'FULL_TIME',
+        'workMode': 'HYBRID',
+        'applicationDeadline': '2026-11-01',
+        'deadlinePassed': true,
+      };
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
+    c.read(routerProvider).push('/opportunities/7');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('opp.internal')), findsOneWidget);
+    expect(find.text(en.t('employment.FULL_TIME')), findsOneWidget);
+    expect(find.text(en.t('workMode.HYBRID')), findsOneWidget);
+    expect(find.text(en.t('opp.deadlinePassed', {'d': en.date(DateTime.parse('2026-11-01'), withTime: false)})), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, en.t('opp.request')), findsNothing, reason: 'DEADLINE_PASSED: no request buttons');
+  });
+
+  testWidgets('follow a company: adds a company-only interest, and can be undone', (tester) async {
+    final b = Backend()
+      ..interests = [
+        {'roleCategory': 'DATA'},
+      ];
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
+    c.read(routerProvider).push('/opportunities/7');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(en.t('opp.followCompany', {'company': 'Acme'})));
+    await tester.pumpAndSettle();
+    expect(b.interests, [
+      {'roleCategory': 'DATA'},
+      {'companyId': 1},
+    ]);
+    expect(find.text(en.t('opp.followed')), findsOneWidget);
+
+    await tester.tap(find.text(en.t('opp.unfollowCompany', {'company': 'Acme'})));
+    await tester.pumpAndSettle();
+    expect(b.interests, [
+      {'roleCategory': 'DATA'},
+    ], reason: 'other interests are kept');
   });
 }

@@ -5,9 +5,12 @@ abstract final class Paths {
   static const onboarding = '/onboarding';
   static const login = '/login';
   static const register = '/register';
-  static const verifyPhone = '/verify-phone';
   static const settings = '/settings';
   static const webOnly = '/web-only';
+
+  /// `/switch-role?to=REFERRER&next=/referrer/requests`: switches the role, then opens `next`.
+  static const switchRole = '/switch-role';
+  static String switchTo(String role, String next) => Uri(path: switchRole, queryParameters: {'to': role, 'next': next}).toString();
 
   /// Alias, redirected to the role's notifications tab.
   static const notifications = '/notifications';
@@ -36,7 +39,7 @@ abstract final class Paths {
   static const guest = {onboarding, login, register};
 
   /// Where a signed-in user is sent away from.
-  static const entry = {'/', splash, onboarding, login, register, verifyPhone, webOnly};
+  static const entry = {'/', splash, onboarding, login, register, webOnly};
 
   /// Referrer pages that need a verified profile.
   static const needsVerifiedReferrer = {referrerRequests, referrerOffers, referrerPost, referrerCommissions};

@@ -97,27 +97,38 @@ class Me {
   const Me({
     required this.id,
     required this.role,
-    required this.email,
-    this.phone,
-    required this.phoneVerified,
+    this.roles = const [],
+    required this.username,
+    this.email,
     this.linkedinUrl,
     required this.locale,
   });
 
   final int id;
+
+  /// The role this session acts as.
   final Role role;
-  final String email;
-  final String? phone;
-  final bool phoneVerified;
+
+  /// Every role the account holds (an account can be both job seeker and referrer).
+  final List<Role> roles;
+
+  /// Sign-in name (lowercase).
+  final String username;
+
+  /// Only Google accounts have one.
+  final String? email;
   final String? linkedinUrl;
   final String locale;
+
+  /// Whether the account holds [r] (older stored users only know their one role).
+  bool holds(Role r) => (roles.isEmpty ? [role] : roles).contains(r);
 
   factory Me.fromJson(Json j) => Me(
     id: _int(j['id']),
     role: _enum(Role.values, j['role'], Role.candidate),
-    email: '${j['email'] ?? ''}',
-    phone: _str(j['phone']),
-    phoneVerified: j['phoneVerified'] == true,
+    roles: [for (final r in (j['roles'] as List? ?? const [])) ?_enumN(Role.values, r)],
+    username: '${j['username'] ?? ''}',
+    email: _str(j['email']),
     linkedinUrl: _str(j['linkedinUrl']),
     locale: '${j['locale'] ?? 'ar'}',
   );
@@ -125,9 +136,9 @@ class Me {
   Json toJson() => _compact({
     'id': id,
     'role': role.wire,
+    'roles': [for (final r in roles) r.wire],
+    'username': username,
     'email': email,
-    'phone': phone,
-    'phoneVerified': phoneVerified,
     'linkedinUrl': linkedinUrl,
     'locale': locale,
   });
@@ -153,25 +164,23 @@ class TokenResponse {
 
 class RegisterRequest {
   const RegisterRequest({
-    required this.email,
+    required this.username,
     required this.password,
     required this.role,
     required this.fullName,
-    required this.phone,
     required this.linkedinUrl,
     this.locale,
   });
 
-  final String email, password, fullName, phone, linkedinUrl;
+  final String username, password, fullName, linkedinUrl;
   final Role role;
   final String? locale;
 
   Json toJson() => _compact({
-    'email': email,
+    'username': username,
     'password': password,
     'role': role.wire,
     'fullName': fullName,
-    'phone': phone,
     'linkedinUrl': linkedinUrl,
     'locale': locale,
   });
@@ -463,13 +472,25 @@ class Verification {
 
 // ---------------------------------------------------------------- opportunities & offers
 
+enum EmploymentType { fullTime, partTime, contract, internship }
+
+enum WorkMode { onsite, hybrid, remote }
+
+/// A calendar date as the API sends it ("2026-12-31").
+String apiDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
 class CreateOpportunity {
   const CreateOpportunity({
     required this.title,
     this.jobLink,
     this.jobExternalId,
+    this.internal = false,
     required this.roleCategory,
     this.seniority,
+    this.employmentType,
+    this.workMode,
+    this.applicationDeadline,
     this.location,
     this.description,
     this.price,
@@ -477,7 +498,17 @@ class CreateOpportunity {
   });
 
   final String title, roleCategory;
+
+  /// Required unless [internal] (JOB_LINK_REQUIRED).
   final String? jobLink, jobExternalId, seniority, location, description;
+
+  /// Not publicly advertised: referral only, no job link needed.
+  final bool internal;
+  final EmploymentType? employmentType;
+  final WorkMode? workMode;
+
+  /// Last day to request (Cairo); not in the past.
+  final DateTime? applicationDeadline;
   final num? price;
   final int capacity;
 
@@ -485,8 +516,12 @@ class CreateOpportunity {
     'title': title,
     'jobLink': jobLink,
     'jobExternalId': jobExternalId,
+    'internal': internal,
     'roleCategory': roleCategory,
     'seniority': seniority,
+    'employmentType': employmentType?.wire,
+    'workMode': workMode?.wire,
+    'applicationDeadline': applicationDeadline == null ? null : apiDate(applicationDeadline!),
     'location': location,
     'description': description,
     'price': price,
@@ -502,8 +537,13 @@ class Opportunity {
     required this.title,
     this.jobLink,
     this.jobExternalId,
+    this.internal = false,
     required this.roleCategory,
     this.seniority,
+    this.employmentType,
+    this.workMode,
+    this.applicationDeadline,
+    this.deadlinePassed = false,
     this.location,
     this.description,
     required this.status,
@@ -514,6 +554,13 @@ class Opportunity {
   final int id, companyId, openOffers;
   final String companyName, title, roleCategory;
   final String? jobLink, jobExternalId, seniority, location, description;
+  final bool internal;
+  final EmploymentType? employmentType;
+  final WorkMode? workMode;
+  final DateTime? applicationDeadline;
+
+  /// New requests are refused (DEADLINE_PASSED).
+  final bool deadlinePassed;
   final OpportunityStatus status;
   final DateTime? createdAt;
 
@@ -524,8 +571,13 @@ class Opportunity {
     title: '${j['title'] ?? ''}',
     jobLink: _str(j['jobLink']),
     jobExternalId: _str(j['jobExternalId']),
+    internal: j['internal'] == true,
     roleCategory: '${j['roleCategory'] ?? 'OTHER'}',
     seniority: _str(j['seniority']),
+    employmentType: _enumN(EmploymentType.values, j['employmentType']),
+    workMode: _enumN(WorkMode.values, j['workMode']),
+    applicationDeadline: _dt(j['applicationDeadline']),
+    deadlinePassed: j['deadlinePassed'] == true,
     location: _str(j['location']),
     description: _str(j['description']),
     status: _enum(OpportunityStatus.values, j['status'], OpportunityStatus.open),

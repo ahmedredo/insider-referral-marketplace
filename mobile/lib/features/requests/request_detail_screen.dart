@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/api.dart';
+import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
@@ -18,11 +19,21 @@ import '../common/widgets.dart';
 import 'request_providers.dart';
 
 /// Loads a request; a referrer opening a REQUESTED one moves it to UNDER_REVIEW (the candidate sees it's being looked at).
+/// An account holding both roles that opens a request of its other side (e.g. from a notification) switches to it.
 class RequestDetailController extends AutoDisposeFamilyAsyncNotifier<RequestView, int> {
   @override
   Future<RequestView> build(int id) async {
     final api = ref.watch(apiProvider);
-    final r = await api.getRequest(id);
+    final RequestView r;
+    try {
+      r = await api.getRequest(id);
+    } on ApiError catch (e) {
+      final me = ref.read(meProvider);
+      final other = me?.role == Role.candidate ? Role.referrer : Role.candidate;
+      if ((e.status != 403 && e.status != 404) || me == null || me.role == Role.admin || !me.holds(other)) rethrow;
+      // the screen switches through /switch-role, which also replaces the old role's pages underneath
+      throw RoleSwitchNeeded(other);
+    }
     if (ref.read(meProvider)?.role == Role.referrer && r.status == RequestStatus.requested) {
       try {
         final opened = await api.openRequest(id);
@@ -55,6 +66,13 @@ class RequestDetailController extends AutoDisposeFamilyAsyncNotifier<RequestView
   }
 }
 
+/// The request belongs to the account's other role (it holds both).
+class RoleSwitchNeeded implements Exception {
+  const RoleSwitchNeeded(this.role);
+
+  final Role role;
+}
+
 final requestDetailProvider = AsyncNotifierProvider.autoDispose.family<RequestDetailController, RequestView, int>(
   RequestDetailController.new,
 );
@@ -73,10 +91,18 @@ class RequestDetailScreen extends ConsumerWidget {
     return async.when(
       skipLoadingOnRefresh: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 140)),
-      error: (e, _) => Scaffold(
-        appBar: appBar,
-        body: ErrorView(error: e, onRetry: () => ref.invalidate(requestDetailProvider(id))),
-      ),
+      error: (e, _) {
+        if (e is RoleSwitchNeeded) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) context.go(Paths.switchTo(e.role.wire, Paths.request(id)));
+          });
+          return Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 140));
+        }
+        return Scaffold(
+          appBar: appBar,
+          body: ErrorView(error: e, onRetry: () => ref.invalidate(requestDetailProvider(id))),
+        );
+      },
       data: (r) => _Detail(r: r, appBar: appBar),
     );
   }
@@ -217,8 +243,10 @@ class _DetailState extends ConsumerState<_Detail> {
     final roleKey = _isReferrer ? 'r' : 'c';
     final next = 'm.next.$roleKey.${r.status.wire}';
     final actions = _actions(t);
-    // payoutMode is locked when the referrer accepts, so it tells us the request was accepted at some point
-    final wasAccepted = r.payoutMode != null;
+    // the chat opens once the referrer opened the request (UNDER_REVIEW) and stays readable afterwards
+    final chatOpen =
+        r.status != RequestStatus.requested &&
+        (r.status == RequestStatus.underReview || r.payoutMode != null || history.any((h) => h.toStatus == RequestStatus.underReview));
 
     final body = RefreshIndicator(
       onRefresh: () => ref.read(requestDetailProvider(r.id).notifier).reload(),
@@ -254,7 +282,7 @@ class _DetailState extends ConsumerState<_Detail> {
           ],
           const SizedBox(height: 16),
           _PartyCard(r: r, isReferrer: _isReferrer),
-          if (wasAccepted) ...[
+          if (chatOpen) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () => context.push(Paths.requestChat(r.id)),
@@ -263,7 +291,7 @@ class _DetailState extends ConsumerState<_Detail> {
             ),
           ] else ...[
             const SizedBox(height: 12),
-            Text(t.t('chat.opensOnAccept'), style: theme.textTheme.bodySmall),
+            Text(t.t('chat.opensOnReview'), style: theme.textTheme.bodySmall),
           ],
           const SizedBox(height: 16),
           _Timeline(history),
@@ -391,7 +419,7 @@ class _PartyCardState extends ConsumerState<_PartyCard> {
             ] else ...[
               Text(referrerLabel(r.referrer, t), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
               Text(
-                [r.referrer.roleTitle, r.referrer.companyName].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+                [r.referrer.roleTitle, r.referrer.companyName].whereType<String>().where((s) => s.isNotEmpty).join(' Â· '),
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 4),
@@ -464,7 +492,7 @@ class _Timeline extends ConsumerWidget {
                           children: [
                             Text(t.t('status.${h.toStatus.wire}'), style: const TextStyle(fontWeight: FontWeight.w700)),
                             Text(
-                              '${t.date(h.createdAt)} · ${t.t('req.by', {'actor': t.t('actor.${h.actorType.wire}')})}',
+                              '${t.date(h.createdAt)} Â· ${t.t('req.by', {'actor': t.t('actor.${h.actorType.wire}')})}',
                               style: theme.textTheme.bodySmall,
                             ),
                             if (h.reasonCode != null && t.has('reason.${h.reasonCode}')) Text(t.t('reason.${h.reasonCode}')),

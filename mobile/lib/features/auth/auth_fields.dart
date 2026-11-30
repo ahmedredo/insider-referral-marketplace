@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../core/preferences.dart';
-import '../common/forms.dart';
 
 /// Settings shortcut for screens shown before sign-in (language switch).
 class SettingsAction extends ConsumerWidget {
@@ -81,20 +80,4 @@ class AuthField extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Phone input: Arabic digits become ASCII; digits and a leading + only.
-class PhoneFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final raw = normalizeDigits(newValue.text);
-    final plus = raw.startsWith('+') ? '+' : '';
-    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.length > 13) digits = digits.substring(0, 13);
-    final text = '$plus$digits';
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
 }

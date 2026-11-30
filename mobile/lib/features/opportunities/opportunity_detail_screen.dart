@@ -10,6 +10,8 @@ import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/widgets.dart';
 import '../referrer/join_card.dart';
+import 'follow_company.dart';
+import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
 import 'request_sheet.dart';
 
@@ -42,7 +44,7 @@ class OpportunityDetailScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
             children: [
-              _JobCard(o),
+              _JobCard(o, isCandidate: isCandidate),
               if (!isCandidate) ...[const SizedBox(height: 12), JoinOpportunityCard(opportunity: o)],
               const SizedBox(height: 24),
               Semantics(header: true, child: Text(t.t('opp.chooseReferrer'), style: Theme.of(context).textTheme.titleLarge)),
@@ -56,7 +58,10 @@ class OpportunityDetailScreen extends ConsumerWidget {
                         for (final c in list) ...[
                           ReferrerOfferCard(
                             offer: c,
-                            onRequest: isCandidate && c.status == OfferStatus.open ? () => showRequestSheet(context, offer: c) : null,
+                            // no new requests after the application deadline (DEADLINE_PASSED)
+                            onRequest: isCandidate && c.status == OfferStatus.open && !o.deadlinePassed
+                                ? () => showRequestSheet(context, offer: c)
+                                : null,
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -71,9 +76,10 @@ class OpportunityDetailScreen extends ConsumerWidget {
 }
 
 class _JobCard extends ConsumerWidget {
-  const _JobCard(this.o);
+  const _JobCard(this.o, {required this.isCandidate});
 
   final Opportunity o;
+  final bool isCandidate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -96,15 +102,8 @@ class _JobCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                ToneChip(t.t('roleCat.${o.roleCategory}'), Tone.info),
-                if (o.seniority != null) ToneChip(t.t('seniority.${o.seniority}'), Tone.muted),
-                if (o.status != OpportunityStatus.open) ToneChip(t.t('opp.status.${o.status.wire}'), Tone.muted),
-              ],
-            ),
+            OpportunityBadges(o, showStatus: true),
+            if (isCandidate) ...[const SizedBox(height: 8), FollowCompanyButton(o)],
             if ((o.location ?? '').isNotEmpty) ...[
               const SizedBox(height: 8),
               Row(

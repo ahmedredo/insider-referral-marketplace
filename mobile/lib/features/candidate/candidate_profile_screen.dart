@@ -12,6 +12,7 @@ import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/role_switch.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
@@ -81,6 +82,8 @@ class CandidateProfileScreen extends ConsumerWidget {
               const _PointsCard(),
               const SizedBox(height: 12),
               const _InterestsCard(),
+              const SizedBox(height: 12),
+              const RoleSwitchCard(),
             ],
           ),
         ),
@@ -156,7 +159,7 @@ class _NameCardState extends ConsumerState<_NameCard> {
                 ),
               ),
             ],
-            if (me != null) ...[const SizedBox(height: 12), Ltr(me.email, style: Theme.of(context).textTheme.bodySmall)],
+            if (me != null) ...[const SizedBox(height: 12), Ltr('@${me.username}', style: Theme.of(context).textTheme.bodySmall)],
           ],
         ),
       ),

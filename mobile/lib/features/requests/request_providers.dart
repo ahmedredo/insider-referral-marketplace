@@ -5,7 +5,7 @@ import '../../core/auth/session.dart';
 
 /// The signed-in user's requests (candidate: their own; referrer: incoming). Rebuilt for another user.
 final myRequestsProvider = FutureProvider.autoDispose<List<RequestView>>((ref) {
-  ref.watch(meProvider.select((m) => m?.id));
+  ref.watch(sessionKeyProvider);
   return ref.watch(apiProvider).listRequests(size: 100);
 });
 
@@ -29,7 +29,7 @@ enum IncomingFilter {
 }
 
 final incomingRequestsProvider = FutureProvider.autoDispose.family<List<RequestView>, IncomingFilter>((ref, f) {
-  ref.watch(meProvider.select((m) => m?.id));
+  ref.watch(sessionKeyProvider);
   return ref.watch(apiProvider).listRequests(status: f.statuses, size: 100);
 });
 

@@ -44,6 +44,19 @@ void main() {
       skip: Process.runSync('node', ['--version']).exitCode != 0 ? 'node not installed' : null,
     );
 
+    test('every text key the app uses exists (catches keys removed from the web dictionaries)', () {
+      final used = <String>{};
+      final literal = RegExp(r'''\bt(?:\.t)?\(\s*'([a-zA-Z0-9_.]+)'[,)]''');
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+        for (final m in literal.allMatches(f.readAsStringSync())) {
+          used.add(m[1]!);
+        }
+      }
+      expect(used.length, greaterThan(100), reason: 'the scan should find the app keys');
+      final missing = used.where((k) => !dicts.en.containsKey(k) || !dicts.ar.containsKey(k)).toList()..sort();
+      expect(missing, isEmpty);
+    });
+
     test('parameters, fallback and direction', () {
       expect(en.t('opp.remaining', {'n': 3}), '3 spots left');
       expect(en.t('no.such.key'), 'no.such.key');

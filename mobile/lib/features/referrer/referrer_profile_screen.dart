@@ -10,6 +10,7 @@ import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
+import '../common/role_switch.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
@@ -234,6 +235,8 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push(Paths.referrerVerification),
             ),
+            const SizedBox(height: 8),
+            const RoleSwitchCard(),
           ],
         ),
       ),

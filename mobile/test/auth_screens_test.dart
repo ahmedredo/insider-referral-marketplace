@@ -29,13 +29,14 @@ void main() {
     expect(c.read(sharedPrefsProvider).getBool('onboardingSeen'), isTrue);
   });
 
-  testWidgets('login: checks fields, shows the translated server error, then lands on the role home', (tester) async {
+  testWidgets('login with username: checks fields, translated server error, then the role home', (tester) async {
     const password = 'secret123';
+    Map<dynamic, dynamic>? sent;
     final adapter = FakeAdapter((o) async {
       if (o.path.endsWith('/auth/login')) {
         expect(o.headers['X-Client'], 'mobile');
-        final body = o.data as Map;
-        if (body['password'] != password) return (401, {'code': 'BAD_CREDENTIALS', 'message': 'Bad credentials'});
+        sent = o.data as Map;
+        if (sent!['password'] != password) return (401, {'code': 'BAD_CREDENTIALS', 'message': 'Bad credentials'});
         return (200, tokens('a1', 'r1'));
       }
       return (404, null);
@@ -43,23 +44,20 @@ void main() {
     final store = MemoryTokenStore();
     final c = await pumpApp(tester, adapter: adapter, store: store);
     expect(loc(c), '/login');
+    expect(find.text(en.t('auth.username')), findsOneWidget);
 
     await tester.tap(find.text(en.t('nav.login')).last);
     await tester.pumpAndSettle();
     expect(find.text(en.t('m.val.required')), findsNWidgets(2));
     expect(adapter.count('/auth/login'), 0);
 
-    await tester.enterText(field(en.t('auth.email')), 'mona@');
-    await tester.tap(find.text(en.t('nav.login')).last);
-    await tester.pumpAndSettle();
-    expect(find.text(en.t('m.val.email')), findsOneWidget);
-    expect(adapter.count('/auth/login'), 0);
-
-    await tester.enterText(field(en.t('auth.email')), 'mona@test.dev');
+    await tester.enterText(field(en.t('auth.username')), ' Sara.Test ');
     await tester.enterText(field(en.t('auth.password')), 'wrong');
     await tester.tap(find.text(en.t('nav.login')).last);
     await tester.pumpAndSettle();
     expect(find.text(en.t('err.BAD_CREDENTIALS')), findsOneWidget);
+    expect(en.t('err.BAD_CREDENTIALS'), contains('username'));
+    expect(sent, {'username': 'Sara.Test', 'password': 'wrong'}, reason: 'trimmed; the server ignores case');
 
     await tester.enterText(field(en.t('auth.password')), 'secret123');
     await tester.tap(find.text(en.t('nav.login')).last);
@@ -68,25 +66,26 @@ void main() {
     expect(store.refreshToken, 'r1');
   });
 
-  testWidgets('register: role first, server field errors under the input, then the OTP screen', (tester) async {
+  testWidgets('register: role first, username (no email, no phone), taken username under its field', (tester) async {
     Map<dynamic, dynamic>? sent;
-    var otpSends = 0;
     final adapter = FakeAdapter((o) async {
       if (o.path.endsWith('/auth/register')) {
         sent = o.data as Map;
-        if (sent!['email'] == 'taken@test.dev') return (409, {'code': 'EMAIL_TAKEN', 'message': 'taken'});
-        return (201, {...tokens('a1', 'r1', role: 'REFERRER'), 'user': meJson(role: 'REFERRER', phoneVerified: false)});
+        if (sent!['username'] == 'taken.name') return (409, {'code': 'USERNAME_TAKEN', 'message': 'taken'});
+        return (201, tokens('a1', 'r1', role: 'REFERRER'));
       }
-      if (o.path.endsWith('/referrer/profile')) return (403, {'code': 'PHONE_NOT_VERIFIED', 'message': ''});
-      if (o.path.endsWith('/auth/phone/otp')) {
-        otpSends++;
-        return (202, null);
+      if (o.path.endsWith('/referrer/profile')) {
+        return (
+          200,
+          {'userId': 1, 'fullName': 'Mona', 'verificationStatus': 'UNVERIFIED', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
+        );
       }
       return (404, null);
     });
     final c = await pumpApp(tester, adapter: adapter);
     c.read(routerProvider).go('/register');
     await tester.pumpAndSettle();
+    expect(find.text(en.t('auth.bothRolesHint')), findsOneWidget);
 
     final cont = find.widgetWithText(FilledButton, en.t('m.auth.continue'));
     expect(tester.widget<FilledButton>(cont).onPressed, isNull, reason: 'pick a role first');
@@ -95,67 +94,67 @@ void main() {
     await tester.tap(cont);
     await tester.pumpAndSettle();
 
+    expect(find.byType(TextField), findsNWidgets(4), reason: 'name, username, password, LinkedIn');
     await tester.enterText(field(en.t('auth.fullName')), 'Mona Ali');
-    await tester.enterText(field(en.t('auth.email')), 'taken@test.dev');
+    await tester.enterText(field(en.t('auth.username')), 'mona ali');
     await tester.enterText(field(en.t('auth.password')), 'secret123');
-    await tester.enterText(field(en.t('auth.phone')), '٠١٠١٢٣٤٥٦٧٨');
     await tester.enterText(field(en.t('auth.linkedin')), 'https://www.linkedin.com/in/mona');
     await tester.tap(find.widgetWithText(FilledButton, en.t('nav.register')));
     await tester.pumpAndSettle();
+    expect(find.text(en.t('err.INVALID_USERNAME')), findsOneWidget, reason: 'checked before sending');
+    expect(sent, isNull);
 
-    expect(find.text(en.t('err.EMAIL_TAKEN')), findsOneWidget);
-    expect(sent!['phone'], '01012345678', reason: 'Arabic digits are sent as ASCII');
-    expect(sent!['role'], 'REFERRER');
-    expect(sent!['locale'], 'en');
-
-    await tester.enterText(field(en.t('auth.email')), 'mona@test.dev');
+    await tester.enterText(field(en.t('auth.username')), 'Taken.Name');
     await tester.tap(find.widgetWithText(FilledButton, en.t('nav.register')));
     await tester.pumpAndSettle();
+    expect(find.text(en.t('err.USERNAME_TAKEN')), findsOneWidget);
+    expect(sent!.keys, containsAll(['username', 'password', 'role', 'fullName', 'linkedinUrl', 'locale']));
+    expect(sent!.containsKey('email') || sent!.containsKey('phone'), isFalse);
+    expect(sent!['username'], 'taken.name', reason: 'sent lowercase');
 
-    expect(loc(c), '/verify-phone');
-    expect(otpSends, 1, reason: 'the code is sent automatically once');
+    await tester.enterText(field(en.t('auth.username')), 'mona.ali');
+    await tester.tap(find.widgetWithText(FilledButton, en.t('nav.register')));
+    await tester.pumpAndSettle();
+    // no phone step: a new referrer goes straight to LinkedIn verification
+    expect(loc(c), '/referrer/verification');
   });
 
-  testWidgets('OTP: wrong code shows an error, right code verifies and candidates go to their profile', (tester) async {
-    var verified = false;
+  testWidgets('add the referrer role from settings: explained first, then switched', (tester) async {
+    var switched = false;
     final adapter = FakeAdapter(
-      withRefresh(phoneVerified: false, (o) async {
-        if (o.path.endsWith('/auth/phone/otp')) return (202, null);
-        if (o.path.endsWith('/auth/phone/verify')) {
-          if ((o.data as Map)['code'] != '123456') return (400, {'code': 'OTP_INVALID', 'message': 'Wrong code'});
-          verified = true;
-          return (200, meJson());
+      withRefresh((o) async {
+        if (o.path.endsWith('/auth/switch-role')) {
+          expect((o.data as Map)['role'], 'REFERRER');
+          switched = true;
+          return (200, tokens('a2', 'r2', role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER']));
         }
-        return (404, null);
+        if (o.path.endsWith('/referrer/profile')) {
+          return (
+            200,
+            {'userId': 1, 'fullName': 'S', 'verificationStatus': 'VERIFIED', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
+          );
+        }
+        if (o.path.endsWith('/requests')) return (200, <Object?>[]);
+        return (404, {'code': 'NOT_FOUND', 'message': ''});
       }),
     );
-    final c = await pumpApp(tester, adapter: adapter, store: signedInStore(phoneVerified: false));
-    expect(loc(c), '/verify-phone');
-    expect(adapter.count('/auth/phone/otp'), 1);
-    expect(find.textContaining('You can ask for a new code in'), findsOneWidget, reason: 'resend waits 60s');
-    expect(find.text(en.t('auth.resendCode')), findsNothing);
-
-    await tester.enterText(find.byType(TextField), '٦٥٤٣٢١');
+    final store = signedInStore();
+    final c = await pumpApp(tester, adapter: adapter, store: store);
+    c.read(routerProvider).push('/settings');
     await tester.pumpAndSettle();
-    expect(find.text(en.t('err.OTP_INVALID')), findsOneWidget);
-    expect(verified, isFalse);
 
-    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text(en.t('mode.becomeReferrer')));
     await tester.pumpAndSettle();
-    expect(verified, isTrue);
-    expect((c.read(sessionProvider) as SignedIn).me.phoneVerified, isTrue);
-    expect(loc(c), '/candidate/profile');
-  });
+    expect(find.text(en.t('mode.addText.REFERRER')), findsOneWidget);
+    expect(switched, isFalse, reason: 'nothing happens before confirming');
+    await tester.tap(find.widgetWithText(FilledButton, en.t('mode.add')));
+    await tester.pumpAndSettle();
 
-  testWidgets('OTP: reopening within 10 minutes does not send another code (3 per 10 min limit)', (tester) async {
-    final adapter = FakeAdapter(withRefresh(phoneVerified: false, (o) async => (202, null)));
-    await pumpApp(
-      tester,
-      adapter: adapter,
-      store: signedInStore(phoneVerified: false),
-      prefs: {'otpSentAt:1': DateTime.now().subtract(const Duration(minutes: 2)).millisecondsSinceEpoch},
-    );
-    expect(adapter.count('/auth/phone/otp'), 0);
-    expect(find.text(en.t('auth.resendCode')), findsOneWidget);
+    expect(switched, isTrue);
+    final me = (c.read(sessionProvider) as SignedIn).me;
+    expect(me.role.name, 'referrer');
+    expect(me.roles.length, 2);
+    expect(store.refreshToken, 'r2', reason: 'switching rotates the refresh token');
+    expect(loc(c), '/referrer/requests');
   });
 }

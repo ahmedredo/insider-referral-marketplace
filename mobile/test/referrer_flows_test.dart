@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/router.dart';
+import 'package:insider_referral/core/auth/session.dart';
 import 'package:insider_referral/core/files.dart';
 import 'package:insider_referral/features/requests/request_list_screen.dart';
 
@@ -376,5 +377,80 @@ void main() {
     expect(b.uploads.single.files.single.value.contentType.toString(), 'application/pdf');
     expect(b.bodies['POST /referrer/commissions/5/proof'], {'fileId': 70});
     expect(find.text(en.t('comm.proofSent')), findsOneWidget);
+  });
+
+  testWidgets('post: public roles need the job link; internal roles do not; type, mode and deadline are sent', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+    );
+    c.read(routerProvider).go('/referrer/post');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Platform Engineer');
+    await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('err.JOB_LINK_REQUIRED')), findsOneWidget, reason: 'public role without a link');
+    expect(b.calls.where((x) => x == 'POST /opportunities'), isEmpty);
+
+    await tester.ensureVisible(find.text(en.t('post.internal')));
+    await tester.tap(find.text(en.t('post.internal')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(en.t('post.employmentType')));
+    await tester.tap(find.text(en.t('post.employmentType')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.t('employment.FULL_TIME')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(en.t('post.workMode')));
+    await tester.tap(find.text(en.t('post.workMode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.t('workMode.REMOTE')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
+    await tester.pumpAndSettle();
+
+    final sent = b.bodies['POST /opportunities'] as Map;
+    expect(sent['internal'], isTrue);
+    expect(sent.containsKey('jobLink'), isFalse);
+    expect(sent['employmentType'], 'FULL_TIME');
+    expect(sent['workMode'], 'REMOTE');
+  });
+
+  testWidgets('an account with both roles opening a request of its other side switches role first', (tester) async {
+    var switchCalls = 0;
+    final adapter = FakeAdapter(
+      withRefresh(roles: ['CANDIDATE', 'REFERRER'], (o) async {
+        final asReferrer = o.headers['Authorization'] == 'Bearer a2';
+        if (o.path.endsWith('/auth/switch-role')) {
+          switchCalls++;
+          return (200, tokens('a2', 'r2', role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER']));
+        }
+        if (o.path.endsWith('/referrer/profile')) {
+          return (
+            200,
+            {'userId': 1, 'fullName': 'S', 'verificationStatus': 'VERIFIED', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
+          );
+        }
+        if (o.path.endsWith('/requests/1') && o.method == 'GET') {
+          return asReferrer ? (200, req(1, 'UNDER_REVIEW')) : (404, {'code': 'NOT_FOUND', 'message': 'Request'});
+        }
+        if (o.path.endsWith('/requests/1/history')) return (200, <Object?>[]);
+        return (404, {'code': 'NOT_FOUND', 'message': ''});
+      }),
+    );
+    final c = await pumpApp(
+      tester,
+      adapter: adapter,
+      store: signedInStore(roles: ['CANDIDATE', 'REFERRER']),
+    );
+    c.read(routerProvider).push('/requests/1');
+    await tester.pumpAndSettle();
+
+    expect(switchCalls, 1);
+    expect((c.read(sessionProvider) as SignedIn).me.role.name, 'referrer');
+    expect(top(c), '/requests/1', reason: 'the job-seeker pages underneath were replaced');
+    expect(find.text('${en.t('req.candidate')}: Sara Candidate'), findsOneWidget);
   });
 }
