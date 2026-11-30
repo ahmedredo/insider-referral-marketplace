@@ -286,7 +286,7 @@
  "auth.bothRolesHint": "You can add the other role later from the same account.",
  "err.OWN_OFFER": "You can't request a referral from yourself.",
  "post.internal": "Internal role (not posted publicly)",
- "post.internalHint": "For a public role, add the link to the job post so candidates can apply. Internal roles don't need one.",
+ "post.internalHint": "Tick this if the job isn't posted publicly. Internal roles don't need a job link.",
  "post.employmentType": "Employment type",
  "post.workMode": "Work mode",
  "post.deadline": "Apply by",

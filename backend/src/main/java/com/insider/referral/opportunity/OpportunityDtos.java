@@ -20,7 +20,7 @@ public final class OpportunityDtos {
             @Size(max = 10000) String description,
             @DecimalMin("1") @DecimalMax("100000") BigDecimal price,
             @NotNull @Min(1) @Max(500) Integer capacity,
-            /** Internal role: not publicly posted, so the job link is optional. Public roles need the link. */
+            /** Internal role: not publicly posted (referral only). The job link is optional for every post. */
             Boolean internal,
             @Pattern(regexp = "FULL_TIME|PART_TIME|CONTRACT|INTERNSHIP") String employmentType,
             @Pattern(regexp = "ONSITE|HYBRID|REMOTE") String workMode,

@@ -499,7 +499,7 @@ class CreateOpportunity {
 
   final String title, roleCategory;
 
-  /// Required unless [internal] (JOB_LINK_REQUIRED).
+  /// [jobLink] is optional (always null for [internal] roles).
   final String? jobLink, jobExternalId, seniority, location, description;
 
   /// Not publicly advertised: referral only, no job link needed.

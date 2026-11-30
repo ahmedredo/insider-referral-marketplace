@@ -73,7 +73,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
           .createOpportunity(
             CreateOpportunity(
               title: _title.text.trim(),
-              jobLink: _blank(_link),
+              jobLink: _internal ? null : _blank(_link), // internal roles have no job link (field hidden)
               jobExternalId: _blank(_jobId),
               internal: _internal,
               roleCategory: _role,
@@ -170,24 +170,26 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
             const SizedBox(height: 4),
             Text(t.t('post.dedupHint'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
-            TextFormField(
-              controller: _link,
-              keyboardType: TextInputType.url,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                labelText: _internal ? '${t.t('post.jobLink')} (${t.t('common.optional')})' : t.t('post.jobLink'),
-                hintText: 'https://',
-                errorText: fieldError(_error, 'jobLink', t),
+            // the job link is optional; internal roles don't have one, so the field is hidden for them
+            if (!_internal) ...[
+              TextFormField(
+                controller: _link,
+                keyboardType: TextInputType.url,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(
+                  labelText: '${t.t('post.jobLink')} (${t.t('common.optional')})',
+                  hintText: 'https://',
+                  errorText: fieldError(_error, 'jobLink', t),
+                ),
+                validator: (v) {
+                  final s = (v ?? '').trim();
+                  if (s.isEmpty) return null;
+                  return RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
+                },
+                textInputAction: TextInputAction.next,
               ),
-              validator: (v) {
-                final s = (v ?? '').trim();
-                // a public role needs the link to the job post (JOB_LINK_REQUIRED)
-                if (s.isEmpty) return _internal ? null : t.t('err.JOB_LINK_REQUIRED');
-                return RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
-              },
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
+            ],
             TextFormField(
               controller: _jobId,
               textDirection: TextDirection.ltr,

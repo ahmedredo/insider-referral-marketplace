@@ -29,12 +29,13 @@ import { ROLE_CATEGORIES, SENIORITIES, Toast } from '../../shared/shared';
       <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
         @if (profile()?.companyName) { <div class="muted">{{ profile()!.companyName }}</div> }
         <label>{{ 'post.jobTitle' | t }} <input formControlName="title"></label>
-        <label class="inline"><input type="checkbox" formControlName="internal" (change)="syncLinkRule()"> {{ 'post.internal' | t }}</label>
+        <label class="inline"><input type="checkbox" formControlName="internal" (change)="syncLink()"> {{ 'post.internal' | t }}</label>
         <span class="muted small">{{ 'post.internalHint' | t }}</span>
         <div class="row">
-          <label style="flex:2">{{ 'post.jobLink' | t }}
-            @if (form.controls.internal.value) { <span class="muted small">({{ 'common.optional' | t }})</span> }
-            <input formControlName="jobLink" type="url" dir="ltr" placeholder="https://"></label>
+          @if (!form.controls.internal.value) {
+            <label style="flex:2">{{ 'post.jobLink' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
+              <input formControlName="jobLink" type="url" dir="ltr" placeholder="https://"></label>
+          }
           <label style="flex:1">{{ 'post.jobId' | t }} <input formControlName="jobExternalId" dir="ltr"></label>
         </div>
         <span class="muted small">{{ 'post.dedupHint' | t }}</span>
@@ -98,7 +99,7 @@ export class PostOpportunityComponent implements OnInit {
   form = inject(FormBuilder).nonNullable.group({
     title: ['', Validators.required],
     internal: [false],
-    jobLink: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/)]],
+    jobLink: ['', [Validators.pattern(/^https?:\/\/.+/)]],
     jobExternalId: [''],
     roleCategory: ['SOFTWARE_ENGINEER', Validators.required],
     seniority: [''],
@@ -116,13 +117,10 @@ export class PostOpportunityComponent implements OnInit {
     this.loadPreview();
   }
 
-  /** A public role needs the link to the job post; an internal one doesn't. */
-  syncLinkRule() {
+  /** Internal roles hide the job link; a disabled control doesn't block the form with a half-typed link. */
+  syncLink() {
     const link = this.form.controls.jobLink;
-    link.setValidators(this.form.controls.internal.value
-      ? [Validators.pattern(/^https?:\/\/.+/)]
-      : [Validators.required, Validators.pattern(/^https?:\/\/.+/)]);
-    link.updateValueAndValidity();
+    if (this.form.controls.internal.value) link.disable(); else link.enable();
   }
 
   loadPreview() {
@@ -136,7 +134,8 @@ export class PostOpportunityComponent implements OnInit {
     const v = this.form.getRawValue();
     this.api.createOpportunity({
       title: v.title, roleCategory: v.roleCategory, capacity: v.capacity, price: v.price || undefined,
-      jobLink: v.jobLink || undefined, jobExternalId: v.jobExternalId || undefined, seniority: v.seniority || undefined,
+      // internal roles have no job link (the field is hidden)
+      jobLink: (!v.internal && v.jobLink) || undefined, jobExternalId: v.jobExternalId || undefined, seniority: v.seniority || undefined,
       location: v.location || undefined, description: v.description || undefined,
       internal: v.internal, employmentType: v.employmentType || undefined, workMode: v.workMode || undefined,
       applicationDeadline: v.applicationDeadline || undefined,

@@ -70,9 +70,7 @@ public class OpportunityService {
         String jobLink = blankToNull(body.jobLink());
         String jobId = blankToNull(body.jobExternalId());
         boolean internal = Boolean.TRUE.equals(body.internal());
-        if (!internal && jobLink == null) {
-            throw ApiException.badRequest("JOB_LINK_REQUIRED", "Add the link to the job post, or mark the role as internal");
-        }
+        // the job link is optional for every post (internal roles usually have none)
         if (body.applicationDeadline() != null && body.applicationDeadline().isBefore(today())) {
             throw ApiException.badRequest("DEADLINE_IN_PAST", "The deadline can't be in the past");
         }

@@ -855,7 +855,7 @@ components:
       required: [title, roleCategory, capacity]
       properties:
         title: { type: string }
-        jobLink: { type: string, description: 'Link to the job post. Required unless internal is true; used for dedup' }
+        jobLink: { type: string, description: 'Link to the job post. Optional (internal roles usually have none); used for dedup' }
         jobExternalId: { type: string, description: Recommended; used for dedup }
         roleCategory: { type: string, example: BACKEND }
         seniority: { type: string, example: SENIOR }
@@ -863,7 +863,7 @@ components:
         description: { type: string }
         price: { type: number, description: 'EGP; defaults to offer.defaultPrice (200)' }
         capacity: { type: integer, minimum: 1, maximum: 500 }
-        internal: { type: boolean, description: 'Not publicly advertised (referral only); the job link becomes optional' }
+        internal: { type: boolean, description: 'Not publicly advertised (referral only); clients hide the job link field for it' }
         employmentType: { type: string, enum: [FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP] }
         workMode: { type: string, enum: [ONSITE, HYBRID, REMOTE] }
         applicationDeadline: { type: string, format: date, description: 'Last day to request (Cairo); not in the past' }

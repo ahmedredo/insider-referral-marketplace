@@ -69,9 +69,7 @@ class OpportunityPostIntegrationTest {
         poster = json.readTree(post(posterAsCandidate, "/api/v1/auth/switch-role", Map.of("role", "REFERRER"))
                 .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
 
-        // a public role needs the job post link; a deadline can't be in the past
-        post(poster, "/api/v1/opportunities", Map.of("title", "Platform Engineer", "roleCategory", "SOFTWARE", "capacity", 2))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("JOB_LINK_REQUIRED"));
+        // a deadline can't be in the past
         post(poster, "/api/v1/opportunities", Map.of("title", "Platform Engineer", "roleCategory", "SOFTWARE", "capacity", 2,
                 "internal", true, "applicationDeadline", LocalDate.now().minusDays(3).toString()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DEADLINE_IN_PAST"));
@@ -110,6 +108,12 @@ class OpportunityPostIntegrationTest {
         get(null, "/api/v1/opportunities/" + oppId).andExpect(jsonPath("$.deadlinePassed").value(true));
         post(fan, "/api/v1/requests", Map.of("offerId", offer))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DEADLINE_PASSED"));
+
+        // the job link is optional for public roles too
+        JsonNode noLink = body(post(elsewhere, "/api/v1/opportunities",
+                Map.of("title", "Backend Engineer", "roleCategory", "SOFTWARE", "capacity", 1)).andExpect(status().isCreated()));
+        assertThat(noLink.get("internal").asBoolean()).isFalse();
+        assertThat(noLink.hasNonNull("jobLink")).isFalse();
     }
 
     // ------------------------------------------------------------------ helpers

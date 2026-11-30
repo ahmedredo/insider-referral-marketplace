@@ -317,7 +317,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Senior Backend');
-    await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobLink')), 'https://jobs.acme.com/1');
+    await tester.enterText(find.widgetWithText(TextFormField, '${en.t('post.jobLink')} (${en.t('common.optional')})'), 'https://jobs.acme.com/1');
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
     await tester.pumpAndSettle();
 
@@ -379,7 +379,7 @@ void main() {
     expect(find.text(en.t('comm.proofSent')), findsOneWidget);
   });
 
-  testWidgets('post: public roles need the job link; internal roles do not; type, mode and deadline are sent', (tester) async {
+  testWidgets('post: job link is optional and hidden for internal roles; type, mode and deadline are sent', (tester) async {
     final b = Backend();
     final c = await pumpApp(
       tester,
@@ -389,15 +389,15 @@ void main() {
     c.read(routerProvider).go('/referrer/post');
     await tester.pumpAndSettle();
 
+    final linkLabel = '${en.t('post.jobLink')} (${en.t('common.optional')})';
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Platform Engineer');
-    await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
-    await tester.pumpAndSettle();
-    expect(find.text(en.t('err.JOB_LINK_REQUIRED')), findsOneWidget, reason: 'public role without a link');
-    expect(b.calls.where((x) => x == 'POST /opportunities'), isEmpty);
+    expect(find.widgetWithText(TextFormField, linkLabel), findsOneWidget, reason: 'public role: optional link field');
+    await tester.enterText(find.widgetWithText(TextFormField, linkLabel), 'not a link');
 
     await tester.ensureVisible(find.text(en.t('post.internal')));
     await tester.tap(find.text(en.t('post.internal')));
     await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, linkLabel), findsNothing, reason: 'internal role: no link field');
     await tester.ensureVisible(find.text(en.t('post.employmentType')));
     await tester.tap(find.text(en.t('post.employmentType')));
     await tester.pumpAndSettle();
