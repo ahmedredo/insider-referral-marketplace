@@ -16,6 +16,7 @@ import com.insider.referral.common.ApiException;
 import com.insider.referral.common.RateLimiter;
 import com.insider.referral.profile.CandidateProfile;
 import com.insider.referral.profile.CandidateProfileRepository;
+import com.insider.referral.profile.ProfileService;
 import com.insider.referral.profile.ReferrerProfile;
 import com.insider.referral.profile.ReferrerProfileRepository;
 import com.insider.referral.security.Hashing;
@@ -23,6 +24,7 @@ import com.insider.referral.security.JwtService;
 import com.insider.referral.settings.SettingKey;
 import com.insider.referral.settings.SettingsService;
 import com.insider.referral.user.AuthDtos.*;
+import com.insider.referral.verification.VerificationService;
 
 @Service
 public class AuthService {
@@ -36,6 +38,8 @@ public class AuthService {
     private final SettingsService settings;
     private final RateLimiter rateLimiter;
     private final GoogleTokenVerifier google;
+    private final ProfileService profiles;
+    private final VerificationService verification;
     private final Clock clock;
     private final Duration refreshTtl;
     /** Development / tests: new accounts are approved right away instead of waiting for an admin. */
@@ -45,7 +49,8 @@ public class AuthService {
     public AuthService(UserRepository users, BlacklistRepository blacklist, RefreshTokenRepository refreshTokens,
                        CandidateProfileRepository candidates,
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt,
-                       SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, Clock clock,
+                       SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google,
+                       ProfileService profiles, VerificationService verification, Clock clock,
                        @Value("${app.jwt.refresh-ttl}") Duration refreshTtl) {
         this.users = users;
         this.blacklist = blacklist;
@@ -57,6 +62,8 @@ public class AuthService {
         this.settings = settings;
         this.rateLimiter = rateLimiter;
         this.google = google;
+        this.profiles = profiles;
+        this.verification = verification;
         this.clock = clock;
         this.refreshTtl = refreshTtl;
     }
@@ -84,11 +91,31 @@ public class AuthService {
             if (u.getGoogleSub() == null) u.setGoogleSub(g.subject());
             return issueTokens(u);
         }
-        if (r.role() == null || isBlank(r.username()) || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
+        if (r.role() == null || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "GOOGLE_SIGNUP_REQUIRED", "Finish creating your account");
         }
-        return issueTokens(createUser(r.role(), r.username(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(),
-                Boolean.TRUE.equals(r.bothRoles())));
+        String username = isBlank(r.username()) ? usernameFromEmail(g.email()) : r.username();
+        User u = createUser(r.role(), username, g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(),
+                Boolean.TRUE.equals(r.bothRoles()));
+        if (r.role() == Role.REFERRER) {
+            // all in this one transaction: a taken nickname or a bad company leaves no half-made account
+            if (Boolean.TRUE.equals(r.anonymous())) profiles.startAnonymous(u.getId(), r.nickname());
+            if (!isBlank(r.companyName()) && !isBlank(r.roleTitle())) {
+                verification.start(u.getId(), new VerificationService.StartVerification(r.companyName(), r.roleTitle()));
+            }
+        }
+        return issueTokens(u);
+    }
+
+    /** A free username made from the Google email: "sara.ali@gmail.com" -> "sara.ali", then "sara.ali2"... */
+    private String usernameFromEmail(String email) {
+        String local = email == null ? "" : email.substring(0, Math.max(0, email.indexOf('@') < 0 ? email.length() : email.indexOf('@')));
+        String base = local.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._]", "").replaceAll("^[.]+|[.]+$", "");
+        if (base.length() > 26) base = base.substring(0, 26).replaceAll("[.]+$", "");
+        if (base.length() < 3) base = (base + "user").substring(0, Math.max(3, base.length() + 4));
+        String candidate = base;
+        for (int n = 2; users.existsByUsername(candidate); n++) candidate = base + n;
+        return candidate;
     }
 
     public GoogleConfigResponse googleConfig() {
@@ -124,6 +151,7 @@ public class AuthService {
         users.save(u);
 
         createProfile(u.getId(), role, fullName, now);
+        if (role == Role.REFERRER) bothRoles = true; // referrers can always look for a job too
         if (bothRoles) createProfile(u.getId(), role == Role.CANDIDATE ? Role.REFERRER : Role.CANDIDATE, fullName, now);
         return u;
     }

@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, ElementRef, Injectable, NgZone, ViewChild, inject, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { Observable, tap } from 'rxjs';
 import { Api } from '../../core/api.service';
 import { TokenResponse } from '../../core/api.models';
@@ -64,27 +65,37 @@ export class GoogleSignIn {
   }
 }
 
-/** "Continue with Google" button; hidden when the server has no Google client id configured. */
+/**
+ * "Continue with Google" — the only way people sign in (no passwords). Hidden when the server has no Google
+ * client id. On the local dev server the client id is "dev": Google is simulated and the button asks for an email.
+ */
 @Component({
   selector: 'app-google-button',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [FormsModule, TranslatePipe],
   styles: [`
-    .or { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; }
-    .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
     .host { display: flex; justify-content: center; min-height: 44px; }
+    .dev { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: .85rem; }
   `],
   template: `
-    <div class="stack" [style.display]="ready() ? null : 'none'">
-      <div class="or">{{ 'auth.or' | t }}</div>
-      <div class="host" #host></div>
-    </div>`,
+    @if (dev()) {
+      <form class="dev stack" (ngSubmit)="devContinue()">
+        <span class="muted small">{{ 'auth.dev.note' | t }}</span>
+        <label>{{ 'auth.dev.email' | t }} <input name="email" type="email" [(ngModel)]="devEmail" required dir="ltr" placeholder="sara@gmail.com"></label>
+        <label>{{ 'auth.dev.name' | t }} <input name="name" [(ngModel)]="devName" placeholder="Sara Ali"></label>
+        <button type="submit" [disabled]="!devEmail.includes('@')">{{ 'auth.dev.continue' | t }}</button>
+      </form>
+    }
+    <div class="host" #host [style.display]="ready() && !dev() ? null : 'none'"></div>`,
 })
 export class GoogleButtonComponent implements AfterViewInit {
   @ViewChild('host') host!: ElementRef<HTMLDivElement>;
   /** Emits the Google ID token after the user picks an account. */
   credential = output<string>();
   ready = signal(false);
+  dev = signal(false);
+  devEmail = '';
+  devName = '';
 
   private api = inject(Api);
   private zone = inject(NgZone);
@@ -93,6 +104,7 @@ export class GoogleButtonComponent implements AfterViewInit {
     this.api.googleConfig().subscribe({
       next: ({ clientId }) => {
         if (!clientId) return;
+        if (clientId === 'dev') { this.dev.set(true); this.ready.set(true); return; }
         loadGis().then(() => {
           const g = window.google!;
           g.accounts.id.initialize({
@@ -109,5 +121,10 @@ export class GoogleButtonComponent implements AfterViewInit {
       },
       error: () => {},
     });
+  }
+
+  /** Dev server only: the "token" the simulated Google verifier accepts. */
+  devContinue() {
+    this.credential.emit(`dev:${this.devEmail.trim()}|${this.devName.trim()}`);
   }
 }

@@ -71,9 +71,13 @@ class ReferralLifecycleIntegrationTest {
         assertThat(v.get("otp").asText()).matches("\\d{6}");
         String admin = login("admin_test.local", "admin-pass-123");
         JsonNode queue = body(get(admin, "/api/v1/admin/verifications").andExpect(status().isOk()));
-        assertThat(queue.get(0).get("otp").asText()).isEqualTo(v.get("otp").asText());
+        // other tests share the database: find this referrer's code in the queue
+        JsonNode mine = null;
+        for (JsonNode q : queue) if ("ref_test.local".equals(q.get("username").asText())) mine = q;
+        assertThat(mine).isNotNull();
+        assertThat(mine.get("otp").asText()).isEqualTo(v.get("otp").asText());
         get(referrer, "/api/v1/admin/verifications").andExpect(status().isForbidden());
-        post(admin, "/api/v1/admin/verifications/" + queue.get(0).get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
+        post(admin, "/api/v1/admin/verifications/" + mine.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
 
         put(referrer, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM", "nickname", nick()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));

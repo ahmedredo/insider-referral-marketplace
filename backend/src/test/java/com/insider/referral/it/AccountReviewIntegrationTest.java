@@ -103,7 +103,9 @@ class AccountReviewIntegrationTest {
         JsonNode pending = body(get(admin, "/api/v1/admin/users?approval=PENDING")).get("content");
         assertThat(find(pending, "cand@review.test").get("candidatePhotoFileId").asLong()).isEqualTo(candPhoto);
         assertThat(pending.toString()).doesNotContain("ref@review.test");
-        assertThat(body(get(admin, "/api/v1/admin/users?both=true")).get("content")).isEmpty();
+        // every referrer can also look for a job, so referrers show up under "both"; a job seeker alone doesn't
+        assertThat(body(get(admin, "/api/v1/admin/users?both=true")).get("content").toString())
+                .contains("ref@review.test".replace("@", "_")).doesNotContain("cand@review.test".replace("@", "_"));
 
         // ---- reject with a reason; the user is told and sees why
         long candId = body(get(cand, "/api/v1/me")).get("id").asLong();

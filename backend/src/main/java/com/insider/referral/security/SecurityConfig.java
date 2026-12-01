@@ -35,7 +35,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/ws/**").permitAll()
                 // only exists in the test-classpath DevServer (stand-in for signed S3 URLs); 404 in production
                 .requestMatchers("/dev-files").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/opportunities/**", "/api/v1/companies/**", "/api/v1/public/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/opportunities/**", "/api/v1/companies/**", "/api/v1/public/**",
+                        "/api/v1/referrer/nickname-suggestions").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);

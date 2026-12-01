@@ -110,7 +110,8 @@ paths:
     get:
       tags: [profile]
       operationId: nicknameSuggestions
-      description: A few unique nicknames nobody uses yet, like "Ginger Cat".
+      security: []
+      description: A few unique nicknames nobody uses yet, like "Ginger Cat". Public (the sign-up page uses it).
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
   /api/v1/admin/users/{id}/approve:
     post:
@@ -797,9 +798,14 @@ components:
       properties:
         idToken: { type: string, description: Google ID token (credential) from Google Identity Services }
         role: { type: string, enum: [CANDIDATE, REFERRER] }
-        username: { type: string, description: Required to finish a new Google sign-up }
-        fullName: { type: string }
-        linkedinUrl: { type: string }
+        username: { type: string, description: 'Optional; made from the Google email when missing' }
+        fullName: { type: string, description: Required to finish a new Google sign-up }
+        linkedinUrl: { type: string, description: Required to finish a new Google sign-up }
+        bothRoles: { type: boolean, description: 'Also create the other role. Referrers always get job search too.' }
+        anonymous: { type: boolean, description: 'Referrer: appear anonymously under nickname (NICKNAME_REQUIRED / NICKNAME_TAKEN / INVALID_NICKNAME)' }
+        nickname: { type: string, maxLength: 40 }
+        companyName: { type: string, description: 'Referrer: where they work; with roleTitle, company verification starts right away' }
+        roleTitle: { type: string }
     Cv:
       type: object
       properties:

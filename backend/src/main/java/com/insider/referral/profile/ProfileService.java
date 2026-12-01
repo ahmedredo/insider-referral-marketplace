@@ -155,6 +155,29 @@ public class ProfileService {
                 p.getInstapayNumber(), presenter.stats(userId));
     }
 
+    /** Sign-up: the referrer appears anonymously from the start, under a nickname they chose. */
+    @Transactional
+    public void startAnonymous(Long userId, String nickname) {
+        ReferrerProfile p = referrers.findById(userId).orElseThrow(() -> ApiException.notFound("Referrer profile"));
+        String nick = nickname == null ? null : cleanNickname(nickname, userId);
+        if (nick == null) throw ApiException.badRequest("NICKNAME_REQUIRED", "Pick a nickname to appear anonymously");
+        p.setNickname(nick);
+        p.setDisplayMode(ReferrerProfile.DisplayMode.ANONYMOUS);
+    }
+
+    /** Trimmed, valid and unused nickname, or null when empty. */
+    private String cleanNickname(String raw, Long userId) {
+        String nick = raw.trim().replaceAll("\\s+", " ");
+        if (nick.isEmpty()) return null;
+        if (!nick.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} '-]{1,38}[\\p{L}\\p{N}]")) {
+            throw ApiException.badRequest("INVALID_NICKNAME", "Use 3-40 letters, numbers and spaces");
+        }
+        if (referrers.existsByNicknameIgnoreCaseAndUserIdNot(nick, userId)) {
+            throw ApiException.conflict("NICKNAME_TAKEN", "Someone already uses this nickname");
+        }
+        return nick;
+    }
+
     /** Company and role change only through re-verification (VerificationService). */
     @Transactional
     public ReferrerProfileDto updateReferrer(Long userId, UpdateReferrerProfile body) {
@@ -164,20 +187,7 @@ public class ProfileService {
             files.requireOwned(body.photoFileId(), userId, StoredFile.Purpose.PHOTO);
             p.setPhotoFileId(body.photoFileId());
         }
-        if (body.nickname() != null) {
-            String nick = body.nickname().trim().replaceAll("\\s+", " ");
-            if (nick.isEmpty()) {
-                p.setNickname(null);
-            } else {
-                if (!nick.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} '-]{1,38}[\\p{L}\\p{N}]")) {
-                    throw ApiException.badRequest("INVALID_NICKNAME", "Use 3-40 letters, numbers and spaces");
-                }
-                if (referrers.existsByNicknameIgnoreCaseAndUserIdNot(nick, userId)) {
-                    throw ApiException.conflict("NICKNAME_TAKEN", "Someone already uses this nickname");
-                }
-                p.setNickname(nick);
-            }
-        }
+        if (body.nickname() != null) p.setNickname(cleanNickname(body.nickname(), userId));
         if (body.nickPhotoFileId() != null) {
             files.requireOwned(body.nickPhotoFileId(), userId, StoredFile.Purpose.PHOTO);
             p.setNickPhotoFileId(body.nickPhotoFileId());

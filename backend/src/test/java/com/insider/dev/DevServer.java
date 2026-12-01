@@ -33,6 +33,7 @@ import com.insider.referral.it.TestDatabase;
 import com.insider.referral.notification.NotificationService;
 import com.insider.referral.profile.ReferrerProfileRepository;
 import com.insider.referral.settings.SettingsService;
+import com.insider.referral.user.GoogleTokenVerifier;
 import com.insider.referral.user.UserRepository;
 import com.insider.referral.verification.VerificationRequestRepository;
 import com.insider.referral.verification.VerificationService;
@@ -81,6 +82,15 @@ public class DevServer {
 
         @Bean
         DevFilesController devFilesController() { return new DevFilesController(); }
+
+        /** Google sign-in locally: the real one when GOOGLE_CLIENT_ID is set, otherwise "dev Google" (any email). */
+        @Bean
+        @Primary
+        GoogleTokenVerifier devGoogle(@Value("${app.google.client-id:}") String clientId) {
+            if (clientId != null && !clientId.isBlank()) return new GoogleTokenVerifier.Default(clientId);
+            System.out.println("[dev] Google sign-in is SIMULATED: the apps ask for an email (set GOOGLE_CLIENT_ID for real Google)");
+            return new DevGoogleVerifier();
+        }
 
         /** Skips LinkedIn verification locally. Off with env DEV_AUTOVERIFY=false. */
         @Bean

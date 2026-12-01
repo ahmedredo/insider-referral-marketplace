@@ -44,17 +44,46 @@ class GoogleSignInIntegrationTest {
     }
 
     @Test
+    void referrerSignsUpWithCompanyAndANicknameInOneStep() throws Exception {
+        when(google.verify("tok-ref")).thenReturn(new GoogleIdentity("sub-ref", "mona.ref@gmail.com", "Mona Ref"));
+        Map<String, Object> signup = new HashMap<>(Map.of("idToken", "tok-ref", "role", "REFERRER", "fullName", "Mona Ref",
+                "linkedinUrl", "linkedin.com/in/mona-ref-google", "companyName", "Globex Google", "roleTitle", "Engineer",
+                "anonymous", true));
+
+        // anonymous needs a name to show; nothing is created until it's valid
+        google(signup).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("NICKNAME_REQUIRED"));
+        google(Map.of("idToken", "tok-ref")).andExpect(status().isNotFound());
+
+        signup.put("nickname", "Quiet Owl");
+        String access = json.readTree(google(signup).andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.username").value("mona.ref"))
+                .andExpect(jsonPath("$.user.roles", org.hamcrest.Matchers.containsInAnyOrder("CANDIDATE", "REFERRER")))
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
+
+        mvc.perform(get("/api/v1/referrer/profile").header("Authorization", "Bearer " + access)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayMode").value("ANONYMOUS"))
+                .andExpect(jsonPath("$.nickname").value("Quiet Owl"))
+                .andExpect(jsonPath("$.companyName").value("Globex Google"))
+                .andExpect(jsonPath("$.verificationStatus").value("PENDING_VERIFICATION"));
+        // the company code is waiting on the next page
+        mvc.perform(get("/api/v1/referrer/verification").header("Authorization", "Bearer " + access)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.otp").isNotEmpty());
+        // job search is included, without switching
+        mvc.perform(get("/api/v1/candidate/profile").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
+    }
+
+    @Test
     void newUserFinishesSignUpThenSignsInWithGoogleOnly() throws Exception {
         when(google.verify("tok-new")).thenReturn(new GoogleIdentity("sub-new", "New.User@Gmail.com", "New User"));
 
         google(Map.of("idToken", "tok-new"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("GOOGLE_SIGNUP_REQUIRED"));
 
-        // a username is part of finishing the sign-up
-        Map<String, Object> signup = new HashMap<>(Map.of("idToken", "tok-new", "role", "CANDIDATE", "fullName", "New User",
+        // name and LinkedIn finish the sign-up; no username or password to pick (made from the Gmail address)
+        Map<String, Object> signup = new HashMap<>(Map.of("idToken", "tok-new", "role", "CANDIDATE",
                 "linkedinUrl", "linkedin.com/in/google-new"));
         google(signup).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("GOOGLE_SIGNUP_REQUIRED"));
-        signup.put("username", "New.User");
+        signup.put("fullName", "New User");
         String access = json.readTree(google(signup).andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.username").value("new.user"))
                 .andReturn().getResponse().getContentAsString()).get("accessToken").asText();

@@ -37,6 +37,8 @@ export interface RegisterRequest {
 /** First call: idToken only. A new user sends it again with the sign-up fields. */
 export interface GoogleAuthRequest {
   idToken: string; role?: 'CANDIDATE' | 'REFERRER'; username?: string; fullName?: string; linkedinUrl?: string; bothRoles?: boolean;
+  /** Referrer sign-up: where they work (company code starts right away) and an optional anonymous nickname. */
+  companyName?: string; roleTitle?: string; anonymous?: boolean; nickname?: string;
 }
 
 export interface CandidateProfile { userId: number; fullName: string; photoFileId?: number; pointsBalance: number; cvs: Cv[]; }

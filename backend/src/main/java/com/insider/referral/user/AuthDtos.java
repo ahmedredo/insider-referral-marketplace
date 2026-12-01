@@ -17,14 +17,23 @@ public final class AuthDtos {
             /** Also create the other role now: look for a job and refer, from one account. */
             Boolean bothRoles) {}
 
-    /** First call sends only idToken; a new user then sends it again with the sign-up fields (incl. a username). */
+    /**
+     * First call sends only idToken; a new user then sends it again with the sign-up fields.
+     * {@code username} is optional (made from the Google email when missing). A referrer can also send where
+     * they work ({@code companyName}, {@code roleTitle}: verification starts right away) and appear
+     * {@code anonymous} under a {@code nickname} of their choice. A referrer always gets job search too.
+     */
     public record GoogleAuthRequest(
             @NotBlank String idToken,
             Role role,
             @Size(max = 30) String username,
             @Size(max = 255) String fullName,
             String linkedinUrl,
-            Boolean bothRoles) {}
+            Boolean bothRoles,
+            Boolean anonymous,
+            @Size(max = 40) String nickname,
+            @Size(max = 255) String companyName,
+            @Size(max = 255) String roleTitle) {}
 
     public record GoogleConfigResponse(String clientId) {}
 
