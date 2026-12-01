@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
+import '../../core/api/api_error.dart';
+import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
-import '../common/forms.dart';
+import '../../core/theme/app_theme.dart';
+import '../common/brand.dart';
 import '../common/widgets.dart';
 import 'auth_fields.dart';
 
+/// Sign in with Google — no username or password (like the website). A Google account we don't know yet is sent
+/// to sign-up to choose what they want to do.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -18,30 +22,25 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _form = GlobalKey<FormState>();
-  final _username = TextEditingController();
-  final _password = TextEditingController();
-  bool _obscure = true;
   bool _busy = false;
   Object? _error;
 
-  @override
-  void dispose() {
-    _username.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+  Future<void> _google() async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).login(_username.text.trim(), _password.text);
-      TextInput.finishAutofillContext();
-      // the router moves on by itself once the session is signed in
+      final id = await ref.read(googleAuthProvider).pick(context);
+      if (id == null) return;
+      try {
+        await ref.read(sessionProvider.notifier).google(id.idToken);
+        // signed in: the router opens home
+      } on ApiError catch (e) {
+        if (e.code != 'GOOGLE_SIGNUP_REQUIRED') rethrow;
+        ref.read(pendingGoogleProvider.notifier).state = id;
+        if (mounted) context.go(Paths.register);
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -53,57 +52,82 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
-    final banner = formError(_error, t);
-
-    return StickyActionScaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, actions: const [SettingsAction()]),
-      body: AutofillGroup(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
-            children: [
-              Semantics(
-                header: true,
-                child: Text(t.t('auth.loginTitle'), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(height: 8),
-              Text(t.t('app.slogan'), style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 24),
-              if (banner != null) ...[NoticeBanner(banner), const SizedBox(height: 16)],
-              AuthField(
-                controller: _username,
-                label: t.t('auth.username'),
-                ltr: true,
-                keyboardType: TextInputType.visiblePassword, // no autocorrect / auto-capitalisation on usernames
-                autofillHints: const [AutofillHints.username],
-                validator: (v) => validateRequired(v, t),
-              ),
-              AuthField(
-                controller: _password,
-                label: t.t('auth.password'),
-                obscure: _obscure,
-                autofillHints: const [AutofillHints.password],
-                validator: (v) => validateRequired(v, t),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-                suffix: IconButton(
-                  tooltip: t.t(_obscure ? 'm.auth.showPassword' : 'm.auth.hidePassword'),
-                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
-              ),
-            ],
-          ),
-        ),
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        titleSpacing: 20,
+        title: const BrandLogo(),
+        actions: const [ThemeToggleButton(), SettingsAction()],
       ),
-      bottom: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          BusyButton(label: t.t('nav.login'), busy: _busy, onPressed: _submit),
-          TextButton(onPressed: () => context.go(Paths.register), child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}')),
-        ],
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 24),
+          children: [
+            const Center(child: BrandMark(size: 64)),
+            const SizedBox(height: 24),
+            Semantics(
+              header: true,
+              child: Text(t.t('auth.loginTitle'), textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              t.t('app.slogan'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted),
+            ),
+            const SizedBox(height: 32),
+            if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
+            GoogleButton(busy: _busy, onPressed: _google),
+            const SizedBox(height: 12),
+            Text(t.t('auth.googleOnly'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 32),
+            TextButton(onPressed: () => context.go(Paths.register), child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}')),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// "Continue with Google": the website's secondary button look, with Google's "G".
+class GoogleButton extends ConsumerWidget {
+  const GoogleButton({super.key, required this.onPressed, this.busy = false});
+
+  final VoidCallback onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    return OutlinedButton(
+      onPressed: busy ? null : onPressed,
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      child: busy
+          ? SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, semanticsLabel: t.t('m.auth.google')))
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const _GoogleG(),
+                const SizedBox(width: 12),
+                Text(t.t('m.auth.google')),
+              ],
+            ),
+    );
+  }
+}
+
+/// Google's four-colour "G" drawn as text (no image asset needed).
+class _GoogleG extends StatelessWidget {
+  const _GoogleG();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ShaderMask(
+      shaderCallback: (r) => const SweepGradient(
+        colors: [Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853), Color(0xFF4285F4), Color(0xFFEA4335)],
+        stops: [0, .25, .5, .75, 1],
+      ).createShader(r),
+      child: const Text('G', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white, height: 1)),
+    ),
+  );
 }

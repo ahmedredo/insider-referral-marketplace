@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 
-/// The signed-in user's requests (candidate: their own; referrer: incoming). Rebuilt for another user.
+/// The requests the signed-in user sent as a job seeker. Rebuilt for another user.
 final myRequestsProvider = FutureProvider.autoDispose<List<RequestView>>((ref) {
   ref.watch(sessionKeyProvider);
-  return ref.watch(apiProvider).listRequests(size: 100);
+  return ref.watch(apiProvider).listRequests(as: Role.candidate, size: 100);
 });
 
 /// Filter chips of the referrer's incoming list (filtered on the server).
@@ -30,7 +30,7 @@ enum IncomingFilter {
 
 final incomingRequestsProvider = FutureProvider.autoDispose.family<List<RequestView>, IncomingFilter>((ref, f) {
   ref.watch(sessionKeyProvider);
-  return ref.watch(apiProvider).listRequests(status: f.statuses, size: 100);
+  return ref.watch(apiProvider).listRequests(as: Role.referrer, status: f.statuses, size: 100);
 });
 
 /// A request's timeline (the request itself: requestDetailProvider).

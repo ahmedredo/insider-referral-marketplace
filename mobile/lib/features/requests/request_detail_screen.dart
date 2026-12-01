@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/api.dart';
-import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
@@ -14,27 +13,19 @@ import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
+import '../candidate/cv_links.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'request_providers.dart';
 
 /// Loads a request; a referrer opening a REQUESTED one moves it to UNDER_REVIEW (the candidate sees it's being looked at).
-/// An account holding both roles that opens a request of its other side (e.g. from a notification) switches to it.
 class RequestDetailController extends AutoDisposeFamilyAsyncNotifier<RequestView, int> {
   @override
   Future<RequestView> build(int id) async {
     final api = ref.watch(apiProvider);
-    final RequestView r;
-    try {
-      r = await api.getRequest(id);
-    } on ApiError catch (e) {
-      final me = ref.read(meProvider);
-      final other = me?.role == Role.candidate ? Role.referrer : Role.candidate;
-      if ((e.status != 403 && e.status != 404) || me == null || me.role == Role.admin || !me.holds(other)) rethrow;
-      // the screen switches through /switch-role, which also replaces the old role's pages underneath
-      throw RoleSwitchNeeded(other);
-    }
-    if (ref.read(meProvider)?.role == Role.referrer && r.status == RequestStatus.requested) {
+    final r = await api.getRequest(id);
+    // one account can be on both sides: the request says which side I am on
+    if (r.viewedAsReferrer && r.status == RequestStatus.requested) {
       try {
         final opened = await api.openRequest(id);
         ref.invalidate(historyProvider(id));
@@ -66,13 +57,6 @@ class RequestDetailController extends AutoDisposeFamilyAsyncNotifier<RequestView
   }
 }
 
-/// The request belongs to the account's other role (it holds both).
-class RoleSwitchNeeded implements Exception {
-  const RoleSwitchNeeded(this.role);
-
-  final Role role;
-}
-
 final requestDetailProvider = AsyncNotifierProvider.autoDispose.family<RequestDetailController, RequestView, int>(
   RequestDetailController.new,
 );
@@ -91,18 +75,10 @@ class RequestDetailScreen extends ConsumerWidget {
     return async.when(
       skipLoadingOnRefresh: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 140)),
-      error: (e, _) {
-        if (e is RoleSwitchNeeded) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted) context.go(Paths.switchTo(e.role.wire, Paths.request(id)));
-          });
-          return Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 140));
-        }
-        return Scaffold(
-          appBar: appBar,
-          body: ErrorView(error: e, onRetry: () => ref.invalidate(requestDetailProvider(id))),
-        );
-      },
+      error: (e, _) => Scaffold(
+        appBar: appBar,
+        body: ErrorView(error: e, onRetry: () => ref.invalidate(requestDetailProvider(id))),
+      ),
       data: (r) => _Detail(r: r, appBar: appBar),
     );
   }
@@ -122,7 +98,8 @@ class _DetailState extends ConsumerState<_Detail> {
   bool _busy = false;
 
   RequestView get r => widget.r;
-  bool get _isReferrer => ref.read(meProvider)?.role == Role.referrer;
+  /// Which side I am on for this request (one account can refer and look for a job).
+  bool get _isReferrer => r.viewedAsReferrer;
 
   Future<void> _run(Future<RequestView> Function(Api api) call, {String? okText}) async {
     final t = ref.read(i18nProvider);
@@ -350,18 +327,6 @@ class _PartyCard extends ConsumerStatefulWidget {
 }
 
 class _PartyCardState extends ConsumerState<_PartyCard> {
-  bool _opening = false;
-
-  Future<void> _openCv(int id) async {
-    setState(() => _opening = true);
-    try {
-      await openStoredFile(ref, id);
-    } catch (e) {
-      if (mounted) showToast(context, ref.read(i18nProvider).error(e));
-    } finally {
-      if (mounted) setState(() => _opening = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -402,11 +367,12 @@ class _PartyCardState extends ConsumerState<_PartyCard> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (c.cvFileId != null)
-                    FilledButton.tonalIcon(
-                      onPressed: _opening ? null : () => _openCv(c.cvFileId!),
-                      icon: const Icon(Icons.picture_as_pdf_outlined),
-                      label: Text(t.t('req.openCv')),
+                  // the CV link as sent with the request (website: "Open CV: <name>")
+                  if ((c.cvUrl ?? '').isNotEmpty)
+                    FilledButton.icon(
+                      onPressed: () => openCvLink(context, ref, c.cvUrl!),
+                      icon: const Icon(Icons.description_outlined),
+                      label: Text(t.t('req.openCvNamed', {'name': c.cvLabel ?? ''})),
                     ),
                   if ((c.linkedinUrl ?? '').isNotEmpty)
                     OutlinedButton.icon(
@@ -419,7 +385,7 @@ class _PartyCardState extends ConsumerState<_PartyCard> {
             ] else ...[
               Text(referrerLabel(r.referrer, t), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
               Text(
-                [r.referrer.roleTitle, r.referrer.companyName].whereType<String>().where((s) => s.isNotEmpty).join(' Â· '),
+                [r.referrer.roleTitle, r.referrer.companyName].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 4),
@@ -492,7 +458,7 @@ class _Timeline extends ConsumerWidget {
                           children: [
                             Text(t.t('status.${h.toStatus.wire}'), style: const TextStyle(fontWeight: FontWeight.w700)),
                             Text(
-                              '${t.date(h.createdAt)} Â· ${t.t('req.by', {'actor': t.t('actor.${h.actorType.wire}')})}',
+                              '${t.date(h.createdAt)} · ${t.t('req.by', {'actor': t.t('actor.${h.actorType.wire}')})}',
                               style: theme.textTheme.bodySmall,
                             ),
                             if (h.reasonCode != null && t.has('reason.${h.reasonCode}')) Text(t.t('reason.${h.reasonCode}')),

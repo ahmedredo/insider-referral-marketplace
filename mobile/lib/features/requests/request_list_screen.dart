@@ -4,33 +4,47 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
-import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../common/widgets.dart';
 import 'request_providers.dart';
 
-/// "My requests" (candidate): Active / All tabs.
-class MyRequestsScreen extends ConsumerWidget {
-  const MyRequestsScreen({super.key});
+/// The requests I sent as a job seeker ("My applications"), with Active / All chips. Lives inside the Requests tab.
+class MyRequestsBody extends ConsumerStatefulWidget {
+  const MyRequestsBody({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyRequestsBody> createState() => _MyRequestsBodyState();
+}
+
+class _MyRequestsBodyState extends ConsumerState<MyRequestsBody> {
+  bool _activeOnly = true;
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(t.t('nav.myRequests')),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: t.t('req.filterActive')),
-              Tab(text: t.t('req.filterAll')),
+    return Column(
+      children: [
+        SizedBox(
+          height: 56,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
+            children: [
+              for (final (active, key) in [(true, 'req.filterActive'), (false, 'req.filterAll')])
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: ChoiceChip(
+                    label: Text(t.t(key)),
+                    selected: _activeOnly == active,
+                    onSelected: (_) => setState(() => _activeOnly = active),
+                  ),
+                ),
             ],
           ),
         ),
-        body: const TabBarView(children: [_RequestList(activeOnly: true), _RequestList(activeOnly: false)]),
-      ),
+        Expanded(child: _RequestList(activeOnly: _activeOnly)),
+      ],
     );
   }
 }
@@ -90,7 +104,7 @@ class RequestCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
-    final isReferrer = ref.watch(meProvider)?.role == Role.referrer;
+    final isReferrer = r.viewedAsReferrer;
     final other = isReferrer ? (r.candidate?.fullName ?? '') : referrerLabel(r.referrer, t);
 
     return Card(

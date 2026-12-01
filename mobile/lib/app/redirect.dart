@@ -25,9 +25,9 @@ class AppRedirect {
 
         if (loc == Paths.switchRole) return null;
 
-        if (loc == Paths.notifications) {
-          return me.role == Role.candidate ? Paths.candidateNotifications : Paths.referrerNotifications;
-        }
+        // older tab paths (e.g. in push links) open the tab that has that page now
+        final alias = Paths.aliases[loc];
+        if (alias != null) return alias;
 
         if (Paths.entry.contains(loc)) {
           final next = pending;
@@ -35,21 +35,12 @@ class AppRedirect {
           return next ?? homeFor(session);
         }
 
-        // a page of the other role (e.g. a notification link): switch to that role first if the account
-        // holds it, otherwise go home
-        final candidate = me.role == Role.candidate;
-        final needs = loc.startsWith('/candidate/') || loc == Paths.opportunities
-            ? Role.candidate
-            : loc.startsWith('/referrer/')
-            ? Role.referrer
-            : null;
-        if (needs != null && needs != me.role) {
-          return me.holds(needs) ? Paths.switchTo(needs.wire, uri.toString()) : homeFor(session);
-        }
-
-        // unknown status (offline) doesn't gate; the server still enforces it
+        // one app for both sides: no switching. Referrer pages need the referrer side, and some a confirmed company
+        // (unknown status, e.g. offline, doesn't gate; the server still checks).
+        final referrerPage = loc.startsWith('/referrer/') && loc != Paths.referrerVerification;
+        if (referrerPage && !me.holds(Role.referrer)) return homeFor(session);
         final unverified = referrerStatus != null && referrerStatus != VerificationStatus.verified;
-        if (!candidate && unverified && Paths.needsVerifiedReferrer.contains(loc)) return Paths.referrerVerification;
+        if (unverified && Paths.needsVerifiedReferrer.contains(loc)) return Paths.referrerVerification;
         return null;
     }
   }
@@ -60,9 +51,7 @@ class AppRedirect {
     }
   }
 
-  static String homeFor(SignedIn s) {
-    if (s.role == Role.candidate) return Paths.opportunities;
-    final unverified = s.referrerStatus != null && s.referrerStatus != VerificationStatus.verified;
-    return unverified ? Paths.referrerVerification : Paths.referrerRequests;
-  }
+  /// Referrers with a confirmed company start on the requests to review; everyone else on the jobs.
+  static String homeFor(SignedIn s) =>
+      s.me.holds(Role.referrer) && s.referrerStatus == VerificationStatus.verified ? Paths.toReview : Paths.opportunities;
 }

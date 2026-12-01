@@ -6,43 +6,78 @@ and what is left. Repository: `https://github.com/ahmedredo/insider-referral-mar
 
 ---
 
-## 1. Where things stand (2026-11-30)
+## 1. Where things stand (2026-12-01)
 
-### Branches (nothing pushed yet)
+### Branches
 
 ```
-origin/main (2c34b80)                      5 commits from GitHub: Google sign-in, phone removed, two roles,
-                                           chat from review, post details
-  └─ username-login (e55de8b)              backend + web: username + password login, email removed
-       └─ mobile-app (1815232)             Flutter app steps 1–4 + update to username login / two roles
+origin/main (6a131a4)        Reda's work up to "Account review, referrer nicknames and job-seeker photos"
+  └─ mobile-app              merge of origin/main (0b9a34a) + mobile restyle / English only / CV links
+     (username-login e55de8b is contained in mobile-app; both were pushed 2026-11-30, nothing merged into main)
 ```
 
 - `mobile-app` is checked out in `D:\Apps\insider-referral-marketplace`. It contains everything.
-- `username-login` is also checked out as a **temporary worktree** in Claude's scratchpad
-  (`C:/gtmp/claude/.../scratchpad/irm-main`). The branch itself is safe in the repo. If that folder disappears,
-  run `git worktree prune`. Pushing / opening PRs for both branches has **not** been done (user's call).
-- Local `main` is 5 commits behind `origin/main` (no local work on it).
+- 2026-12-01: merged Reda's 7 new main commits. Conflicts resolved keeping username login: the username
+  migration is now **V12** (main took V8–V11), `MeResponse`/`AdminUserDto`/sign-up carry `username` plus main's
+  approval status / bothRoles / nickname fields, web admin + account menu show `@username`, main's new backend
+  tests sign up with usernames. Backend 111 tests + web 21 tests passed after the merge.
+- Local `main` fast-forwarded to `origin/main`.
 
 ### Mobile app progress (the brief's 7-step work plan)
 
 | Step | What | State |
 |---|---|---|
-| 1 | App shell, theme, i18n/RTL, API client + auth, router with role routing | done |
-| 2 | Auth + onboarding + (OTP) + referrer LinkedIn verification | done; OTP later **removed** (backend dropped phone) |
+| 1 | App shell, theme, i18n, API client + auth, router with role routing | done |
+| 2 | Auth + onboarding + referrer LinkedIn verification | done (OTP removed later) |
 | 3 | Candidate flows: opportunities, detail + request sheet, my requests, profile | done |
 | 4 | Referrer flows: incoming, request actions, offers, post, commissions, profile | done |
-| — | Update to new backend: username login, no phone/OTP, two roles, opportunity details | done (commit 1815232) |
+| — | Username login, two roles, opportunity details | done |
+| — | **Look like the website** (2026-12-01): web design tokens 1:1 (light + dark), Inter, radii 8/12/16, IR brand mark + theme toggle (System → Light → Dark) in the top bar, brand-soft active tab, web badges / notices / dashed empty states / shimmer skeletons / dark toasts, outlined "secondary" buttons | done |
+| — | **English only** like the website (Reda removed Arabic): no ar.json, no RTL, no language setting | done |
+| — | **CV links** instead of PDF (API changed): "My CVs" card (add/edit/open/delete, max 5), CV picker in the request sheet, referrer opens the CV link sent with a request | done, checked on the emulator end to end |
 | 5 | Request detail: live chat (STOMP), proofs, payment card, interview confirm / dispute, reports, ratings | **next** |
 | 6 | Push (FCM) + deep links from taps + offline cache + notifications screen | to do |
 | 7 | Polish, accessibility, bundled fonts, golden tests, integration test, iOS setup, README | to do |
 
-### Known not-done / stale (user said to skip tests and translations for the last update)
+### Sign-in and layout redesign (2026-12-01, web + mobile the same)
 
-- `mobile/test/*` and `mobile/tool/smoke_*.dart` were **not** brought up to date after the username change.
-  Some still use phone/email and may fail or not compile (`flutter analyze lib` is clean; `flutter analyze`
-  on the whole package is not). Last fully green run was before the username update (62 tests).
-- Translations were only regenerated from the web (`node mobile/tool/sync_i18n.js`); a few mobile-only keys
-  added in `assets/i18n/*.mobile.json` may be unused (`m.post.internalOff`, `m.post.anyType`, `m.opp.following`).
+- **Google only, no passwords** for job seekers and referrers (web: Google Identity button; mobile: `google_sign_in`
+  7.x, `core/auth/google_auth.dart`). Admins keep username + password on the web behind "Admin sign-in"
+  (`/login?admin=1`). Google sign-up needs no username (made from the Gmail address: `sara.ali@gmail.com` ->
+  `sara.ali`, `sara.ali2`...).
+- **Sign-up = choose (Look for a job / Refer people, "job search included") -> Continue with Google -> one page
+  about you.** Referrers also give company + job title and pick "Show my name" or "Stay anonymous" with a name
+  they choose (suggestions from the now-public `/referrer/nickname-suggestions`). It is ONE backend call
+  (`POST /auth/google` with `companyName`, `roleTitle`, `anonymous`, `nickname`): nothing is created if e.g. the
+  nickname is taken. The company code starts right away and is shown on the next page, with "Skip for now and
+  look for jobs".
+- **Every referrer can look for a job** (backend: a REFERRER sign-up always gets the job-seeker profile too).
+- **Mobile = one layout, nothing to switch:** tabs Jobs · Requests · My posts (referrers) · Alerts · Profile.
+  Requests has "To review" / "My applications" for referrers (`listRequests(as:)`, requests carry `viewerSide`).
+  Profile has a "Referring" card (company status, referrer profile, commissions, or "Start referring").
+  Referrer tabs show "Confirm your company" until verified; posting / commissions redirect to the code page.
+  Old paths (`/candidate/requests`, `/referrer/requests`, `/candidate/profile`...) redirect to the new tabs.
+- **Local testing without Google keys:** the dev server simulates Google when `GOOGLE_CLIENT_ID` is not set
+  (`backend/src/test/.../dev/DevGoogleVerifier.java`; config returns client id `dev`). Web and mobile then ask for
+  any email + name instead of opening Google.
+- **Real Google on Android** needs, in Google Cloud Console: an OAuth **Web** client id (set it as
+  `GOOGLE_CLIENT_ID` on the backend; the app uses it as `serverClientId`) and an OAuth **Android** client with the
+  package name `com.insider.insider_referral` and the SHA-1 of the signing key (`cd mobile/android; ./gradlew
+  signingReport`).
+
+### Reda's main features the mobile app does NOT use yet
+
+- **Account review**: new accounts wait for admin approval (`Me.approvalStatus/approvalReason/approvalNote`,
+  re-review request). Mobile only shows the server error; no "waiting for review" banner yet.
+  The dev server skips the review (same `DEV_AUTOVERIFY` switch as the LinkedIn skip).
+- **Referrer nickname + nickname picture, job-seeker photo**, chat inbox / seen / typing / edit / delete,
+  clearer rejection reasons with hints.
+
+### Known not-done / stale
+
+- `mobile/tool/smoke_*.dart` still use phone/email (stale since the username change; `flutter analyze` reports them).
+  `flutter analyze lib test` is clean.
+- `node mobile/tool/sync_i18n.js` regenerates `assets/i18n/en.json` (it now decodes `\uXXXX` escapes from the web files).
 - Mobile Google sign-in UI is not built (API methods `googleSignIn` / `googleConfig` exist). Needs the
   `google_sign_in` plugin + an Android OAuth client id; backend Google sign-in is off unless `GOOGLE_CLIENT_ID` is set.
 - Notifications tabs (candidate + referrer) are still "coming soon" placeholders; `/requests/:id/chat` too.
@@ -123,9 +158,10 @@ cd mobile; dart run tool/smoke_auth.dart <backend log> http://localhost:8090   #
 ### Mobile (from the user's brief — still the rules)
 
 - Candidates + referrers only; admin stays web-only. **Match the web's flows and wording** (user asked to keep the
-  mobile UI like the web), Arabic-first, whole app RTL, Egyptian-Arabic microcopy.
+  mobile UI like the web). **English only** since 2026-12-01 (was Arabic-first; the website dropped Arabic).
 - Riverpod (Notifier/AsyncNotifier), go_router, dio, flutter_secure_storage, file_picker + flutter_image_compress,
-  url_launcher, intl, Material 3, Cairo/Inter via google_fonts (bundle the fonts in step 7).
+  url_launcher, intl, Material 3, Inter via google_fonts (bundle the font in step 7).
+- Colours/shapes come only from `core/theme/app_theme.dart` (`AppColors` = the web's `styles.scss` tokens); keep them in sync with the web.
 - API contract only — **do not invent endpoints**; if the API lacks something, list it (README "API gaps").
 - Auth: `X-Client: mobile` header (refresh token in body), refresh token only in secure storage, access token in
   memory, one shared refresh for parallel 401s, sign out only when the server rejects the refresh.
@@ -153,8 +189,8 @@ lib/features/       auth/ (onboarding, login, register), candidate/, opportuniti
                     badges, follow company), referrer/ (incoming, offers, post, commissions, profile, verification),
                     requests/ (list, detail with actions + timeline), common/ (widgets, forms, sheets,
                     settings, role_switch, placeholders)
-assets/i18n/        ar.json / en.json GENERATED by `node tool/sync_i18n.js` from web dictionaries;
-                    app-only strings in *.mobile.json (keys prefixed `m.`)
+assets/i18n/        en.json GENERATED by `node tool/sync_i18n.js` from the web dictionary;
+                    app-only strings in en.mobile.json (keys prefixed `m.`)
 tool/               sync_i18n.js, smoke_lib/auth/candidate/referrer.dart (run the real Api against a dev backend)
 test/support/       fakes.dart (FakeAdapter, meJson, tokens), app_harness.dart (pumpApp: real session + Dio, tall viewport)
 ```

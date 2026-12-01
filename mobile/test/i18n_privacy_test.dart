@@ -12,26 +12,13 @@ Map<String, String> _read(String file) =>
     (jsonDecode(File('assets/i18n/$file').readAsStringSync()) as Map<String, dynamic>).map((k, v) => MapEntry(k, '$v'));
 
 void main() {
-  final dicts = Dictionaries(ar: _read('ar.json'), en: _read('en.json'));
-  final ar = I18n(Lang.ar, dicts);
+  final dicts = Dictionaries(en: _read('en.json'));
   final en = I18n(Lang.en, dicts);
 
   group('translations', () {
-    test('Arabic and English have exactly the same keys', () {
-      expect(dicts.ar.keys.toSet().difference(dicts.en.keys.toSet()), isEmpty, reason: 'missing in en.json');
-      expect(dicts.en.keys.toSet().difference(dicts.ar.keys.toSet()), isEmpty, reason: 'missing in ar.json');
-    });
-
-    test('mobile-only files have the same keys too', () {
-      expect(_read('ar.mobile.json').keys.toSet(), _read('en.mobile.json').keys.toSet());
-    });
-
-    test('every placeholder in a string exists in both languages', () {
-      final p = RegExp(r'\{(\w+)\}');
-      for (final key in dicts.en.keys) {
-        Set<String> names(String s) => p.allMatches(s).map((m) => m[1]!).toSet();
-        expect(names(dicts.ar[key]!), names(dicts.en[key]!), reason: key);
-      }
+    test('English only, like the website: no Arabic dictionaries, no escaped characters', () {
+      expect(File('assets/i18n/ar.json').existsSync(), isFalse);
+      expect(dicts.en.values.where((v) => RegExp(r'\u[0-9a-fA-F]{4}').hasMatch(v)), isEmpty, reason: 'sync_i18n.js must decode unicode escapes');
     });
 
     test(
@@ -39,7 +26,7 @@ void main() {
       () {
         final result = Process.runSync('node', ['tool/sync_i18n.js']);
         expect(result.exitCode, 0, reason: '${result.stderr}');
-        expect(dicts.ar, _read('ar.json'), reason: 'run node tool/sync_i18n.js and commit the result');
+        expect(dicts.en, _read('en.json'), reason: 'run node tool/sync_i18n.js and commit the result');
       },
       skip: Process.runSync('node', ['--version']).exitCode != 0 ? 'node not installed' : null,
     );
@@ -53,20 +40,18 @@ void main() {
         }
       }
       expect(used.length, greaterThan(100), reason: 'the scan should find the app keys');
-      final missing = used.where((k) => !dicts.en.containsKey(k) || !dicts.ar.containsKey(k)).toList()..sort();
+      final missing = used.where((k) => !dicts.en.containsKey(k)).toList()..sort();
       expect(missing, isEmpty);
     });
 
     test('parameters, fallback and direction', () {
       expect(en.t('opp.remaining', {'n': 3}), '3 spots left');
       expect(en.t('no.such.key'), 'no.such.key');
-      expect(ar.direction.name, 'rtl');
       expect(en.direction.name, 'ltr');
     });
 
     test('error codes: translated text when known, server message otherwise', () {
       expect(en.error(const ApiError(status: 409, code: 'NOT_ENOUGH_POINTS', message: 'raw')), dicts.en['err.NOT_ENOUGH_POINTS']);
-      expect(ar.error(const ApiError(status: 409, code: 'NOT_ENOUGH_POINTS')), dicts.ar['err.NOT_ENOUGH_POINTS']);
       expect(en.error(const ApiError(status: 409, code: 'SOMETHING_NEW', message: 'Server says no')), 'Server says no');
       expect(en.error(const ApiError(network: true)), dicts.en['err.network']);
       expect(en.error(StateError('x')), dicts.en['err.generic']);
@@ -84,7 +69,6 @@ void main() {
 
     test('anonymous referrers never show name, photo or LinkedIn, even if the server sent them', () {
       final r = referrer(anonymous: true);
-      expect(referrerLabel(r, ar), 'مجهول · Backend Engineer');
       expect(referrerLabel(r, en), 'Anonymous · Backend Engineer');
       expect(referrerLabel(r, en), isNot(contains('Mona')));
       expect(referrerPhotoId(r), isNull);
@@ -106,7 +90,6 @@ void main() {
       ChatMessage m(String role, {bool mine = false}) =>
           ChatMessage.fromJson({'id': 1, 'requestId': 2, 'senderRole': role, 'mine': mine, 'createdAt': '2026-01-01T00:00:00Z'});
       expect(chatSenderLabel(m('ADMIN'), en), 'Platform team');
-      expect(chatSenderLabel(m('ADMIN'), ar), 'فريق المنصة');
       expect(chatSenderLabel(m('REFERRER', mine: true), en), 'You');
     });
   });

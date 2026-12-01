@@ -16,9 +16,8 @@ import 'fakes.dart';
 Map<String, String> _read(String f) =>
     (jsonDecode(File('assets/i18n/$f').readAsStringSync()) as Map<String, dynamic>).map((k, v) => MapEntry(k, '$v'));
 
-final testDicts = Dictionaries(ar: _read('ar.json'), en: _read('en.json'));
+final testDicts = Dictionaries(en: _read('en.json'));
 final en = I18n(Lang.en, testDicts);
-final ar = I18n(Lang.ar, testDicts);
 
 /// The whole app with the real session + Dio stack, talking to [adapter] instead of a server.
 Future<ProviderContainer> pumpApp(
@@ -36,7 +35,7 @@ Future<ProviderContainer> pumpApp(
     ..physicalSize = const Size(412, 1600)
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({'lang': lang.name, 'onboardingSeen': onboardingSeen, ...prefs});
+  SharedPreferences.setMockInitialValues({'onboardingSeen': onboardingSeen, ...prefs});
   final sp = await SharedPreferences.getInstance();
   final c = ProviderContainer(
     overrides: [

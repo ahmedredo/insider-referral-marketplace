@@ -57,7 +57,7 @@ class _FollowCompanyButtonState extends ConsumerState<FollowCompanyButton> {
               icon: const Icon(Icons.notifications_off_outlined),
               label: Text(label),
             )
-          : FilledButton.tonalIcon(
+          : OutlinedButton.icon(
               onPressed: _busy ? null : () => _toggle(list),
               icon: const Icon(Icons.notifications_active_outlined),
               label: Text(label),

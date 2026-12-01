@@ -13,6 +13,7 @@ import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
+import '../common/brand.dart';
 
 class OpportunityListScreen extends ConsumerStatefulWidget {
   const OpportunityListScreen({super.key});
@@ -44,6 +45,14 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
 
   OpportunityFilter get _f => ref.read(opportunityFilterProvider);
   void _set(OpportunityFilter f) => ref.read(opportunityFilterProvider.notifier).set(f);
+
+  /// Reset: empty search box and no filters (all roles, all levels, any company, any location).
+  void _reset() {
+    _debounce?.cancel();
+    _search.clear();
+    ref.read(opportunityFilterProvider.notifier).clear();
+    setState(() {});
+  }
 
   void _onSearch(String q) {
     setState(() {}); // show / hide the clear button
@@ -129,7 +138,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
     final feed = ref.watch(opportunityFeedProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.t('nav.opportunities'))),
+      appBar: brandAppBar(title: t.t('nav.opportunities')),
       body: Column(
         children: [
           Padding(
@@ -164,6 +173,16 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
               children: [
+                if (!f.isEmpty || _search.text.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ActionChip(
+                      avatar: const Icon(Icons.restart_alt_rounded, size: 18),
+                      label: Text(t.t('m.opp.reset')),
+                      tooltip: t.t('m.opp.clearFilters'),
+                      onPressed: _reset,
+                    ),
+                  ),
                 _FilterChip(
                   label: f.roleCategory == null ? t.t('opp.allRoles') : t.t('roleCat.${f.roleCategory}'),
                   active: f.roleCategory != null,
@@ -200,12 +219,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
                             icon: Icons.search_off_rounded,
                             text: t.t('opp.noResults'),
                             actionLabel: f.isEmpty ? null : t.t('m.opp.clearFilters'),
-                            onAction: f.isEmpty
-                                ? null
-                                : () {
-                                    _search.clear();
-                                    ref.read(opportunityFilterProvider.notifier).clear();
-                                  },
+                            onAction: f.isEmpty ? null : _reset,
                           ),
                         ],
                       )
@@ -305,7 +319,7 @@ class OpportunityCard extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${t.t('opp.referrers', {'n': t.number(o.openOffers)})} · ${t.date(o.createdAt, withTime: false)}',
+                '${o.openOffers == 1 ? t.t('opp.referrersOne') : t.t('opp.referrers', {'n': t.number(o.openOffers)})} · ${t.date(o.createdAt, withTime: false)}',
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],

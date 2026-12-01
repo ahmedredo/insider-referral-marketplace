@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
-import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
-import 'role_switch.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -12,7 +11,6 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
-    final lang = ref.watch(langProvider);
     final mode = ref.watch(themeModeProvider);
     final signedIn = ref.watch(meProvider) != null;
     final theme = Theme.of(context);
@@ -26,18 +24,6 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(t.t('m.settings.title'))),
       body: ListView(
         children: [
-          header('m.settings.language'),
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
-            child: SegmentedButton<Lang>(
-              segments: [
-                ButtonSegment(value: Lang.ar, label: Text(t.t('m.lang.ar'))),
-                ButtonSegment(value: Lang.en, label: Text(t.t('m.lang.en'))),
-              ],
-              selected: {lang},
-              onSelectionChanged: (s) => ref.read(langProvider.notifier).set(s.first),
-            ),
-          ),
           header('m.settings.theme'),
           RadioGroup<ThemeMode>(
             groupValue: mode,
@@ -55,7 +41,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
           if (signedIn) ...[
             const Divider(height: 32),
-            const Padding(padding: EdgeInsetsDirectional.symmetric(horizontal: 16), child: RoleSwitchCard()),
             const SizedBox(height: 8),
             ListTile(
               leading: Icon(Icons.logout, color: theme.colorScheme.error),
@@ -98,5 +83,9 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
       ),
     ),
   );
-  if (ok == true) await ref.read(sessionProvider.notifier).signOut();
+  if (ok == true) {
+    await ref.read(sessionProvider.notifier).signOut();
+    // the next sign-in can pick another Google account
+    await ref.read(googleAuthProvider).forget();
+  }
 }

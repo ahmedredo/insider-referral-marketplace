@@ -15,18 +15,17 @@ class App extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lang = ref.watch(langProvider);
     final fonts = ref.watch(useGoogleFontsProvider);
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (_) => ref.read(i18nProvider).t('app.name'),
       routerConfig: ref.watch(routerProvider),
-      // the Arabic locale flips the whole app to RTL through the localizations delegates
-      locale: lang.locale,
-      supportedLocales: [for (final l in Lang.values) l.locale],
+      // English only, left-to-right, like the website
+      locale: Lang.en.locale,
+      supportedLocales: [Lang.en.locale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildTheme(Brightness.light, lang, fonts: fonts),
-      darkTheme: buildTheme(Brightness.dark, lang, fonts: fonts),
+      theme: buildTheme(Brightness.light, fonts: fonts),
+      darkTheme: buildTheme(Brightness.dark, fonts: fonts),
       themeMode: ref.watch(themeModeProvider),
     );
   }

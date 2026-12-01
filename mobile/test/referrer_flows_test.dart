@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/router.dart';
-import 'package:insider_referral/core/auth/session.dart';
+import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/files.dart';
 import 'package:insider_referral/features/requests/request_list_screen.dart';
 
@@ -19,7 +19,7 @@ class FakePicker implements FilePicking {
   Future<PickedFile?> pickProof() async => next;
 }
 
-Map<String, Object?> req(int id, String status, {String? deadline}) => {
+Map<String, Object?> req(int id, String status, {String? deadline, String side = 'REFERRER'}) => {
   'id': id,
   'status': status,
   'disputed': false,
@@ -32,7 +32,13 @@ Map<String, Object?> req(int id, String status, {String? deadline}) => {
   'updatedAt': '2026-11-01T10:00:00Z',
   'interviewConfirmDeadline': deadline,
   'referrer': {'displayName': 'Me', 'anonymous': true, 'roleTitle': 'Backend Engineer', 'stats': {}},
-  'candidate': {'fullName': 'Sara Candidate', 'linkedinUrl': 'https://www.linkedin.com/in/sara', 'cvFileId': 11},
+  'viewerSide': side,
+  'candidate': {
+    'fullName': 'Sara Candidate',
+    'linkedinUrl': 'https://www.linkedin.com/in/sara',
+    'cvLabel': 'Backend',
+    'cvUrl': 'https://drive.google.com/file/d/sara/view',
+  },
 };
 
 Map<String, Object?> profile({String mode = 'ANONYMOUS', String payout = 'DIRECT', String? instapay = '01012345678'}) => {
@@ -50,6 +56,8 @@ Map<String, Object?> profile({String mode = 'ANONYMOUS', String payout = 'DIRECT
 
 /// A small fake backend for the referrer side.
 class Backend {
+  /// Which side the signed-in user is on for the requests (one account can be both).
+  String side = 'REFERRER';
   final statuses = <int, String>{1: 'REQUESTED', 2: 'UNDER_REVIEW', 3: 'ACCEPTED', 4: 'REFERRED'};
   final calls = <String>[];
   final bodies = <String, Object?>{};
@@ -69,7 +77,7 @@ class Backend {
         final action = m[2] ?? '';
         switch ((o.method, action)) {
           case ('GET', ''):
-            return (200, req(id, statuses[id]!));
+            return (200, req(id, statuses[id]!, side: side));
           case ('GET', '/history'):
             return (
               200,
@@ -190,9 +198,9 @@ void main() {
     final c = await pumpApp(
       tester,
       adapter: b.adapter,
-      store: signedInStore(role: 'REFERRER'),
+      store: signedInStore(role: 'REFERRER')..referrerStatus = VerificationStatus.verified,
     );
-    expect(top(c), '/referrer/requests');
+    expect(top(c), '/requests', reason: 'a referrer with a confirmed company starts on the requests to review');
     expect(b.listQueries.last, ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID']);
 
     await tester.tap(find.text(en.t('m.incoming.toReview')));
@@ -205,7 +213,7 @@ void main() {
     expect(find.text(en.t('status.UNDER_REVIEW')), findsOneWidget);
     expect(find.text(en.t('m.next.r.UNDER_REVIEW')), findsOneWidget);
     expect(find.text('${en.t('req.candidate')}: Sara Candidate'), findsOneWidget);
-    expect(find.text(en.t('req.openCv')), findsOneWidget);
+    expect(find.text(en.t('req.openCvNamed', {'name': 'Backend'})), findsOneWidget, reason: 'the CV link sent with the request');
   });
 
   testWidgets('reject: feedback required for "needs improvement", reason + feedback sent', (tester) async {
@@ -266,7 +274,7 @@ void main() {
   });
 
   testWidgets('candidate: "I got an interview" explains the payment before confirming', (tester) async {
-    final b = Backend();
+    final b = Backend()..side = 'CANDIDATE';
     final c = await pumpApp(tester, adapter: FakeAdapter(withRefresh(b.adapter.handler)), store: signedInStore());
     c.read(routerProvider).push('/requests/4');
     await tester.pumpAndSettle();
@@ -418,24 +426,18 @@ void main() {
     expect(sent['workMode'], 'REMOTE');
   });
 
-  testWidgets('an account with both roles opening a request of its other side switches role first', (tester) async {
+  testWidgets('one account, both sides: a request I received opens as the referrer, nothing is switched', (tester) async {
     var switchCalls = 0;
     final adapter = FakeAdapter(
       withRefresh(roles: ['CANDIDATE', 'REFERRER'], (o) async {
-        final asReferrer = o.headers['Authorization'] == 'Bearer a2';
-        if (o.path.endsWith('/auth/switch-role')) {
-          switchCalls++;
-          return (200, tokens('a2', 'r2', role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER']));
-        }
+        if (o.path.endsWith('/auth/switch-role')) switchCalls++;
         if (o.path.endsWith('/referrer/profile')) {
           return (
             200,
             {'userId': 1, 'fullName': 'S', 'verificationStatus': 'VERIFIED', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
           );
         }
-        if (o.path.endsWith('/requests/1') && o.method == 'GET') {
-          return asReferrer ? (200, req(1, 'UNDER_REVIEW')) : (404, {'code': 'NOT_FOUND', 'message': 'Request'});
-        }
+        if (o.path.endsWith('/requests/1') && o.method == 'GET') return (200, req(1, 'UNDER_REVIEW'));
         if (o.path.endsWith('/requests/1/history')) return (200, <Object?>[]);
         return (404, {'code': 'NOT_FOUND', 'message': ''});
       }),
@@ -448,9 +450,8 @@ void main() {
     c.read(routerProvider).push('/requests/1');
     await tester.pumpAndSettle();
 
-    expect(switchCalls, 1);
-    expect((c.read(sessionProvider) as SignedIn).me.role.name, 'referrer');
-    expect(top(c), '/requests/1', reason: 'the job-seeker pages underneath were replaced');
+    expect(switchCalls, 0);
+    expect(top(c), '/requests/1');
     expect(find.text('${en.t('req.candidate')}: Sara Candidate'), findsOneWidget);
   });
 }

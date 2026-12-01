@@ -114,10 +114,10 @@ class _CommissionCardState extends ConsumerState<_CommissionCard> {
               child: Text(t.t('comm.request', {'id': c.requestId})),
             ),
             if (c.dueAt != null) Text(t.t('comm.dueBy', {'t': t.date(c.dueAt)}), style: theme.textTheme.bodySmall),
-            if (_busy) ...[const SizedBox(height: 8), LinearProgressIndicator(value: _progress, semanticsLabel: t.t('m.cv.uploading'))],
+            if (_busy) ...[const SizedBox(height: 8), LinearProgressIndicator(value: _progress, semanticsLabel: t.t('m.common.uploading'))],
             if (c.status != CommissionStatus.confirmed) ...[
               const SizedBox(height: 8),
-              FilledButton.tonalIcon(
+              OutlinedButton.icon(
                 onPressed: _busy ? null : _upload,
                 icon: const Icon(Icons.upload_file_rounded),
                 label: Text(t.t(c.status == CommissionStatus.proofUploaded ? 'comm.replaceProof' : 'comm.uploadProof')),

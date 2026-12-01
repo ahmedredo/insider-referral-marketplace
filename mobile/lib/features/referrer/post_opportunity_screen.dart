@@ -141,7 +141,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
             if (existing != null) ...[
               NoticeBanner(t.t('post.exists'), tone: Tone.info),
               const SizedBox(height: 8),
-              FilledButton.tonalIcon(
+              OutlinedButton.icon(
                 onPressed: () => context.push(Paths.opportunity(existing)),
                 icon: const Icon(Icons.group_add_outlined),
                 label: Text(t.t('m.post.joinInstead')),

@@ -2,20 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
-import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
-import '../common/role_switch.dart';
+import '../common/referring_card.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
+import '../common/brand.dart';
+import 'cv_links.dart';
 
 /// Interests (saved on every change, optimistically).
 class InterestsController extends AutoDisposeAsyncNotifier<List<Interest>> {
@@ -56,16 +55,7 @@ class CandidateProfileScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.t('candidate.profileTitle')),
-        actions: [
-          IconButton(
-            tooltip: t.t('m.settings.title'),
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push(Paths.settings),
-          ),
-        ],
-      ),
+      appBar: brandAppBar(title: t.t('candidate.profileTitle')),
       body: profile.when(
         skipLoadingOnRefresh: true,
         loading: () => const SkeletonList(count: 3, cardHeight: 120),
@@ -77,13 +67,13 @@ class CandidateProfileScreen extends ConsumerWidget {
             children: [
               _NameCard(p),
               const SizedBox(height: 12),
-              _CvCard(p),
+              const ReferringCard(),
+              const SizedBox(height: 12),
+              CvLinksCard(p.cvs),
               const SizedBox(height: 12),
               const _PointsCard(),
               const SizedBox(height: 12),
               const _InterestsCard(),
-              const SizedBox(height: 12),
-              const RoleSwitchCard(),
             ],
           ),
         ),
@@ -160,113 +150,6 @@ class _NameCardState extends ConsumerState<_NameCard> {
               ),
             ],
             if (me != null) ...[const SizedBox(height: 12), Ltr('@${me.username}', style: Theme.of(context).textTheme.bodySmall)],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- CV
-
-class _CvCard extends ConsumerStatefulWidget {
-  const _CvCard(this.p);
-
-  final CandidateProfile p;
-
-  @override
-  ConsumerState<_CvCard> createState() => _CvCardState();
-}
-
-class _CvCardState extends ConsumerState<_CvCard> {
-  bool _uploading = false;
-  bool _opening = false;
-  double? _progress;
-  Object? _error;
-
-  Future<void> _upload() async {
-    final f = await ref.read(filePickingProvider).pickPdf();
-    if (f == null) return;
-    final t = ref.read(i18nProvider);
-    setState(() {
-      _uploading = true;
-      _progress = null;
-      _error = null;
-    });
-    try {
-      final api = ref.read(apiProvider);
-      final info = await uploadCv(
-        api,
-        f,
-        onProgress: (s, total) {
-          if (total > 0 && mounted) setState(() => _progress = s / total);
-        },
-      );
-      await api.updateCandidateProfile(defaultCvFileId: info.id);
-      ref.invalidate(candidateProfileProvider);
-      hapticSuccess();
-      if (mounted) showToast(context, t.t('candidate.cvUploaded'));
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
-
-  Future<void> _open(int id) async {
-    setState(() => _opening = true);
-    try {
-      await openStoredFile(ref, id);
-    } catch (e) {
-      if (mounted) showToast(context, ref.read(i18nProvider).error(e));
-    } finally {
-      if (mounted) setState(() => _opening = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final cvId = widget.p.defaultCvFileId;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.picture_as_pdf_outlined, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(child: Text(t.t('candidate.cv'), style: theme.textTheme.titleMedium)),
-                if (cvId != null) ToneChip('✓ ${t.t('candidate.cvCurrent')}', Tone.good),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (cvId == null) ...[NoticeBanner(t.t('err.CV_REQUIRED'), tone: Tone.info), const SizedBox(height: 12)],
-            if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 12)],
-            if (_uploading) ...[
-              LinearProgressIndicator(value: _progress, semanticsLabel: t.t('m.cv.uploading')),
-              const SizedBox(height: 12),
-            ],
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (cvId != null)
-                  OutlinedButton.icon(
-                    onPressed: _opening ? null : () => _open(cvId),
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: Text(t.t('req.openCv')),
-                  ),
-                FilledButton.tonalIcon(
-                  onPressed: _uploading ? null : _upload,
-                  icon: const Icon(Icons.upload_file_rounded),
-                  label: Text(t.t(cvId == null ? 'm.cv.upload' : 'm.cv.replace')),
-                ),
-              ],
-            ),
           ],
         ),
       ),

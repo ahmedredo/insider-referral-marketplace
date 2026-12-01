@@ -8,18 +8,18 @@ import '../core/preferences.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/onboarding_screen.dart';
 import '../features/auth/register_screen.dart';
-import '../features/candidate/candidate_profile_screen.dart';
+import '../features/requests/requests_tab.dart';
+import '../features/referrer/verified_gate.dart';
 import '../features/opportunities/opportunity_detail_screen.dart';
 import '../features/opportunities/opportunity_list_screen.dart';
 import '../features/referrer/commissions_screen.dart';
-import '../features/referrer/incoming_requests_screen.dart';
 import '../features/referrer/my_offers_screen.dart';
 import '../features/referrer/post_opportunity_screen.dart';
 import '../features/referrer/referrer_profile_screen.dart';
 import '../features/referrer/verification_screen.dart';
 import '../features/requests/request_detail_screen.dart';
-import '../features/requests/request_list_screen.dart';
 import '../features/common/placeholder_screens.dart';
+import '../features/common/profile_tab.dart';
 import '../features/common/role_switch.dart';
 import '../features/common/settings_screen.dart';
 import '../features/common/splash_screen.dart';
@@ -91,31 +91,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Paths.settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(path: Paths.webOnly, builder: (_, _) => const WebOnlyScreen()),
 
+      // one app for job seekers and referrers: Jobs · Requests · My posts (referrers) · Alerts · Profile
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => CandidateShell(shell),
+        builder: (_, _, shell) => AppShell(shell),
         branches: [
           StatefulShellBranch(
             routes: [GoRoute(path: Paths.opportunities, builder: (_, _) => const OpportunityListScreen())],
           ),
-          StatefulShellBranch(
-            routes: [GoRoute(path: Paths.candidateRequests, builder: (_, _) => const MyRequestsScreen())],
-          ),
-          _tab(Paths.candidateNotifications, 'notif.title'),
-          StatefulShellBranch(
-            routes: [GoRoute(path: Paths.candidateProfile, builder: (_, _) => const CandidateProfileScreen())],
-          ),
+          _page(Paths.requests, (s) => RequestsTab(initialTab: s.uri.queryParameters['tab'])),
+          _page(Paths.referrerOffers, (_) => const VerifiedGateScaffold(child: MyOffersScreen())),
+          _tab(Paths.notifications, 'notif.title'),
+          _page(Paths.profile, (_) => const ProfileTab()),
         ],
       ),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => ReferrerShell(shell),
-        branches: [
-          _page(Paths.referrerRequests, (_) => const IncomingRequestsScreen()),
-          _page(Paths.referrerOffers, (_) => const MyOffersScreen()),
-          _page(Paths.referrerPost, (_) => const PostOpportunityScreen()),
-          _tab(Paths.referrerNotifications, 'notif.title'),
-          _page(Paths.referrerProfile, (_) => const ReferrerProfileScreen()),
-        ],
-      ),
+      // older tab paths (push links, earlier versions): the redirect sends them to the tab above
+      for (final old in Paths.aliases.keys) GoRoute(path: old, redirect: (_, _) => Paths.aliases[old]),
 
       // full-screen pages (also the push-notification deep links)
       GoRoute(
@@ -135,6 +125,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: Paths.referrerVerification, builder: (_, _) => const VerificationScreen()),
+      GoRoute(path: Paths.referrerProfile, builder: (_, _) => const ReferrerProfileScreen()),
+      GoRoute(path: Paths.referrerPost, builder: (_, _) => const PostOpportunityScreen()),
       GoRoute(path: Paths.referrerCommissions, builder: (_, _) => const CommissionsScreen()),
     ],
   );

@@ -27,10 +27,10 @@ class _FixedSession extends SessionController {
 Map<String, String> _read(String f) =>
     (jsonDecode(File('assets/i18n/$f').readAsStringSync()) as Map<String, dynamic>).map((k, v) => MapEntry(k, '$v'));
 
-final _dicts = Dictionaries(ar: _read('ar.json'), en: _read('en.json'));
+final _dicts = Dictionaries(en: _read('en.json'));
 
-Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {Lang lang = Lang.ar, String? goTo}) async {
-  SharedPreferences.setMockInitialValues({'lang': lang.name, 'onboardingSeen': true});
+Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {String? goTo}) async {
+  SharedPreferences.setMockInitialValues({'onboardingSeen': true});
   final prefs = await SharedPreferences.getInstance();
   final c = ProviderContainer(
     overrides: [
@@ -54,39 +54,39 @@ Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {Lang
 
 SignedIn _user(String role, {VerificationStatus? status}) => SignedIn(Me.fromJson(meJson(role: role)), referrerStatus: status);
 
+/// A referrer account: job search is included.
+SignedIn _both({VerificationStatus? status}) =>
+    SignedIn(Me.fromJson(meJson(role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'])), referrerStatus: status);
+
 TextDirection _dir(WidgetTester tester) => Directionality.of(tester.element(find.byType(NavigationBar)));
 
 void main() {
-  testWidgets('candidate lands on Opportunities, Arabic is right-to-left', (tester) async {
+  testWidgets('job seeker: Jobs, Requests, Alerts, Profile; English left-to-right like the website', (tester) async {
     await _pump(tester, _user('CANDIDATE'));
-    expect(find.text(_dicts.ar['nav.opportunities']!), findsWidgets);
-    expect(find.text(_dicts.ar['nav.myRequests']!), findsOneWidget);
-    expect(_dir(tester), TextDirection.rtl);
-  });
-
-  testWidgets('English is left-to-right', (tester) async {
-    await _pump(tester, _user('CANDIDATE'), lang: Lang.en);
-    expect(find.text('My requests'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.text(_dicts.en['m.nav.jobs']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.nav.myPosts']!), findsNothing);
     expect(_dir(tester), TextDirection.ltr);
   });
 
-  testWidgets('verified referrer gets the referrer tabs', (tester) async {
-    await _pump(tester, _user('REFERRER', status: VerificationStatus.verified), lang: Lang.en);
-    expect(find.text(_dicts.en['nav.incoming']!), findsOneWidget);
-    expect(find.text('My offers'), findsOneWidget);
+  testWidgets('someone who refers (job search included) gets My posts too and starts on requests to review', (tester) async {
+    await _pump(tester, _both(status: VerificationStatus.verified));
     expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.text(_dicts.en['m.nav.myPosts']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.req.toReview']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.req.myApplications']!), findsOneWidget);
   });
 
-  testWidgets('unverified referrer lands on verification', (tester) async {
-    await _pump(tester, _user('REFERRER', status: VerificationStatus.unverified), lang: Lang.en);
-    expect(find.text(_dicts.en['verify.title']!), findsOneWidget);
+  testWidgets('company not confirmed yet: starts on the jobs; the referrer tabs explain what to do', (tester) async {
+    await _pump(tester, _both(status: VerificationStatus.unverified), goTo: '/referrer/offers');
+    expect(find.text(_dicts.en['m.gate.verify']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.gate.verifyNow']!), findsOneWidget);
   });
 
   testWidgets('push deep link /opportunities/7 opens the full-screen page, not the tab', (tester) async {
     await _pump(
       tester,
       _user('REFERRER', status: VerificationStatus.verified),
-      lang: Lang.en,
       goTo: '/opportunities/7',
     );
     expect(tester.widget<OpportunityDetailScreen>(find.byType(OpportunityDetailScreen)).id, 7);
@@ -94,23 +94,21 @@ void main() {
   });
 
   testWidgets('/requests/42/chat opens the chat page', (tester) async {
-    await _pump(tester, _user('CANDIDATE'), lang: Lang.en, goTo: '/requests/42/chat');
+    await _pump(tester, _user('CANDIDATE'), goTo: '/requests/42/chat');
     expect(find.text(_dicts.en['chat.title']!), findsOneWidget);
     await tester.pump(const Duration(minutes: 1));
   });
 
-  testWidgets('signed out goes to login; language switch in settings flips the app instantly', (tester) async {
+  testWidgets('signed out goes to login; the theme button cycles system, light, dark like the website', (tester) async {
     final c = await _pump(tester, const SignedOut());
-    expect(find.text(_dicts.ar['auth.loginTitle']!), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    expect(find.text(_dicts.en['auth.loginTitle']!), findsOneWidget);
+    expect(c.read(themeModeProvider), ThemeMode.system);
+    await tester.tap(find.byTooltip(_dicts.en['theme.system']!));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('English'));
+    expect(c.read(themeModeProvider), ThemeMode.light);
+    await tester.tap(find.byTooltip(_dicts.en['theme.light']!));
     await tester.pumpAndSettle();
-
-    expect(c.read(langProvider), Lang.en);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(Directionality.of(tester.element(find.text('Settings'))), TextDirection.ltr);
-    expect(c.read(sharedPrefsProvider).getString('lang'), 'en');
+    expect(c.read(themeModeProvider), ThemeMode.dark);
+    expect(c.read(sharedPrefsProvider).getString('themeMode'), 'dark');
   });
 }

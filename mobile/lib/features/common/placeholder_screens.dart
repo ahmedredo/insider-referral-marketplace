@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../app/paths.dart';
 import '../../core/preferences.dart';
 import 'settings_screen.dart';
 import 'widgets.dart';
+import 'brand.dart';
 
 /// Stand-in for screens built in later steps.
 class ComingSoonScreen extends ConsumerWidget {
@@ -21,18 +20,9 @@ class ComingSoonScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.t(titleKey)),
-        automaticallyImplyLeading: !inShell,
-        actions: [
-          if (showSettings)
-            IconButton(
-              tooltip: t.t('m.settings.title'),
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => context.push(Paths.settings),
-            ),
-        ],
-      ),
+      appBar: inShell
+          ? brandAppBar(title: t.t(titleKey), settings: showSettings)
+          : AppBar(title: Text(t.t(titleKey))),
       body: MessageView(icon: Icons.construction_outlined, text: t.t('m.common.soon')),
     );
   }

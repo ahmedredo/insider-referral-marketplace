@@ -41,29 +41,16 @@ class Api {
   Future<TokenResponse> refresh(String refreshToken) =>
       _call(_dio.post('$_b/auth/refresh', data: {'refreshToken': refreshToken}), (d) => TokenResponse.fromJson(_j(d)));
 
-  /// Sign in (or finish a new sign-up) with a Google ID token. A new account gets GOOGLE_SIGNUP_REQUIRED
-  /// until the call is repeated with role, username, fullName and linkedinUrl.
-  Future<TokenResponse> googleSignIn(
-    String idToken, {
-    Role? role,
-    String? username,
-    String? fullName,
-    String? linkedinUrl,
-    String? locale,
-  }) => _call(
-    _dio.post(
-      '$_b/auth/google',
-      data: _q({
-        'idToken': idToken,
-        'role': role?.wire,
-        'username': username,
-        'fullName': fullName,
-        'linkedinUrl': linkedinUrl,
-        'locale': locale,
-      }),
-    ),
+  /// Sign in (or finish a new sign-up) with a Google ID token — the only way people sign in. A new account gets
+  /// GOOGLE_SIGNUP_REQUIRED until the call is repeated with [GoogleSignUp] details (no username or password).
+  Future<TokenResponse> googleSignIn(String idToken, {GoogleSignUp? signUp}) => _call(
+    _dio.post('$_b/auth/google', data: {'idToken': idToken, ...?signUp?.toJson()}),
     (d) => TokenResponse.fromJson(_j(d)),
   );
+
+  /// A few unused nicknames like "Ginger Cat" (public: used on the sign-up page).
+  Future<List<String>> nicknameSuggestions() =>
+      _call(_dio.get('$_b/referrer/nickname-suggestions'), (d) => [for (final s in d as List) '$s']);
 
   /// The OAuth client id for Google sign-in, or null when it is off on this server.
   Future<String?> googleConfig() => _call(_dio.get('$_b/auth/google/config'), (d) => (d as Json)['clientId'] as String?);
@@ -79,10 +66,18 @@ class Api {
 
   // ---- profiles
   Future<CandidateProfile> getCandidateProfile() => _call(_dio.get('$_b/candidate/profile'), (d) => CandidateProfile.fromJson(_j(d)));
-  Future<CandidateProfile> updateCandidateProfile({String? fullName, int? defaultCvFileId}) => _call(
-    _dio.put('$_b/candidate/profile', data: _q({'fullName': fullName, 'defaultCvFileId': defaultCvFileId})),
+  Future<CandidateProfile> updateCandidateProfile({String? fullName}) => _call(
+    _dio.put('$_b/candidate/profile', data: _q({'fullName': fullName})),
     (d) => CandidateProfile.fromJson(_j(d)),
   );
+
+  // ---- CV links (listCvs / addCv / updateCv / deleteCv)
+  Future<List<Cv>> listCvs() => _call(_dio.get('$_b/candidate/cvs'), (d) => _l(d, Cv.fromJson));
+  Future<Cv> addCv(String label, String url) =>
+      _call(_dio.post('$_b/candidate/cvs', data: {'label': label, 'url': url}), (d) => Cv.fromJson(_j(d)));
+  Future<Cv> updateCv(int id, String label, String url) =>
+      _call(_dio.put('$_b/candidate/cvs/$id', data: {'label': label, 'url': url}), (d) => Cv.fromJson(_j(d)));
+  Future<void> deleteCv(int id) => _void(_dio.delete('$_b/candidate/cvs/$id'));
   Future<List<Interest>> getInterests() => _call(_dio.get('$_b/candidate/interests'), (d) => _l(d, Interest.fromJson));
   Future<List<Interest>> replaceInterests(List<Interest> interests) => _call(
     _dio.put(
@@ -166,10 +161,12 @@ class Api {
   Future<ClearResult> clearOffer(int offerId) => _call(_dio.post('$_b/offers/$offerId/clear'), (d) => ClearResult.fromJson(_j(d)));
 
   // ---- requests
-  Future<List<RequestView>> listRequests({List<RequestStatus>? status, int page = 0, int size = 50}) => _call(
+  /// [as]: [Role.candidate] = requests I sent, [Role.referrer] = requests I received (no switching needed).
+  Future<List<RequestView>> listRequests({Role? as, List<RequestStatus>? status, int page = 0, int size = 50}) => _call(
     _dio.get(
       '$_b/requests',
       queryParameters: _q({
+        'as': as?.wire,
         'status': status == null || status.isEmpty ? null : [for (final s in status) s.wire],
         'page': page,
         'size': size,

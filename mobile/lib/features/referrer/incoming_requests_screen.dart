@@ -8,15 +8,15 @@ import '../common/widgets.dart';
 import '../requests/request_list_screen.dart';
 import '../requests/request_providers.dart';
 
-/// Referrer's incoming requests with status filter chips.
-class IncomingRequestsScreen extends ConsumerStatefulWidget {
-  const IncomingRequestsScreen({super.key});
+/// Requests people sent me to review ("To review"), with status chips. Lives inside the Requests tab.
+class IncomingRequestsBody extends ConsumerStatefulWidget {
+  const IncomingRequestsBody({super.key});
 
   @override
-  ConsumerState<IncomingRequestsScreen> createState() => _IncomingRequestsScreenState();
+  ConsumerState<IncomingRequestsBody> createState() => _IncomingRequestsBodyState();
 }
 
-class _IncomingRequestsScreenState extends ConsumerState<IncomingRequestsScreen> {
+class _IncomingRequestsBodyState extends ConsumerState<IncomingRequestsBody> {
   IncomingFilter _filter = IncomingFilter.active;
 
   static const _labels = {
@@ -31,18 +31,7 @@ class _IncomingRequestsScreenState extends ConsumerState<IncomingRequestsScreen>
     final t = ref.watch(i18nProvider);
     final async = ref.watch(incomingRequestsProvider(_filter));
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(t.t('nav.incoming')),
-        actions: [
-          IconButton(
-            tooltip: t.t('comm.title'),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            onPressed: () => context.push(Paths.referrerCommissions),
-          ),
-        ],
-      ),
-      body: Column(
+    return Column(
         children: [
           SizedBox(
             height: 56,
@@ -78,7 +67,7 @@ class _IncomingRequestsScreenState extends ConsumerState<IncomingRequestsScreen>
                             icon: Icons.inbox_outlined,
                             text: t.t('m.incoming.empty'),
                             actionLabel: t.t('nav.post'),
-                            onAction: () => context.go(Paths.referrerPost),
+                            onAction: () => context.push(Paths.referrerPost),
                           ),
                         ],
                       )
@@ -93,7 +82,6 @@ class _IncomingRequestsScreenState extends ConsumerState<IncomingRequestsScreen>
             ),
           ),
         ],
-      ),
     );
   }
 }

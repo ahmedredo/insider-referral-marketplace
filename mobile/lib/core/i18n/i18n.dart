@@ -5,32 +5,23 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../api/api_error.dart';
 
+/// The app is English only, like the website.
 enum Lang {
-  ar,
   en;
 
-  TextDirection get direction => this == Lang.ar ? TextDirection.rtl : TextDirection.ltr;
-  Locale get locale => Locale(name);
-
-  static Lang parse(String? s) => s == 'en' ? Lang.en : Lang.ar;
+  TextDirection get direction => TextDirection.ltr;
+  Locale get locale => const Locale('en');
 }
 
-/// The AR/EN dictionaries, generated from the web app by `node tool/sync_i18n.js`.
+/// The English dictionary, generated from the web app by `node tool/sync_i18n.js`.
 class Dictionaries {
-  const Dictionaries({required this.ar, required this.en});
+  const Dictionaries({required this.en});
 
-  final Map<String, String> ar;
   final Map<String, String> en;
 
-  Map<String, String> of(Lang l) => l == Lang.ar ? ar : en;
-
   static Future<Dictionaries> load(AssetBundle bundle) async {
-    Future<Map<String, String>> read(String lang) async {
-      final raw = jsonDecode(await bundle.loadString('assets/i18n/$lang.json')) as Map<String, dynamic>;
-      return raw.map((k, v) => MapEntry(k, '$v'));
-    }
-
-    return Dictionaries(ar: await read('ar'), en: await read('en'));
+    final raw = jsonDecode(await bundle.loadString('assets/i18n/en.json')) as Map<String, dynamic>;
+    return Dictionaries(en: raw.map((k, v) => MapEntry(k, '$v')));
   }
 }
 
@@ -43,17 +34,16 @@ class I18n {
 
   static final _param = RegExp(r'\{(\w+)\}');
 
-  bool get isAr => lang == Lang.ar;
   TextDirection get direction => lang.direction;
 
   /// `t('opp.remaining', {'n': 3})`. Falls back to English, then to the key itself.
   String t(String key, [Map<String, Object?>? params]) {
-    final s = _dicts.of(lang)[key] ?? _dicts.en[key] ?? key;
+    final s = _dicts.en[key] ?? key;
     if (params == null) return s;
     return s.replaceAllMapped(_param, (m) => '${params[m[1]] ?? ''}');
   }
 
-  bool has(String key) => _dicts.of(lang).containsKey(key) || _dicts.en.containsKey(key);
+  bool has(String key) => _dicts.en.containsKey(key);
 
   /// Backend error -> what we show: translated `err.<code>` when we have it, else the server message.
   String error(Object err) {
@@ -65,7 +55,7 @@ class I18n {
     return t('err.generic');
   }
 
-  String get _numLocale => isAr ? 'ar_EG' : 'en_US';
+  static const _numLocale = 'en_US';
 
   String date(DateTime? d, {bool withTime = true}) {
     if (d == null) return '';
@@ -75,7 +65,7 @@ class I18n {
 
   String time(DateTime? d) => d == null ? '' : DateFormat.jm(_dateLocale).format(d.toLocal());
 
-  String get _dateLocale => isAr ? 'ar_EG' : 'en_GB';
+  static const _dateLocale = 'en_GB';
 
   String number(num? n) => n == null ? '' : NumberFormat('#,##0.##', _numLocale).format(n);
 

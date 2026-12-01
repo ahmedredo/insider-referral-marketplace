@@ -40,12 +40,13 @@ class ToneChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fg, bg) = context.colors.tone(tone);
+    // web `.badge`: soft tone background, tone ink, pill
     return Container(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w600),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w600, fontSize: 12, height: 1.4),
       ),
     );
   }
@@ -80,24 +81,57 @@ class MessageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final c = context.colors;
+    // web `.empty`: dashed outline, muted icon and text, one action
     return Center(
       child: Padding(
-        padding: const EdgeInsetsDirectional.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.primary, semanticLabel: ''),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 16),
-              FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
+        padding: const EdgeInsetsDirectional.all(16),
+        child: CustomPaint(
+          painter: _DashedBorder(color: c.lineStrong, radius: 12),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 36),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 34, color: c.muted.withValues(alpha: .75), semanticLabel: ''),
+                const SizedBox(height: 10),
+                Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge?.copyWith(color: c.muted)),
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Dashed rounded outline (the website's empty states).
+class _DashedBorder extends CustomPainter {
+  _DashedBorder({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.color != color || old.radius != radius;
 }
 
 /// Short success vibration.
@@ -125,8 +159,8 @@ class StickyActionScaffold extends StatelessWidget {
         padding: EdgeInsetsDirectional.only(bottom: keyboard),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: theme.scaffoldBackgroundColor,
-            border: Border(top: BorderSide(color: theme.dividerColor.withValues(alpha: .4))),
+            color: theme.colorScheme.surface,
+            border: Border(top: BorderSide(color: context.colors.line)),
           ),
           child: SafeArea(
             top: false,
@@ -143,8 +177,8 @@ class StickyActionScaffold extends StatelessWidget {
   }
 }
 
-/// Grey placeholder block shown while content loads (instead of a spinner).
-class Skeleton extends StatelessWidget {
+/// Placeholder block shown while content loads (instead of a spinner), with the website's shimmer.
+class Skeleton extends StatefulWidget {
   const Skeleton({super.key, this.width, this.height = 16, this.radius = 8});
 
   final double? width;
@@ -152,11 +186,51 @@ class Skeleton extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(color: context.colors.mutedSoft, borderRadius: BorderRadius.circular(radius)),
-  );
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
+  late final _shimmer = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // reduced motion: a still block
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shimmer.stop();
+    } else if (!_shimmer.isAnimating) {
+      _shimmer.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shimmer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AnimatedBuilder(
+      animation: _shimmer,
+      builder: (_, _) {
+        final x = 2 - 4 * _shimmer.value; // sweep from right to left like `background-position: 200% -> -200%`
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            gradient: LinearGradient(
+              begin: Alignment(x - 1, 0),
+              end: Alignment(x + 1, 0),
+              colors: [c.surface2, c.surface3, c.surface2],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// A stack of skeleton cards for list and detail pages.
@@ -215,15 +289,15 @@ class NoticeBanner extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsetsDirectional.all(12),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: bg, borderRadius: AppRadius.sm),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(icon ?? (tone == Tone.bad ? Icons.error_outline : Icons.info_outline), color: fg, size: 20),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(text, style: TextStyle(color: fg)),
+              child: Text(text, style: TextStyle(color: fg, fontWeight: FontWeight.w500, height: 1.45)),
             ),
           ],
         ),

@@ -13,7 +13,9 @@ function read(file) {
   let m;
   while ((m = re.exec(text))) {
     const raw = m[2] !== undefined ? m[2] : m[3];
-    dict[m[1]] = raw.replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\n/g, '\n');
+    dict[m[1]] = raw
+      .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))) // e.g. … -> …
+      .replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\n/g, '\n');
   }
   // every `'key':` line must have been parsed, otherwise the web file uses a format this script misses
   const keyLines = (text.match(/^\s*'[^']+':/gm) || []).length;

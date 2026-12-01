@@ -24,7 +24,7 @@ void main() {
     for (final bad in ['ab', 'a' * 31, '.mona', 'mona.', 'mona test', 'a@b.com', 'منى', 'mo-na', '']) {
       expect(validateUsername(bad, en), isNotNull, reason: bad);
     }
-    expect(validateUsername('mo-na', ar), ar.t('err.INVALID_USERNAME'));
+    expect(validateUsername('mo-na', en), en.t('err.INVALID_USERNAME'));
   });
 
   test('LinkedIn and password checks', () {
@@ -43,7 +43,7 @@ void main() {
     expect(fieldError(const ApiError(code: 'JOB_LINK_REQUIRED'), 'jobLink', en), en.t('err.JOB_LINK_REQUIRED'));
 
     const validation = ApiError(status: 400, code: 'VALIDATION_FAILED', fields: {'fullName': 'must not be blank', 'nickname': 'odd'});
-    expect(fieldError(validation, 'fullName', ar), ar.t('m.val.fullName'), reason: 'our own localized text wins');
+    expect(fieldError(validation, 'fullName', en), en.t('m.val.fullName'), reason: 'our own localized text wins');
     expect(fieldError(validation, 'nickname', en), 'odd');
     expect(formError(validation, en), en.t('err.VALIDATION_FAILED'));
 

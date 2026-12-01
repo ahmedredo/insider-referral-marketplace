@@ -69,7 +69,9 @@ void main() {
       settle: false,
     );
     await frames(tester);
-    expect(c.read(routerProvider).routerDelegate.currentConfiguration.uri.path, '/referrer/verification');
+    // a referrer without a confirmed company starts on the jobs; the code page opens from the profile / tabs
+    c.read(routerProvider).push('/referrer/verification');
+    await frames(tester);
     expect(find.text(en.t('verify.generate')), findsOneWidget);
 
     await tester.enterText(field(en.t('verify.company')), 'Acme');
@@ -109,14 +111,15 @@ void main() {
     final store = signedInStore(role: 'REFERRER')..referrerStatus = VerificationStatus.pendingVerification;
     final c = await pumpApp(tester, adapter: adapter, store: store, settle: false);
     await frames(tester);
-    expect(c.read(routerProvider).routerDelegate.currentConfiguration.uri.path, '/referrer/verification');
+    c.read(routerProvider).push('/referrer/verification');
+    await frames(tester);
 
     expect(find.text(en.t('verify.status.APPROVED')), findsOneWidget);
     expect((c.read(sessionProvider) as SignedIn).referrerStatus, VerificationStatus.verified);
 
     await tester.tap(find.text(en.t('m.verify.goHome')));
     await frames(tester);
-    expect(c.read(routerProvider).routerDelegate.currentConfiguration.uri.path, '/referrer/requests');
+    expect(c.read(routerProvider).routerDelegate.currentConfiguration.uri.path, '/requests');
   });
 
   testWidgets('expired code -> explains and offers a new one', (tester) async {
@@ -127,12 +130,14 @@ void main() {
         return (404, null);
       }),
     );
-    await pumpApp(
+    final c = await pumpApp(
       tester,
       adapter: adapter,
       store: signedInStore(role: 'REFERRER'),
       settle: false,
     );
+    await frames(tester);
+    c.read(routerProvider).push('/referrer/verification');
     await frames(tester);
     expect(find.text(en.t('verify.expired')), findsOneWidget);
     expect(find.widgetWithText(FilledButton, en.t('verify.regenerate')), findsOneWidget);

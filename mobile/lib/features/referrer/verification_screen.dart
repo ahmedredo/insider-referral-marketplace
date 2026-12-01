@@ -192,6 +192,22 @@ class _StartViewState extends ConsumerState<_StartView> {
             ),
             const SizedBox(height: 16),
             Text(t.t('verify.changeNote'), style: theme.textTheme.bodySmall),
+            // job search is included: look for jobs while the company is checked
+            if (ref.watch(meProvider)?.holds(Role.candidate) ?? false) ...[
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 8),
+              Text(t.t('verify.skipNote'), style: theme.textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => context.go(Paths.opportunities),
+                  icon: const Icon(Icons.search_rounded),
+                  label: Text(t.t('verify.skip')),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -370,7 +386,7 @@ class _PendingView extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    FilledButton.tonalIcon(
+                    OutlinedButton.icon(
                       onPressed: () => _copy(context, t),
                       icon: const Icon(Icons.copy_rounded),
                       label: Text(t.t('m.common.copy')),
@@ -396,6 +412,22 @@ class _PendingView extends ConsumerWidget {
             Center(
               child: TextButton(onPressed: () => _newCode(context, ref, t), child: Text(t.t('verify.regenerate'))),
             ),
+            // job search is included: look for jobs while the company is checked
+            if (ref.watch(meProvider)?.holds(Role.candidate) ?? false) ...[
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 8),
+              Text(t.t('verify.skipNote'), style: theme.textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => context.go(Paths.opportunities),
+                  icon: const Icon(Icons.search_rounded),
+                  label: Text(t.t('verify.skip')),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -492,7 +524,7 @@ class _ApprovedView extends ConsumerWidget {
           ),
         ],
       ),
-      bottom: FilledButton(onPressed: () => context.go(Paths.referrerRequests), child: Text(t.t('m.verify.goHome'))),
+      bottom: FilledButton(onPressed: () => context.go(Paths.toReview), child: Text(t.t('m.verify.goHome'))),
     );
   }
 }

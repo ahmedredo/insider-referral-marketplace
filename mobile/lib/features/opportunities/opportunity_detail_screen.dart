@@ -217,7 +217,7 @@ class ReferrerOfferCard extends ConsumerWidget {
               excludeSemantics: true,
               child: Row(
                 children: [
-                  Icon(Icons.star_rounded, size: 18, color: stats.averageRating == null ? theme.disabledColor : const Color(0xFFF5A623)),
+                  Icon(Icons.star_rounded, size: 18, color: stats.averageRating == null ? theme.disabledColor : context.colors.star),
                   const SizedBox(width: 4),
                   Text(
                     stats.averageRating == null
@@ -275,7 +275,7 @@ class _Review extends ConsumerWidget {
           Semantics(
             label: t.t('m.opp.starsA11y', {'n': rv.stars}),
             excludeSemantics: true,
-            child: Text('★' * rv.stars.clamp(0, 5), style: const TextStyle(color: Color(0xFFF5A623))),
+            child: Text('★' * rv.stars.clamp(0, 5), style: TextStyle(color: context.colors.star)),
           ),
           if ((rv.comment ?? '').isNotEmpty) Text(rv.comment!, textDirection: textDirOf(rv.comment!), style: theme.textTheme.bodySmall),
         ],

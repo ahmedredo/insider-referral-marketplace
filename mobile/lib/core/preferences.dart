@@ -10,19 +10,8 @@ final sharedPrefsProvider = Provider<SharedPreferences>((ref) => throw Unimpleme
 /// Overridden in main() with the dictionaries loaded from assets.
 final dictionariesProvider = Provider<Dictionaries>((ref) => throw UnimplementedError('override in main'));
 
-class LangController extends Notifier<Lang> {
-  static const key = 'lang';
-
-  @override
-  Lang build() => Lang.parse(ref.read(sharedPrefsProvider).getString(key));
-
-  void set(Lang lang) {
-    state = lang;
-    ref.read(sharedPrefsProvider).setString(key, lang.name);
-  }
-}
-
-final langProvider = NotifierProvider<LangController, Lang>(LangController.new);
+/// English only (like the website); kept as a provider so screens and tests read the language one way.
+final langProvider = Provider<Lang>((ref) => Lang.en);
 
 final i18nProvider = Provider<I18n>((ref) => I18n(ref.watch(langProvider), ref.watch(dictionariesProvider)));
 

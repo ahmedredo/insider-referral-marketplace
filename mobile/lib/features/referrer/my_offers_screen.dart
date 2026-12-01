@@ -13,6 +13,7 @@ import '../common/widgets.dart';
 import '../requests/request_providers.dart';
 import 'offer_fields.dart';
 import 'referrer_providers.dart';
+import '../common/brand.dart';
 
 class MyOffersScreen extends ConsumerWidget {
   const MyOffersScreen({super.key});
@@ -22,9 +23,9 @@ class MyOffersScreen extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final async = ref.watch(myOffersProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(t.t('offers.title')),
-        actions: [IconButton(tooltip: t.t('nav.post'), icon: const Icon(Icons.add), onPressed: () => context.go(Paths.referrerPost))],
+      appBar: brandAppBar(
+        title: t.t('offers.title'),
+        actions: [IconButton(tooltip: t.t('nav.post'), icon: const Icon(Icons.add), onPressed: () => context.push(Paths.referrerPost))],
       ),
       body: async.when(
         skipLoadingOnRefresh: true,
@@ -41,7 +42,7 @@ class MyOffersScreen extends ConsumerWidget {
                       icon: Icons.local_offer_outlined,
                       text: t.t('m.offers.empty'),
                       actionLabel: t.t('nav.post'),
-                      onAction: () => context.go(Paths.referrerPost),
+                      onAction: () => context.push(Paths.referrerPost),
                     ),
                   ],
                 )

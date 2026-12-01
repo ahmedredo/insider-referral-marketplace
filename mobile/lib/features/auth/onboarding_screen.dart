@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
-import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../common/widgets.dart';
 
@@ -47,7 +46,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         actions: [
-          TextButton(onPressed: () => ref.read(langProvider.notifier).set(t.isAr ? Lang.en : Lang.ar), child: Text(t.t('lang.switch'))),
           if (!last) TextButton(onPressed: () => _finish(Paths.login), child: Text(t.t('m.onb.skip'))),
         ],
       ),

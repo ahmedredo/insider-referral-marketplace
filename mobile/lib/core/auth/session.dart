@@ -123,6 +123,10 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
 
   Future<void> register(RegisterRequest body) => _signIn(_api.register(body));
 
+  /// Sign in with Google; with [signUp] it also finishes a new account. Throws GOOGLE_SIGNUP_REQUIRED for a new
+  /// Google account sent without details.
+  Future<void> google(String idToken, {GoogleSignUp? signUp}) => _signIn(_api.googleSignIn(idToken, signUp: signUp));
+
   /// Act as [role] (adds it on first use). The server returns new tokens for that role.
   Future<void> switchRole(Role role) => _signIn(_api.switchRole(role));
 
@@ -130,7 +134,8 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
     final t = await call;
     await _keep(t);
     VerificationStatus? status;
-    if (t.user.role == Role.referrer) {
+    // one app for both sides: anyone who refers has a company status, whatever role the token defaults to
+    if (t.user.holds(Role.referrer)) {
       try {
         status = await _fetchReferrerStatus();
       } on ApiError {
@@ -190,7 +195,7 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
 
   Future<void> reloadReferrerStatus() async {
     final s = state;
-    if (s is! SignedIn || s.role != Role.referrer) return;
+    if (s is! SignedIn || !s.me.holds(Role.referrer)) return;
     final status = await _fetchReferrerStatus();
     if (state case final SignedIn cur) state = cur.copyWith(referrerStatus: status);
   }

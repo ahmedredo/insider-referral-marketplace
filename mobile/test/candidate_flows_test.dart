@@ -71,7 +71,11 @@ class FakePicker implements FilePicking {
 /// A small fake backend for the candidate side.
 class Backend {
   int points = 3;
-  int? defaultCv = 11;
+
+  /// Saved CV links (GET/POST /candidate/cvs, listed on the profile).
+  List<Map<String, Object?>> cvs = [
+    {'id': 11, 'label': 'Backend', 'url': 'https://drive.google.com/file/d/backend/view'},
+  ];
   final created = <Map<dynamic, dynamic>>[];
   final uploads = <FormData>[];
   List<Object?> interests = [];
@@ -114,11 +118,14 @@ class Backend {
         return (200, {'balance': points, 'dailyAllowance': 10, 'nextResetAt': '2026-11-30T22:00:00Z'});
       }
       if (p.endsWith('/candidate/profile') && o.method == 'GET') {
-        return (200, {'userId': 1, 'fullName': 'Sara', 'defaultCvFileId': defaultCv, 'pointsBalance': points});
+        return (200, {'userId': 1, 'fullName': 'Sara', 'cvs': cvs, 'pointsBalance': points});
       }
-      if (p.endsWith('/candidate/profile') && o.method == 'PUT') {
-        defaultCv = (o.data as Map)['defaultCvFileId'] as int? ?? defaultCv;
-        return (200, {'userId': 1, 'fullName': 'Sara', 'defaultCvFileId': defaultCv, 'pointsBalance': points});
+      if (p.endsWith('/candidate/cvs') && o.method == 'POST') {
+        final body = o.data as Map;
+        if (!'${body['url']}'.startsWith('https://')) return (400, {'code': 'INVALID_CV_URL', 'message': 'https only'});
+        final cv = {'id': 20 + cvs.length, 'label': body['label'], 'url': body['url']};
+        cvs = [...cvs, cv];
+        return (201, cv);
       }
       if (p.endsWith('/files') && o.method == 'POST') {
         uploads.add(o.data as FormData);
@@ -202,7 +209,7 @@ void main() {
     expect(find.widgetWithText(FilledButton, en.t('opp.request')), findsOneWidget, reason: 'no button on the full offer');
   });
 
-  testWidgets('request sheet: default CV, message, 1 point; then opens the request', (tester) async {
+  testWidgets('request sheet: the only CV link is picked, message, 1 point; then opens the request', (tester) async {
     final b = Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
@@ -212,49 +219,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(inSheet(find.text(en.t('opp.requestTitle'))), findsOneWidget);
     expect(inSheet(find.textContaining('3 of 10 left')), findsOneWidget);
+    expect(inSheet(find.text(en.t('cv.which'))), findsOneWidget);
+    expect(inSheet(find.text('Backend')), findsOneWidget);
 
     await tester.enterText(inSheet(find.byType(TextField)), 'Hi, I have 3 years in Spring');
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('opp.request'))));
     await tester.pumpAndSettle();
 
-    expect(b.created.single, {'offerId': 1, 'message': 'Hi, I have 3 years in Spring'});
-    expect(b.uploads, isEmpty);
+    expect(b.created.single, {'offerId': 1, 'cvId': 11, 'message': 'Hi, I have 3 years in Spring'});
     expect(path(c), '/requests/99');
   });
 
-  testWidgets('request sheet: another CV is checked before upload (PDF, 5 MB), then uploaded as CV', (tester) async {
-    final b = Backend()..defaultCv = null;
-    final picker = FakePicker();
-    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(), overrides: [filePickingProvider.overrideWithValue(picker)]);
+  testWidgets('request sheet: no CV link yet -> add one on the spot (https only), then send it', (tester) async {
+    final b = Backend()..cvs = [];
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
     await tester.pumpAndSettle();
 
     final send = inSheet(find.widgetWithText(FilledButton, en.t('opp.request')));
-    expect(inSheet(find.text(en.t('m.req.noCv'))), findsOneWidget);
+    expect(inSheet(find.text(en.t('err.CV_REQUIRED'))), findsOneWidget);
     expect(tester.widget<FilledButton>(send).onPressed, isNull, reason: 'no CV yet');
 
-    picker.next = const PickedFile(name: 'cv.docx', size: 1000, bytes: [1, 2, 3]);
-    await tester.tap(inSheet(find.text(en.t('m.req.cvPick'))));
+    await tester.tap(inSheet(find.text(en.t('cv.add'))));
     await tester.pumpAndSettle();
-    expect(inSheet(find.text(en.t('err.CV_MUST_BE_PDF'))), findsOneWidget);
+    final cvSheet = find.ancestor(of: find.text(en.t('cv.intro')), matching: find.byType(BottomSheet));
+    Finder inCvSheet(Finder f) => find.descendant(of: cvSheet, matching: f);
+    await tester.enterText(inCvSheet(find.widgetWithText(TextFormField, en.t('cv.label'))), 'Data');
+    await tester.enterText(inCvSheet(find.widgetWithText(TextFormField, en.t('cv.url'))), 'http://example.com/cv');
+    await tester.tap(inCvSheet(find.widgetWithText(FilledButton, en.t('common.save'))));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('err.INVALID_CV_URL')), findsOneWidget, reason: 'checked before sending');
+    expect(b.cvs, isEmpty);
 
-    picker.next = const PickedFile(name: 'big.pdf', size: 6 * 1024 * 1024, bytes: [1]);
-    await tester.tap(inSheet(find.text(en.t('m.req.cvPick'))));
+    await tester.enterText(inCvSheet(find.widgetWithText(TextFormField, en.t('cv.url'))), 'https://drive.google.com/file/d/data/view');
+    await tester.tap(inCvSheet(find.widgetWithText(FilledButton, en.t('common.save'))));
     await tester.pumpAndSettle();
-    expect(inSheet(find.text(en.t('err.CV_TOO_LARGE'))), findsOneWidget);
-    expect(b.uploads, isEmpty);
+    expect(b.cvs.single['label'], 'Data');
+    expect(inSheet(find.text('Data')), findsOneWidget, reason: 'the new link is picked');
 
-    picker.next = const PickedFile(name: 'cv.pdf', size: 2048, bytes: [37, 80, 68, 70]);
-    await tester.tap(inSheet(find.text(en.t('m.req.cvPick'))));
-    await tester.pumpAndSettle();
-    expect(inSheet(find.text('cv.pdf · 2 KB')), findsOneWidget);
     await tester.tap(send);
     await tester.pumpAndSettle();
-
-    expect(b.uploads.single.files.single.value.filename, 'cv.pdf');
-    expect(b.created.single['cvFileId'], 51);
+    expect(b.created.single['cvId'], 20);
   });
 
   testWidgets('request sheet: no points left -> explains and blocks', (tester) async {
@@ -287,21 +294,25 @@ void main() {
     expect(path(c), '/requests/3');
   });
 
-  testWidgets('profile: points ring, CV upload sets the default CV, interests saved on change', (tester) async {
-    final b = Backend()..defaultCv = null;
-    final picker = FakePicker()..next = const PickedFile(name: 'my-cv.pdf', size: 4096, bytes: [37, 80, 68, 70]);
-    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(), overrides: [filePickingProvider.overrideWithValue(picker)]);
+  testWidgets('profile: points ring, My CVs links (add), interests saved on change', (tester) async {
+    final b = Backend()..cvs = [];
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).go('/candidate/profile');
     await tester.pumpAndSettle();
 
     expect(find.text('3'), findsOneWidget, reason: 'points ring');
-    expect(find.text(en.t('err.CV_REQUIRED')), findsOneWidget);
+    expect(find.text(en.t('cv.title')), findsOneWidget);
+    expect(find.text(en.t('cv.welcome')), findsOneWidget);
 
-    await tester.tap(find.text(en.t('m.cv.upload')));
+    await tester.tap(find.text(en.t('cv.add')));
     await tester.pumpAndSettle();
-    expect(b.uploads.single.files.single.value.filename, 'my-cv.pdf');
-    expect(b.defaultCv, 51);
-    expect(find.text(en.t('req.openCv')), findsOneWidget);
+    await tester.enterText(inSheet(find.widgetWithText(TextFormField, en.t('cv.label'))), 'Backend Engineer');
+    await tester.enterText(inSheet(find.widgetWithText(TextFormField, en.t('cv.url'))), 'https://drive.google.com/file/d/x/view');
+    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('common.save'))));
+    await tester.pumpAndSettle();
+    expect(b.cvs.single, {'id': 20, 'label': 'Backend Engineer', 'url': 'https://drive.google.com/file/d/x/view'});
+    expect(find.text('Backend Engineer'), findsOneWidget);
+    expect(find.text(en.t('cv.addAnother')), findsOneWidget);
 
     await tester.tap(find.text(en.t('candidate.addInterest')));
     await tester.pumpAndSettle();

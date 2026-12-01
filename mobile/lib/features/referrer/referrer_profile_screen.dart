@@ -10,29 +10,23 @@ import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
-import '../common/role_switch.dart';
+import '../common/referring_card.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
+import '../common/brand.dart';
 
 class ReferrerProfileScreen extends ConsumerWidget {
-  const ReferrerProfileScreen({super.key});
+  const ReferrerProfileScreen({super.key, this.inTab = false});
+
+  /// The Profile tab of a referrer-only account; otherwise a page opened from the profile.
+  final bool inTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final async = ref.watch(referrerProfileProvider);
-    final appBar = AppBar(
-      title: Text(t.t('ref.profileTitle')),
-      automaticallyImplyLeading: false,
-      actions: [
-        IconButton(
-          tooltip: t.t('m.settings.title'),
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () => context.push(Paths.settings),
-        ),
-      ],
-    );
+    final appBar = inTab ? brandAppBar(title: t.t('ref.profileTitle')) : AppBar(title: Text(t.t('ref.profileTitle')));
     return async.when(
       skipLoadingOnRefresh: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 140)),
@@ -40,16 +34,17 @@ class ReferrerProfileScreen extends ConsumerWidget {
         appBar: appBar,
         body: ErrorView(error: e, onRetry: () => ref.invalidate(referrerProfileProvider)),
       ),
-      data: (p) => _ProfileForm(p: p, appBar: appBar, key: ValueKey(p.hashCode)),
+      data: (p) => _ProfileForm(p: p, appBar: appBar, inTab: inTab, key: ValueKey(p.hashCode)),
     );
   }
 }
 
 class _ProfileForm extends ConsumerStatefulWidget {
-  const _ProfileForm({super.key, required this.p, required this.appBar});
+  const _ProfileForm({super.key, required this.p, required this.appBar, required this.inTab});
 
   final ReferrerProfile p;
   final PreferredSizeWidget appBar;
+  final bool inTab;
 
   @override
   ConsumerState<_ProfileForm> createState() => _ProfileFormState();
@@ -133,7 +128,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             if (!p.verified) ...[
               NoticeBanner(t.t('ref.notVerified'), tone: Tone.info),
               const SizedBox(height: 8),
-              FilledButton.tonal(onPressed: () => context.push(Paths.referrerVerification), child: Text(t.t('ref.verifyNow'))),
+              OutlinedButton(onPressed: () => context.push(Paths.referrerVerification), child: Text(t.t('ref.verifyNow'))),
             ] else
               Wrap(
                 spacing: 8,
@@ -236,7 +231,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               onTap: () => context.push(Paths.referrerVerification),
             ),
             const SizedBox(height: 8),
-            const RoleSwitchCard(),
+            if (widget.inTab) const ReferringCard(),
           ],
         ),
       ),

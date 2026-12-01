@@ -101,7 +101,6 @@ class Me {
     required this.username,
     this.email,
     this.linkedinUrl,
-    required this.locale,
   });
 
   final int id;
@@ -118,7 +117,6 @@ class Me {
   /// Only Google accounts have one.
   final String? email;
   final String? linkedinUrl;
-  final String locale;
 
   /// Whether the account holds [r] (older stored users only know their one role).
   bool holds(Role r) => (roles.isEmpty ? [role] : roles).contains(r);
@@ -130,7 +128,6 @@ class Me {
     username: '${j['username'] ?? ''}',
     email: _str(j['email']),
     linkedinUrl: _str(j['linkedinUrl']),
-    locale: '${j['locale'] ?? 'ar'}',
   );
 
   Json toJson() => _compact({
@@ -140,7 +137,6 @@ class Me {
     'username': username,
     'email': email,
     'linkedinUrl': linkedinUrl,
-    'locale': locale,
   });
 }
 
@@ -169,12 +165,16 @@ class RegisterRequest {
     required this.role,
     required this.fullName,
     required this.linkedinUrl,
-    this.locale,
+    this.bothRoles = false,
   });
 
   final String username, password, fullName, linkedinUrl;
+
+  /// The role the account starts in.
   final Role role;
-  final String? locale;
+
+  /// Also create the other role now (look for a job and refer, from one account).
+  final bool bothRoles;
 
   Json toJson() => _compact({
     'username': username,
@@ -182,26 +182,71 @@ class RegisterRequest {
     'role': role.wire,
     'fullName': fullName,
     'linkedinUrl': linkedinUrl,
-    'locale': locale,
+    if (bothRoles) 'bothRoles': true,
+  });
+}
+
+/// The details that finish a Google sign-up. A referrer can add where they work (the company code starts right
+/// away) and appear [anonymous] under a [nickname] they pick. Referrers can always look for a job too.
+class GoogleSignUp {
+  const GoogleSignUp({
+    required this.role,
+    required this.fullName,
+    required this.linkedinUrl,
+    this.companyName,
+    this.roleTitle,
+    this.anonymous = false,
+    this.nickname,
+  });
+
+  final Role role;
+  final String fullName, linkedinUrl;
+  final String? companyName, roleTitle, nickname;
+  final bool anonymous;
+
+  Json toJson() => _compact({
+    'role': role.wire,
+    'fullName': fullName,
+    'linkedinUrl': linkedinUrl,
+    'companyName': companyName,
+    'roleTitle': roleTitle,
+    if (role == Role.referrer) 'anonymous': anonymous,
+    'nickname': anonymous ? nickname : null,
   });
 }
 
 // ---------------------------------------------------------------- profiles
 
 class CandidateProfile {
-  const CandidateProfile({required this.userId, required this.fullName, this.defaultCvFileId, required this.pointsBalance});
+  const CandidateProfile({required this.userId, required this.fullName, this.cvs = const [], required this.pointsBalance});
 
   final int userId;
   final String fullName;
-  final int? defaultCvFileId;
+
+  /// Links to the job seeker's CVs (up to [Cv.max]); one is picked for each request.
+  final List<Cv> cvs;
   final int pointsBalance;
 
   factory CandidateProfile.fromJson(Json j) => CandidateProfile(
     userId: _int(j['userId']),
     fullName: '${j['fullName'] ?? ''}',
-    defaultCvFileId: _intN(j['defaultCvFileId']),
+    cvs: _list(j['cvs'], Cv.fromJson),
     pointsBalance: _int(j['pointsBalance']),
   );
+}
+
+/// A named link to a CV (e.g. a Google Drive share link), like "Backend Engineer".
+class Cv {
+  const Cv({required this.id, required this.label, required this.url, this.createdAt});
+
+  /// The server keeps up to 5 (CV_LIMIT).
+  static const max = 5;
+
+  final int id;
+  final String label, url;
+  final DateTime? createdAt;
+
+  factory Cv.fromJson(Json j) => Cv(id: _int(j['id']), label: '${j['label'] ?? ''}', url: '${j['url'] ?? ''}', createdAt: _dt(j['createdAt']));
 }
 
 class Interest {
@@ -667,13 +712,15 @@ class ClearResult {
 // ---------------------------------------------------------------- requests
 
 class CreateRequest {
-  const CreateRequest({required this.offerId, this.cvFileId, this.linkedinUrl, this.message});
+  const CreateRequest({required this.offerId, this.cvId, this.linkedinUrl, this.message});
 
   final int offerId;
-  final int? cvFileId;
+
+  /// Which saved CV link to send (may be left out when there is exactly one).
+  final int? cvId;
   final String? linkedinUrl, message;
 
-  Json toJson() => _compact({'offerId': offerId, 'cvFileId': cvFileId, 'linkedinUrl': linkedinUrl, 'message': message});
+  Json toJson() => _compact({'offerId': offerId, 'cvId': cvId, 'linkedinUrl': linkedinUrl, 'message': message});
 }
 
 class OpportunitySummary {
@@ -704,14 +751,20 @@ class OpportunitySummary {
 
 /// Only present for the referrer (and admins).
 class CandidateSummary {
-  const CandidateSummary({required this.fullName, this.linkedinUrl, this.cvFileId});
+  const CandidateSummary({required this.fullName, this.linkedinUrl, this.cvLabel, this.cvUrl});
 
   final String fullName;
   final String? linkedinUrl;
-  final int? cvFileId;
 
-  factory CandidateSummary.fromJson(Json j) =>
-      CandidateSummary(fullName: '${j['fullName'] ?? ''}', linkedinUrl: _str(j['linkedinUrl']), cvFileId: _intN(j['cvFileId']));
+  /// The CV link as sent with the request, and its name.
+  final String? cvLabel, cvUrl;
+
+  factory CandidateSummary.fromJson(Json j) => CandidateSummary(
+    fullName: '${j['fullName'] ?? ''}',
+    linkedinUrl: _str(j['linkedinUrl']),
+    cvLabel: _str(j['cvLabel']),
+    cvUrl: _str(j['cvUrl']),
+  );
 }
 
 class RequestView {
@@ -731,6 +784,7 @@ class RequestView {
     this.updatedAt,
     required this.referrer,
     this.candidate,
+    this.viewerSide,
   });
 
   final int id, offerId;
@@ -744,6 +798,12 @@ class RequestView {
   final DateTime? expiresAt, interviewConfirmDeadline, createdAt, updatedAt;
   final PublicReferrer referrer;
   final CandidateSummary? candidate;
+
+  /// Which side the signed-in user is on for this request ('CANDIDATE' or 'REFERRER'); one account can be both.
+  final String? viewerSide;
+
+  /// The signed-in user received this request (they review it), rather than sent it.
+  bool get viewedAsReferrer => viewerSide == 'REFERRER';
 
   factory RequestView.fromJson(Json j) => RequestView(
     id: _int(j['id']),
@@ -761,6 +821,7 @@ class RequestView {
     updatedAt: _dt(j['updatedAt']),
     referrer: PublicReferrer.fromJson(j['referrer'] as Json?),
     candidate: j['candidate'] == null ? null : CandidateSummary.fromJson(j['candidate'] as Json),
+    viewerSide: _str(j['viewerSide']),
   );
 }
 

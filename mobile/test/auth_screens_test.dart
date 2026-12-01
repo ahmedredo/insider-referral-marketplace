@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:insider_referral/app/router.dart';
+import 'package:insider_referral/core/auth/google_auth.dart';
 import 'package:insider_referral/core/auth/session.dart';
 import 'package:insider_referral/core/auth/token_store.dart';
-import 'package:insider_referral/core/i18n/i18n.dart';
 import 'package:insider_referral/core/preferences.dart';
 
 import 'support/app_harness.dart';
@@ -13,113 +14,152 @@ String loc(dynamic c) => c.read(routerProvider).routerDelegate.currentConfigurat
 
 void main() {
   testWidgets('onboarding: three slides, ends on sign up, never shown again', (tester) async {
-    final c = await pumpApp(tester, adapter: FakeAdapter((o) async => (404, null)), onboardingSeen: false, lang: Lang.ar);
-    expect(find.text(ar.t('app.slogan')), findsOneWidget);
+    final c = await pumpApp(tester, adapter: FakeAdapter((o) async => (404, null)), onboardingSeen: false);
+    expect(find.text(en.t('app.slogan')), findsOneWidget);
 
-    await tester.tap(find.text(ar.t('common.next')));
+    await tester.tap(find.text(en.t('common.next')));
     await tester.pumpAndSettle();
-    expect(find.text(ar.t('m.onb.s2.title')), findsOneWidget);
-    await tester.tap(find.text(ar.t('common.next')));
+    expect(find.text(en.t('m.onb.s2.title')), findsOneWidget);
+    await tester.tap(find.text(en.t('common.next')));
     await tester.pumpAndSettle();
-    expect(find.text(ar.t('m.onb.s3.title')), findsOneWidget);
+    expect(find.text(en.t('m.onb.s3.title')), findsOneWidget);
 
-    await tester.tap(find.text(ar.t('nav.register')));
+    await tester.tap(find.text(en.t('nav.register')));
     await tester.pumpAndSettle();
     expect(loc(c), '/register');
     expect(c.read(sharedPrefsProvider).getBool('onboardingSeen'), isTrue);
   });
 
-  testWidgets('login with username: checks fields, translated server error, then the role home', (tester) async {
-    const password = 'secret123';
+  testWidgets('login: Continue with Google signs a known account in; no username or password', (tester) async {
+    final google = FakeGoogle(const GoogleIdentity(idToken: 'tok-sara', email: 'sara@gmail.com', name: 'Sara Ali'));
     Map<dynamic, dynamic>? sent;
     final adapter = FakeAdapter((o) async {
-      if (o.path.endsWith('/auth/login')) {
-        expect(o.headers['X-Client'], 'mobile');
+      if (o.path.endsWith('/auth/google')) {
         sent = o.data as Map;
-        if (sent!['password'] != password) return (401, {'code': 'BAD_CREDENTIALS', 'message': 'Bad credentials'});
         return (200, tokens('a1', 'r1'));
       }
+      if (o.path.endsWith('/opportunities')) return (200, {'content': [], 'totalElements': 0, 'totalPages': 0, 'number': 0, 'size': 20});
       return (404, null);
     });
     final store = MemoryTokenStore();
-    final c = await pumpApp(tester, adapter: adapter, store: store);
+    final c = await pumpApp(tester, adapter: adapter, store: store, overrides: [googleAuthProvider.overrideWithValue(google)]);
     expect(loc(c), '/login');
-    expect(find.text(en.t('auth.username')), findsOneWidget);
+    expect(find.byType(TextField), findsNothing, reason: 'Google only: nothing to type');
 
-    await tester.tap(find.text(en.t('nav.login')).last);
+    await tester.tap(find.text(en.t('m.auth.google')));
     await tester.pumpAndSettle();
-    expect(find.text(en.t('m.val.required')), findsNWidgets(2));
-    expect(adapter.count('/auth/login'), 0);
-
-    await tester.enterText(field(en.t('auth.username')), ' Sara.Test ');
-    await tester.enterText(field(en.t('auth.password')), 'wrong');
-    await tester.tap(find.text(en.t('nav.login')).last);
-    await tester.pumpAndSettle();
-    expect(find.text(en.t('err.BAD_CREDENTIALS')), findsOneWidget);
-    expect(en.t('err.BAD_CREDENTIALS'), contains('username'));
-    expect(sent, {'username': 'Sara.Test', 'password': 'wrong'}, reason: 'trimmed; the server ignores case');
-
-    await tester.enterText(field(en.t('auth.password')), 'secret123');
-    await tester.tap(find.text(en.t('nav.login')).last);
-    await tester.pumpAndSettle();
+    expect(sent, {'idToken': 'tok-sara'});
     expect(loc(c), '/opportunities');
     expect(store.refreshToken, 'r1');
   });
 
-  testWidgets('register: role first, username (no email, no phone), taken username under its field', (tester) async {
-    Map<dynamic, dynamic>? sent;
+  testWidgets('login with a new Google account goes to sign-up, already signed in with Google', (tester) async {
+    final google = FakeGoogle(const GoogleIdentity(idToken: 'tok-new', email: 'new@gmail.com', name: 'New Person'));
     final adapter = FakeAdapter((o) async {
-      if (o.path.endsWith('/auth/register')) {
-        sent = o.data as Map;
-        if (sent!['username'] == 'taken.name') return (409, {'code': 'USERNAME_TAKEN', 'message': 'taken'});
-        return (201, tokens('a1', 'r1', role: 'REFERRER'));
+      if (o.path.endsWith('/auth/google')) return (404, {'code': 'GOOGLE_SIGNUP_REQUIRED', 'message': 'Finish'});
+      return (404, null);
+    });
+    final c = await pumpApp(tester, adapter: adapter, overrides: [googleAuthProvider.overrideWithValue(google)]);
+    await tester.tap(find.text(en.t('m.auth.google')));
+    await tester.pumpAndSettle();
+    expect(loc(c), '/register');
+    expect(find.text(en.t('signup.googleAs', {'email': 'new@gmail.com'})), findsOneWidget);
+  });
+
+  testWidgets('sign up to look for a job: choose, Google, about you -> CV links on the profile', (tester) async {
+    final google = FakeGoogle(const GoogleIdentity(idToken: 'tok-new', email: 'mona@gmail.com', name: 'Mona Ali'));
+    final sent = <Map<dynamic, dynamic>>[];
+    final adapter = FakeAdapter((o) async {
+      if (o.path.endsWith('/auth/google')) {
+        sent.add(o.data as Map);
+        if (sent.length == 1) return (404, {'code': 'GOOGLE_SIGNUP_REQUIRED', 'message': 'Finish'});
+        return (201, tokens('a1', 'r1'));
       }
+      return (404, null);
+    });
+    final c = await pumpApp(tester, adapter: adapter, overrides: [googleAuthProvider.overrideWithValue(google)]);
+    c.read(routerProvider).go('/register');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(en.t('m.auth.google')));
+    await tester.pumpAndSettle();
+    expect(google.picks, 0, reason: 'choose what you want to do first');
+
+    await tester.tap(find.text(en.t('signup.lookForJob')));
+    await tester.pump();
+    await tester.tap(find.text(en.t('m.auth.google')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('signup.aboutYou')), findsOneWidget);
+    expect(find.text(en.t('signup.whereYouWork')), findsNothing, reason: 'only referrers say where they work');
+    expect(tester.widget<TextField>(field(en.t('auth.fullName'))).controller!.text, 'Mona Ali', reason: 'from Google');
+
+    await tester.enterText(field(en.t('auth.linkedin')), 'https://www.linkedin.com/in/mona');
+    await tester.tap(find.text(en.t('signup.create')));
+    await tester.pumpAndSettle();
+
+    expect(sent.last, {
+      'idToken': 'tok-new',
+      'role': 'CANDIDATE',
+      'fullName': 'Mona Ali',
+      'linkedinUrl': 'https://www.linkedin.com/in/mona',
+    });
+    expect(loc(c), '/profile', reason: 'job seekers start by adding a CV link');
+  });
+
+  testWidgets('sign up to refer: company, role and an anonymous name on one page; the code comes next', (tester) async {
+    final google = FakeGoogle(const GoogleIdentity(idToken: 'tok-ref', email: 'omar@gmail.com', name: 'Omar Hassan'));
+    final sent = <Map<dynamic, dynamic>>[];
+    final adapter = FakeAdapter((o) async {
+      if (o.path.endsWith('/auth/google')) {
+        sent.add(o.data as Map);
+        if (sent.length == 1) return (404, {'code': 'GOOGLE_SIGNUP_REQUIRED', 'message': 'Finish'});
+        return (201, tokens('a1', 'r1', role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER']));
+      }
+      if (o.path.endsWith('/referrer/nickname-suggestions')) return (200, ['Ginger Cat', 'Quiet Owl']);
       if (o.path.endsWith('/referrer/profile')) {
         return (
           200,
-          {'userId': 1, 'fullName': 'Mona', 'verificationStatus': 'UNVERIFIED', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
+          {'userId': 1, 'fullName': 'Omar', 'verificationStatus': 'PENDING_VERIFICATION', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
         );
       }
       return (404, null);
     });
-    final c = await pumpApp(tester, adapter: adapter);
+    final c = await pumpApp(tester, adapter: adapter, overrides: [googleAuthProvider.overrideWithValue(google)]);
     c.read(routerProvider).go('/register');
     await tester.pumpAndSettle();
-    expect(find.text(en.t('auth.bothRolesHint')), findsOneWidget);
 
-    final cont = find.widgetWithText(FilledButton, en.t('m.auth.continue'));
-    expect(tester.widget<FilledButton>(cont).onPressed, isNull, reason: 'pick a role first');
-    await tester.tap(find.text(en.t('auth.roleReferrer')));
+    expect(find.text(en.t('signup.jobSearchIncluded')), findsOneWidget);
+    await tester.tap(find.text(en.t('signup.refer')));
     await tester.pump();
-    await tester.tap(cont);
+    await tester.tap(find.text(en.t('m.auth.google')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(TextField), findsNWidgets(4), reason: 'name, username, password, LinkedIn');
-    await tester.enterText(field(en.t('auth.fullName')), 'Mona Ali');
-    await tester.enterText(field(en.t('auth.username')), 'mona ali');
-    await tester.enterText(field(en.t('auth.password')), 'secret123');
-    await tester.enterText(field(en.t('auth.linkedin')), 'https://www.linkedin.com/in/mona');
-    await tester.tap(find.widgetWithText(FilledButton, en.t('nav.register')));
+    await tester.enterText(field(en.t('auth.linkedin')), 'https://www.linkedin.com/in/omar');
+    await tester.enterText(field(en.t('verify.company')), 'Valeo');
+    await tester.enterText(field(en.t('verify.role')), 'Senior Engineer');
+    await tester.ensureVisible(find.text(en.t('signup.stayAnonymous')));
+    await tester.tap(find.text(en.t('signup.stayAnonymous')));
     await tester.pumpAndSettle();
-    expect(find.text(en.t('err.INVALID_USERNAME')), findsOneWidget, reason: 'checked before sending');
-    expect(sent, isNull);
+    await tester.ensureVisible(find.text('Quiet Owl'));
+    await tester.tap(find.text('Quiet Owl'), warnIfMissed: false);
+    await tester.pump();
+    await tester.tap(find.text(en.t('signup.create')));
+    await tester.pumpAndSettle();
 
-    await tester.enterText(field(en.t('auth.username')), 'Taken.Name');
-    await tester.tap(find.widgetWithText(FilledButton, en.t('nav.register')));
-    await tester.pumpAndSettle();
-    expect(find.text(en.t('err.USERNAME_TAKEN')), findsOneWidget);
-    expect(sent!.keys, containsAll(['username', 'password', 'role', 'fullName', 'linkedinUrl', 'locale']));
-    expect(sent!.containsKey('email') || sent!.containsKey('phone'), isFalse);
-    expect(sent!['username'], 'taken.name', reason: 'sent lowercase');
-
-    await tester.enterText(field(en.t('auth.username')), 'mona.ali');
-    await tester.tap(find.widgetWithText(FilledButton, en.t('nav.register')));
-    await tester.pumpAndSettle();
-    // no phone step: a new referrer goes straight to LinkedIn verification
-    expect(loc(c), '/referrer/verification');
+    expect(sent.last, {
+      'idToken': 'tok-ref',
+      'role': 'REFERRER',
+      'fullName': 'Omar Hassan',
+      'linkedinUrl': 'https://www.linkedin.com/in/omar',
+      'companyName': 'Valeo',
+      'roleTitle': 'Senior Engineer',
+      'anonymous': true,
+      'nickname': 'Quiet Owl',
+    });
+    expect(loc(c), '/referrer/verification', reason: 'the company code is on the next page');
   });
 
-  testWidgets('add the referrer role from settings: explained first, then switched', (tester) async {
+  testWidgets('start referring from the profile: explained first, then the company code (no switching around)', (tester) async {
     var switched = false;
     final adapter = FakeAdapter(
       withRefresh((o) async {
@@ -131,19 +171,19 @@ void main() {
         if (o.path.endsWith('/referrer/profile')) {
           return (
             200,
-            {'userId': 1, 'fullName': 'S', 'verificationStatus': 'VERIFIED', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
+            {'userId': 1, 'fullName': 'S', 'verificationStatus': 'UNVERIFIED', 'displayMode': 'PUBLIC', 'payoutMode': 'DIRECT'},
           );
         }
-        if (o.path.endsWith('/requests')) return (200, <Object?>[]);
+        if (o.path.endsWith('/candidate/profile')) return (200, {'userId': 1, 'fullName': 'Sara', 'cvs': [], 'pointsBalance': 3});
         return (404, {'code': 'NOT_FOUND', 'message': ''});
       }),
     );
     final store = signedInStore();
     final c = await pumpApp(tester, adapter: adapter, store: store);
-    c.read(routerProvider).push('/settings');
+    c.read(routerProvider).go('/profile');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(en.t('mode.becomeReferrer')));
+    await tester.tap(find.text(en.t('m.referring.start')));
     await tester.pumpAndSettle();
     expect(find.text(en.t('mode.addText.REFERRER')), findsOneWidget);
     expect(switched, isFalse, reason: 'nothing happens before confirming');
@@ -151,10 +191,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(switched, isTrue);
-    final me = (c.read(sessionProvider) as SignedIn).me;
-    expect(me.role.name, 'referrer');
-    expect(me.roles.length, 2);
-    expect(store.refreshToken, 'r2', reason: 'switching rotates the refresh token');
-    expect(loc(c), '/referrer/requests');
+    expect((c.read(sessionProvider) as SignedIn).me.roles.length, 2);
+    expect(store.refreshToken, 'r2');
+    expect(c.read(routerProvider).routerDelegate.currentConfiguration.last.matchedLocation, '/referrer/verification');
   });
+}
+
+/// Google account picker stand-in: returns [id] (null = the person cancelled).
+class FakeGoogle implements GoogleAuth {
+  FakeGoogle(this.id);
+
+  final GoogleIdentity? id;
+  int picks = 0;
+
+  @override
+  Ref get ref => throw UnimplementedError();
+
+  @override
+  Future<GoogleIdentity?> pick(BuildContext context) async {
+    picks++;
+    return id;
+  }
+
+  @override
+  Future<void> forget() async {}
 }

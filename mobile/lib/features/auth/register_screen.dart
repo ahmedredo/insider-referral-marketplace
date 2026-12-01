@@ -1,19 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
+import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
+import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/brand.dart';
 import '../common/forms.dart';
 import '../common/widgets.dart';
+import '../referrer/verification_screen.dart' show CompanyField;
 import 'auth_fields.dart';
+import 'login_screen.dart' show GoogleButton;
 
-/// Sign-up: the role is chosen first, then the details.
+/// Sign-up, the same three short steps as the website:
+/// 1. what you want to do — look for a job, or refer people (job search included);
+/// 2. Continue with Google (no username, no password);
+/// 3. one page about you. Referrers add where they work and how job seekers see them (their name, or anonymous
+///    under a name they pick); the company code comes on the next page.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key, this.initialRole});
 
@@ -26,31 +34,81 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _username = TextEditingController();
-  final _password = TextEditingController();
   final _linkedin = TextEditingController();
+  final _company = TextEditingController();
+  final _title = TextEditingController();
+  final _nickname = TextEditingController();
 
-  Role? _picked;
-  bool _detailsStep = false;
-  bool _obscure = true;
+  Role? _as;
+  bool _details = false;
+  bool _anonymous = false;
+  List<String> _suggestions = const [];
   bool _busy = false;
   Object? _error;
 
   @override
   void initState() {
     super.initState();
-    _picked = widget.initialRole;
+    _as = widget.initialRole;
+    final pending = ref.read(pendingGoogleProvider);
+    if (pending?.name != null) _name.text = pending!.name!;
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _username, _password, _linkedin]) {
+    for (final c in [_name, _linkedin, _company, _title, _nickname]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  bool get _referrer => _as == Role.referrer;
+
+  /// After choosing: Google first (unless Google already said who you are), then the details page.
+  Future<void> _continue() async {
+    if (ref.read(pendingGoogleProvider) != null) {
+      setState(() => _details = true);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final id = await ref.read(googleAuthProvider).pick(context);
+      if (id == null) return;
+      try {
+        // a Google account we already know just signs in
+        await ref.read(sessionProvider.notifier).google(id.idToken);
+      } on ApiError catch (e) {
+        if (e.code != 'GOOGLE_SIGNUP_REQUIRED') rethrow;
+        ref.read(pendingGoogleProvider.notifier).state = id;
+        if (_name.text.isEmpty && id.name != null) _name.text = id.name!;
+        if (mounted) setState(() => _details = true);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setAnonymous(bool on) async {
+    setState(() => _anonymous = on);
+    if (on && _suggestions.isEmpty) {
+      try {
+        final s = await ref.read(apiProvider).nicknameSuggestions();
+        if (mounted) setState(() => _suggestions = s);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _create() async {
+    final pending = ref.read(pendingGoogleProvider);
+    if (pending == null) {
+      setState(() => _details = false);
+      return;
+    }
     if (_busy || !_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
@@ -59,18 +117,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     try {
       await ref
           .read(sessionProvider.notifier)
-          .register(
-            RegisterRequest(
-              username: _username.text.trim().toLowerCase(),
-              password: _password.text,
-              role: _picked!,
+          .google(
+            pending.idToken,
+            signUp: GoogleSignUp(
+              role: _as!,
               fullName: _name.text.trim(),
               linkedinUrl: _linkedin.text.trim(),
-              locale: ref.read(langProvider).name,
+              companyName: _referrer ? _company.text.trim() : null,
+              roleTitle: _referrer ? _title.text.trim() : null,
+              anonymous: _referrer && _anonymous,
+              nickname: _nickname.text.trim(),
             ),
           );
-      TextInput.finishAutofillContext();
-      // signed in: the router opens the role's home
+      ref.read(pendingGoogleProvider.notifier).state = null;
+      // referrers see their company code next; job seekers start by adding a CV link (like the website)
+      if (mounted) context.go(_referrer ? Paths.referrerVerification : Paths.candidateProfile);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -78,194 +139,277 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
-  void _clearServerError(String _) {
-    if (_error != null) setState(() => _error = null);
+  void _changeGoogle() {
+    ref.read(pendingGoogleProvider.notifier).state = null;
+    setState(() => _details = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     return PopScope(
-      canPop: !_detailsStep,
+      canPop: !_details,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _detailsStep = false);
+        if (!didPop) setState(() => _details = false);
       },
-      child: _detailsStep ? _details(t) : _rolePicker(t),
+      child: _details ? _detailsPage(t) : _choosePage(t),
     );
   }
 
-  Widget _rolePicker(I18n t) {
-    final theme = Theme.of(context);
-    return StickyActionScaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, actions: const [SettingsAction()]),
-      body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 24, 24),
+  AppBar _appBar({VoidCallback? back}) => AppBar(
+    automaticallyImplyLeading: false,
+    leading: back == null ? null : BackButton(onPressed: back),
+    titleSpacing: back == null ? 20 : 0,
+    title: const BrandLogo(),
+    actions: const [ThemeToggleButton(), SettingsAction()],
+  );
+
+  Widget? _googleBanner(I18n t) {
+    final p = ref.watch(pendingGoogleProvider);
+    if (p == null) return null;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 6, 6),
+      decoration: BoxDecoration(color: context.colors.goodSoft, borderRadius: AppRadius.sm),
+      child: Row(
         children: [
-          Semantics(
-            header: true,
-            child: Text(t.t('auth.registerTitle'), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Icon(Icons.check_circle_outline_rounded, size: 20, color: context.colors.good),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              t.t('signup.googleAs', {'email': p.email}),
+              style: TextStyle(color: context.colors.good, fontWeight: FontWeight.w500),
+            ),
           ),
-          const SizedBox(height: 8),
-          Text(t.t('m.auth.chooseRole'), style: theme.textTheme.bodyLarge),
-          const SizedBox(height: 4),
-          Text(t.t('auth.bothRolesHint'), style: theme.textTheme.bodySmall),
-          const SizedBox(height: 24),
-          _RoleCard(
-            icon: Icons.work_outline_rounded,
-            title: t.t('auth.roleCandidate'),
-            text: t.t('landing.forCandidatesText'),
-            selected: _picked == Role.candidate,
-            onTap: () => setState(() => _picked = Role.candidate),
+          TextButton(onPressed: _changeGoogle, child: Text(t.t('signup.change'))),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- step 1 + 2: choose, then Google
+
+  Widget _choosePage(I18n t) {
+    final theme = Theme.of(context);
+    final google = _googleBanner(t);
+    final signedWithGoogle = ref.watch(pendingGoogleProvider) != null;
+    return StickyActionScaffold(
+      appBar: _appBar(),
+      body: ListView(
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
+        children: [
+          Semantics(header: true, child: Text(t.t('signup.title'), style: theme.textTheme.headlineSmall)),
+          const SizedBox(height: 20),
+          if (google != null) ...[google, const SizedBox(height: 16)],
+          if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
+          ChoiceCard(
+            icon: Icons.search_rounded,
+            title: t.t('signup.lookForJob'),
+            text: t.t('signup.lookForJobText'),
+            selected: _as == Role.candidate,
+            onTap: () => setState(() => _as = Role.candidate),
           ),
           const SizedBox(height: 12),
-          _RoleCard(
+          ChoiceCard(
             icon: Icons.badge_outlined,
-            title: t.t('auth.roleReferrer'),
-            text: t.t('landing.forReferrersText'),
-            selected: _picked == Role.referrer,
-            onTap: () => setState(() => _picked = Role.referrer),
+            title: t.t('signup.refer'),
+            text: t.t('signup.referText'),
+            extra: t.t('signup.jobSearchIncluded'),
+            selected: _as == Role.referrer,
+            onTap: () => setState(() => _as = Role.referrer),
           ),
+          const SizedBox(height: 20),
+          if (!signedWithGoogle) Text(t.t('signup.googleWhy'), style: theme.textTheme.bodySmall),
         ],
       ),
       bottom: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FilledButton(onPressed: _picked == null ? null : () => setState(() => _detailsStep = true), child: Text(t.t('m.auth.continue'))),
+          if (!signedWithGoogle)
+            Opacity(
+              opacity: _as == null ? .5 : 1,
+              child: GoogleButton(busy: _busy, onPressed: _as == null ? () {} : _continue),
+            )
+          else
+            FilledButton(onPressed: _as == null ? null : _continue, child: Text(t.t('signup.continue'))),
           TextButton(onPressed: () => context.go(Paths.login), child: Text('${t.t('auth.haveAccount')} ${t.t('nav.login')}')),
         ],
       ),
     );
   }
 
-  Widget _details(I18n t) {
+  // ---------------------------------------------------------------- step 3: one page about you
+
+  Widget _detailsPage(I18n t) {
     final theme = Theme.of(context);
     final banner = formError(_error, t);
-    final roleLabel = t.t(_picked == Role.referrer ? 'auth.roleReferrer' : 'auth.roleCandidate');
+    Widget section(String key) => Padding(
+      padding: const EdgeInsetsDirectional.only(top: 8, bottom: 10),
+      child: Semantics(header: true, child: Text(t.t(key), style: theme.textTheme.titleMedium)),
+    );
+
     return StickyActionScaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => setState(() => _detailsStep = false)),
-        actions: const [SettingsAction()],
-      ),
-      body: AutofillGroup(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24),
-            children: [
-              Semantics(
-                header: true,
-                child: Text(t.t('auth.registerTitle'), style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+      appBar: _appBar(back: () => setState(() => _details = false)),
+      body: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
+          children: [
+            Semantics(header: true, child: Text(t.t('signup.title'), style: theme.textTheme.headlineSmall)),
+            const SizedBox(height: 16),
+            ?_googleBanner(t),
+            const SizedBox(height: 8),
+            if (banner != null) ...[NoticeBanner(banner), const SizedBox(height: 12)],
+
+            section('signup.aboutYou'),
+            AuthField(
+              controller: _name,
+              label: t.t('auth.fullName'),
+              autofillHints: const [AutofillHints.name],
+              keyboardType: TextInputType.name,
+              validator: (v) => (v ?? '').trim().isEmpty ? t.t('m.val.fullName') : null,
+              serverError: fieldError(_error, 'fullName', t),
+            ),
+            AuthField(
+              controller: _linkedin,
+              label: t.t('auth.linkedin'),
+              hint: t.t('m.auth.linkedinHint'),
+              ltr: true,
+              keyboardType: TextInputType.url,
+              validator: (v) => validateLinkedin(v, t),
+              serverError: fieldError(_error, 'linkedinUrl', t),
+            ),
+
+            if (_referrer) ...[
+              section('signup.whereYouWork'),
+              CompanyField(controller: _company, label: t.t('verify.company')),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _title,
+                decoration: InputDecoration(labelText: t.t('verify.role')),
+                textInputAction: TextInputAction.next,
+                validator: (s) => (s ?? '').trim().isEmpty ? t.t('m.val.required') : null,
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(child: Text('${t.t('auth.iAm')}: $roleLabel', style: theme.textTheme.bodyLarge)),
-                  TextButton(onPressed: () => setState(() => _detailsStep = false), child: Text(t.t('m.auth.change'))),
-                ],
+
+              section('signup.howToShow'),
+              ChoiceCard(
+                icon: Icons.person_outline_rounded,
+                title: t.t('signup.showName'),
+                text: t.t('signup.showNameText'),
+                selected: !_anonymous,
+                onTap: () => _setAnonymous(false),
+                dense: true,
               ),
               const SizedBox(height: 8),
-              if (banner != null) ...[NoticeBanner(banner), const SizedBox(height: 16)],
-              AuthField(
-                controller: _name,
-                label: t.t('auth.fullName'),
-                autofillHints: const [AutofillHints.name],
-                keyboardType: TextInputType.name,
-                validator: (v) => (v ?? '').trim().isEmpty ? t.t('m.val.fullName') : null,
-                serverError: fieldError(_error, 'fullName', t),
-                onChanged: _clearServerError,
+              ChoiceCard(
+                icon: Icons.theater_comedy_outlined,
+                title: t.t('signup.stayAnonymous'),
+                text: t.t('signup.stayAnonymousText'),
+                selected: _anonymous,
+                onTap: () => _setAnonymous(true),
+                dense: true,
               ),
-              AuthField(
-                controller: _username,
-                label: t.t('auth.username'),
-                helper: t.t('auth.usernameHint'),
-                ltr: true,
-                keyboardType: TextInputType.visiblePassword, // no autocorrect / auto-capitalisation on usernames
-                autofillHints: const [AutofillHints.newUsername],
-                inputFormatters: [LengthLimitingTextInputFormatter(30)],
-                validator: (v) => validateUsername(v, t),
-                serverError: fieldError(_error, 'username', t),
-                onChanged: _clearServerError,
-              ),
-              AuthField(
-                controller: _password,
-                label: t.t('auth.password'),
-                helper: t.t('m.auth.passwordHint'),
-                obscure: _obscure,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: (v) => validatePassword(v, t),
-                serverError: fieldError(_error, 'password', t),
-                onChanged: _clearServerError,
-                suffix: IconButton(
-                  tooltip: t.t(_obscure ? 'm.auth.showPassword' : 'm.auth.hidePassword'),
-                  icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                  onPressed: () => setState(() => _obscure = !_obscure),
+              if (_anonymous) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _nickname,
+                  maxLength: 40,
+                  decoration: InputDecoration(
+                    labelText: t.t('signup.nicknamePick'),
+                    hintText: t.t('ref.nicknamePlaceholder'),
+                    helperText: t.t('ref.nicknameHint'),
+                    helperMaxLines: 2,
+                    errorText: fieldError(_error, 'nickname', t),
+                  ),
+                  validator: (s) => (s ?? '').trim().length < 3 ? t.t('err.NICKNAME_REQUIRED') : null,
                 ),
-              ),
-              AuthField(
-                controller: _linkedin,
-                label: t.t('auth.linkedin'),
-                hint: t.t('m.auth.linkedinHint'),
-                ltr: true,
-                keyboardType: TextInputType.url,
-                autofillHints: const [AutofillHints.url],
-                validator: (v) => validateLinkedin(v, t),
-                serverError: fieldError(_error, 'linkedinUrl', t),
-                onChanged: _clearServerError,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-              ),
-              NoticeBanner(t.t('m.auth.privacyNote'), tone: Tone.info, icon: Icons.lock_outline),
+                if (_suggestions.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final s in _suggestions) ActionChip(label: Text(s), onPressed: () => setState(() => _nickname.text = s)),
+                    ],
+                  ),
+              ],
+              const SizedBox(height: 16),
+              Text(t.t('signup.codeNext'), style: theme.textTheme.bodySmall),
             ],
-          ),
+            const SizedBox(height: 12),
+            NoticeBanner(t.t('m.auth.privacyNote'), tone: Tone.info, icon: Icons.lock_outline),
+          ],
         ),
       ),
-      bottom: BusyButton(label: t.t('nav.register'), busy: _busy, onPressed: _submit),
+      bottom: BusyButton(label: t.t('signup.create'), busy: _busy, onPressed: _create),
     );
   }
 }
 
-class _RoleCard extends StatelessWidget {
-  const _RoleCard({required this.icon, required this.title, required this.text, required this.selected, required this.onTap});
+/// A choice shown as a card (the website's `label.choice`): brand-soft and a brand border when chosen.
+class ChoiceCard extends StatelessWidget {
+  const ChoiceCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+    required this.selected,
+    required this.onTap,
+    this.extra,
+    this.dense = false,
+  });
 
   final IconData icon;
   final String title, text;
-  final bool selected;
+  final String? extra;
+  final bool selected, dense;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final c = context.colors;
+    final theme = Theme.of(context);
     return Semantics(
       selected: selected,
       inMutuallyExclusiveGroup: true,
       button: true,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: selected ? c.brandSoft : c.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 2 : 1),
+          borderRadius: AppRadius.md,
+          side: BorderSide(color: selected ? c.brand : c.line, width: selected ? 2 : 1),
         ),
-        color: selected ? scheme.primaryContainer.withValues(alpha: .35) : null,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsetsDirectional.all(16),
+            padding: EdgeInsetsDirectional.all(dense ? 12 : 16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 32, color: scheme.primary),
-                const SizedBox(width: 16),
+                Icon(icon, size: dense ? 24 : 30, color: c.brand),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text(text),
+                      Text(title, style: theme.textTheme.titleMedium?.copyWith(color: selected ? c.brandSoftInk : null)),
+                      const SizedBox(height: 3),
+                      Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: c.muted)),
+                      if (extra != null) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Icon(Icons.check_rounded, size: 16, color: c.brand),
+                            const SizedBox(width: 4),
+                            Flexible(child: Text(extra!, style: theme.textTheme.labelLarge?.copyWith(color: c.brand, fontSize: 13))),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? scheme.primary : scheme.outline),
+                const SizedBox(width: 8),
+                Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? c.brand : c.lineStrong),
               ],
             ),
           ),
