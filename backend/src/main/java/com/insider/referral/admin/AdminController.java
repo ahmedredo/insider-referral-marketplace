@@ -64,10 +64,28 @@ public class AdminController {
     }
 
     @GetMapping("/users")
+    /**
+     * role=CANDIDATE / REFERRER (people holding that role), both=true (holding both), approval=PENDING / APPROVED / REJECTED.
+     * Accounts waiting for review come first.
+     */
     public Page<AdminUserDto> search(@RequestParam(required = false) String q, @RequestParam(required = false) Role role,
+                                     @RequestParam(defaultValue = "false") boolean both,
                                      @RequestParam(required = false) User.Status status,
+                                     @RequestParam(required = false) User.Approval approval,
                                      @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        return users.search(q, role, status, page, size);
+        return users.search(q, role, both, status, approval, page, size);
+    }
+
+    public record RejectAccount(com.insider.referral.user.AccountRejectReason reason, String note) {}
+
+    @PostMapping("/users/{id}/approve")
+    public AdminUserDto approve(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
+        return users.approve(me.id(), id);
+    }
+
+    @PostMapping("/users/{id}/reject")
+    public AdminUserDto reject(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id, @RequestBody RejectAccount body) {
+        return users.reject(me.id(), id, body.reason(), body.note());
     }
 
     @GetMapping("/users/{id}")

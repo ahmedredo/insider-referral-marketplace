@@ -24,7 +24,7 @@ public class JwtService {
     private final Clock clock;
 
     public JwtService(@Value("${app.jwt.secret}") String secret,
-                      @Value("${app.jwt.access-ttl:PT15M}") Duration accessTtl,
+                      @Value("${app.jwt.access-ttl}") Duration accessTtl,
                       Clock clock) {
         if (secret.length() < 32) throw new IllegalStateException("app.jwt.secret must be at least 32 chars");
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
@@ -33,10 +33,16 @@ public class JwtService {
     }
 
     public String issueAccessToken(Long userId, Role role) {
+        return issueAccessToken(userId, role, java.util.List.of(role));
+    }
+
+    /** {@code role}: the default one; {@code roles}: every role the account holds (it can be both sides). */
+    public String issueAccessToken(Long userId, Role role, java.util.Collection<Role> roles) {
         Instant now = Instant.now(clock);
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("role", role.name())
+                .claim("roles", roles.stream().map(Role::name).toList())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTtl)))
                 .signWith(key)
@@ -49,6 +55,10 @@ public class JwtService {
     public AuthPrincipal parse(String token) {
         Claims c = Jwts.parser().verifyWith(key).clock(() -> Date.from(Instant.now(clock))).build()
                 .parseSignedClaims(token).getPayload();
-        return new AuthPrincipal(Long.valueOf(c.getSubject()), Role.valueOf(c.get("role", String.class)));
+        Role role = Role.valueOf(c.get("role", String.class));
+        java.util.Set<Role> roles = new java.util.HashSet<>();
+        if (c.get("roles") instanceof java.util.Collection<?> list) list.forEach(x -> roles.add(Role.valueOf(String.valueOf(x))));
+        roles.add(role);
+        return new AuthPrincipal(Long.valueOf(c.getSubject()), role, roles);
     }
 }

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, requestSideGuard, roleGuard } from './core/guards';
+import { authGuard, guestGuard, roleGuard } from './core/guards';
 
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./features/common/landing.component').then(m => m.LandingComponent) },
@@ -11,16 +11,17 @@ export const routes: Routes = [
 
   { path: 'add-role', canActivate: [authGuard], loadComponent: () => import('./features/auth/add-role.component').then(m => m.AddRoleComponent) },
 
-  { path: 'requests/:id', canActivate: [authGuard, requestSideGuard], loadComponent: () => import('./features/requests/request-detail.component').then(m => m.RequestDetailComponent) },
+  { path: 'requests/:id', canActivate: [authGuard], loadComponent: () => import('./features/requests/request-detail.component').then(m => m.RequestDetailComponent) },
   // deep links used by emails / push notifications land on the same page
   { path: 'requests/:id/chat', redirectTo: 'requests/:id' },
   { path: 'requests/:id/payment', redirectTo: 'requests/:id' },
+  { path: 'chats', canActivate: [authGuard], loadComponent: () => import('./features/requests/chat-inbox.component').then(m => m.ChatInboxComponent) },
   { path: 'notifications', canActivate: [authGuard], loadComponent: () => import('./features/common/notifications.component').then(m => m.NotificationsComponent) },
 
   {
     path: 'candidate', canActivate: [roleGuard('CANDIDATE')], children: [
       { path: 'profile', loadComponent: () => import('./features/candidate/candidate-profile.component').then(m => m.CandidateProfileComponent) },
-      { path: 'requests', loadComponent: () => import('./features/requests/request-list.component').then(m => m.RequestListComponent) },
+      { path: 'requests', data: { side: 'CANDIDATE' }, loadComponent: () => import('./features/requests/request-list.component').then(m => m.RequestListComponent) },
     ],
   },
   {
@@ -29,7 +30,7 @@ export const routes: Routes = [
       { path: 'verification', loadComponent: () => import('./features/referrer/verification.component').then(m => m.VerificationComponent) },
       { path: 'post', loadComponent: () => import('./features/referrer/post-opportunity.component').then(m => m.PostOpportunityComponent) },
       { path: 'offers', loadComponent: () => import('./features/referrer/my-offers.component').then(m => m.MyOffersComponent) },
-      { path: 'requests', loadComponent: () => import('./features/requests/request-list.component').then(m => m.RequestListComponent) },
+      { path: 'requests', data: { side: 'REFERRER' }, loadComponent: () => import('./features/requests/request-list.component').then(m => m.RequestListComponent) },
       { path: 'commissions', loadComponent: () => import('./features/referrer/commissions.component').then(m => m.CommissionsComponent) },
     ],
   },

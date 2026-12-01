@@ -24,6 +24,8 @@ import com.insider.referral.opportunity.Opportunity;
 import com.insider.referral.opportunity.OpportunityRepository;
 import com.insider.referral.opportunity.ReferrerOffer;
 import com.insider.referral.opportunity.ReferrerOfferRepository;
+import com.insider.referral.profile.CandidateCv;
+import com.insider.referral.profile.CandidateCvRepository;
 import com.insider.referral.profile.CandidateProfile;
 import com.insider.referral.profile.CandidateProfileRepository;
 import com.insider.referral.profile.Guards;
@@ -81,12 +83,25 @@ public class ReferralRequestService {
         boolean hasOverdueCommission(Long referrerId);
     }
 
+    private final CandidateCvRepository cvs;
+
+    /** The saved CV link to send: the one chosen, or the only one there is. */
+    private CandidateCv pickCv(Long candidateId, Long cvId) {
+        if (cvId != null) return cvs.findByIdAndUserId(cvId, candidateId).orElseThrow(() -> ApiException.notFound("CV"));
+        List<CandidateCv> mine = cvs.findByUserIdOrderByIdAsc(candidateId);
+        if (mine.isEmpty()) throw ApiException.badRequest("CV_REQUIRED", "Add a link to your CV first (Profile)");
+        if (mine.size() > 1) throw ApiException.badRequest("CV_CHOICE_REQUIRED", "Choose which CV to send");
+        return mine.get(0);
+    }
+
     public ReferralRequestService(ReferralRequestRepository requests, RequestStatusHistoryRepository history,
                                   ReferrerOfferRepository offers, OpportunityRepository opportunities,
                                   CandidateProfileRepository candidates, ReferrerProfileRepository referrers,
                                   PointsService points, FileService files, NotificationService notifications,
                                   SettingsService settings, Guards guards, RateLimiter rateLimiter, Clock clock,
-                                  ProofService proofs, CommissionGate commissionGate, ApplicationEventPublisher events) {
+                                  ProofService proofs, CommissionGate commissionGate, ApplicationEventPublisher events,
+                                  CandidateCvRepository cvs) {
+        this.cvs = cvs;
         this.proofs = proofs;
         this.commissionGate = commissionGate;
         this.events = events;
@@ -130,13 +145,7 @@ public class ReferralRequestService {
 
         checkReRequestRules(candidateId, opp.getId(), offer.getId());
 
-        Long cvFileId = body.cvFileId();
-        if (cvFileId != null) {
-            files.requireOwned(cvFileId, candidateId, StoredFile.Purpose.CV);
-        } else {
-            cvFileId = candidates.findById(candidateId).map(CandidateProfile::getDefaultCvFileId)
-                    .orElseThrow(() -> ApiException.badRequest("CV_REQUIRED", "Upload a CV first"));
-        }
+        CandidateCv cv = pickCv(candidateId, body.cvId());
         String linkedin = body.linkedinUrl() == null || body.linkedinUrl().isBlank()
                 ? candidate.getLinkedinUrl() : Normalizers.linkedin(body.linkedinUrl());
 
@@ -146,7 +155,8 @@ public class ReferralRequestService {
         r.setOpportunityId(opp.getId());
         r.setCandidateId(candidateId);
         r.setReferrerId(offer.getReferrerId());
-        r.setCvFileId(cvFileId);
+        r.setCvLabel(cv.getLabel());
+        r.setCvUrl(cv.getUrl());
         r.setLinkedinUrl(linkedin);
         r.setMessage(body.message());
         r.setPrice(offer.getPrice());
@@ -226,7 +236,9 @@ public class ReferralRequestService {
         ReferralRequest r = lockOwned(requestId, actor);
         if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, actor, null, null);
         r.setRejectionReason(body.reason());
-        apply(r, RequestEvent.REJECT, actor, body.reason().name(), body.feedback());
+        String note = body.feedback() == null || body.feedback().isBlank() ? null
+                : com.insider.referral.chat.ContactMasker.mask(body.feedback().strip());
+        apply(r, RequestEvent.REJECT, actor, body.reason().name(), note);
         return r;
     }
 

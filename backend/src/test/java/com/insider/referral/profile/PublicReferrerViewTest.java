@@ -43,6 +43,18 @@ class PublicReferrerViewTest {
     }
 
     @Test
+    void anonymousShowsNicknameAndNicknamePicture() throws Exception {
+        ReferrerProfile p = profile(ReferrerProfile.DisplayMode.ANONYMOUS);
+        p.setNickname("Ginger Cat");
+        p.setNickPhotoFileId(888L);
+        PublicReferrerView v = PublicReferrerView.of(p, "Acme", "https://www.linkedin.com/in/mona-secret", ReferrerStats.EMPTY);
+        assertThat(v.displayName()).isEqualTo("Ginger Cat");
+        assertThat(v.photoFileId()).isEqualTo(888L);
+        String json = new ObjectMapper().writeValueAsString(v);
+        assertThat(json).doesNotContain("Mona").doesNotContain("777").doesNotContain("mona-secret");
+    }
+
+    @Test
     void publicShowsIdentity() {
         PublicReferrerView v = PublicReferrerView.of(profile(ReferrerProfile.DisplayMode.PUBLIC), "Acme",
                 "https://www.linkedin.com/in/mona-secret", ReferrerStats.EMPTY);

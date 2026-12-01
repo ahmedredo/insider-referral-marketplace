@@ -24,13 +24,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
                   or (:role = com.insider.referral.user.Role.ADMIN and u.role = :role)
                   or (:role = com.insider.referral.user.Role.CANDIDATE and exists (select 1 from CandidateProfile c where c.userId = u.id))
                   or (:role = com.insider.referral.user.Role.REFERRER and exists (select 1 from ReferrerProfile r where r.userId = u.id)))
+             and (:both = false or (exists (select 1 from CandidateProfile c2 where c2.userId = u.id)
+                                    and exists (select 1 from ReferrerProfile r2 where r2.userId = u.id)))
              and (:status is null or u.status = :status)
+             and (:approval is null or u.approvalStatus = :approval)
              and (:q is null or u.username like lower(concat('%', cast(:q as string), '%'))
                   or lower(u.email) like lower(concat('%', cast(:q as string), '%'))
-                  or lower(u.linkedinUrl) like lower(concat('%', cast(:q as string), '%')))
-           order by u.createdAt desc
+                  or lower(u.linkedinUrl) like lower(concat('%', cast(:q as string), '%'))
+                  or exists (select 1 from CandidateProfile c3 where c3.userId = u.id
+                             and lower(c3.fullName) like lower(concat('%', cast(:q as string), '%')))
+                  or exists (select 1 from ReferrerProfile r3 where r3.userId = u.id
+                             and (lower(r3.fullName) like lower(concat('%', cast(:q as string), '%'))
+                                  or lower(r3.nickname) like lower(concat('%', cast(:q as string), '%')))))
+           order by case when u.approvalStatus = com.insider.referral.user.User.Approval.PENDING then 0 else 1 end, u.createdAt desc
            """)
-    Page<User> search(String q, Role role, User.Status status, Pageable page);
+    Page<User> search(String q, Role role, boolean both, User.Status status, User.Approval approval, Pageable page);
 
     /** Rows of (role, status, count); a user holding both roles is counted under each. */
     @Query("""

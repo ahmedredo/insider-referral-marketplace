@@ -33,8 +33,11 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
-    access-ttl: PT15M
-    refresh-ttl: P30D
+    # Session lengths (ISO-8601 durations: PT15M = 15 minutes, P30D = 30 days).
+    # access-ttl: the short-lived token sent with every request; the app renews it silently.
+    # refresh-ttl: how long someone stays signed in without logging in again (renewed on every use).
+    access-ttl: ${JWT_ACCESS_TTL:PT15M}
+    refresh-ttl: ${JWT_REFRESH_TTL:P30D}
   admin:
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:}

@@ -3,6 +3,7 @@ package com.insider.referral.notification;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -45,6 +46,44 @@ public class NotificationService {
         n.setCreatedAt(Instant.now(clock));
         repo.save(n);
         events.publishEvent(new NotificationCreated(n.getId(), userId, type, payload));
+    }
+
+    /**
+     * Like notify, but while the user hasn't read the previous one with the same group key, that one is
+     * updated (count + 1, moved to the top) instead of adding another. Used for chat: one notification per
+     * conversation, cleared when the chat is read.
+     */
+    @Transactional
+    public void notifyGrouped(Long userId, NotificationType type, String groupKey, Map<String, Object> payload) {
+        Notification n = repo.findFirstByUserIdAndGroupKeyAndReadAtIsNullOrderByIdDesc(userId, groupKey).orElse(null);
+        int count = 1;
+        if (n != null) {
+            try {
+                count = mapper.readTree(n.getPayloadJson()).path("count").asInt(1) + 1;
+            } catch (JsonProcessingException e) {
+                count = 2;
+            }
+        } else {
+            n = new Notification();
+            n.setUserId(userId);
+            n.setType(type);
+            n.setGroupKey(groupKey);
+        }
+        Map<String, Object> full = new HashMap<>(payload);
+        full.put("count", count);
+        try {
+            n.setPayloadJson(mapper.writeValueAsString(full));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        n.setCreatedAt(Instant.now(clock));
+        repo.save(n);
+        events.publishEvent(new NotificationCreated(n.getId(), userId, type, full));
+    }
+
+    @Transactional
+    public void markGroupRead(Long userId, String groupKey) {
+        repo.markGroupRead(userId, groupKey, Instant.now(clock));
     }
 
     @Transactional

@@ -19,4 +19,6 @@ public class Notification {
     private String payloadJson;
     private Instant readAt;
     private Instant createdAt;
+    /** Set for notifications that collapse into one while unread, e.g. "chat:42". */
+    private String groupKey;
 }

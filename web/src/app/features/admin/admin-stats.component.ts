@@ -5,10 +5,12 @@ import { AdminStats } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 
 /** Admin home: the basic numbers from spec 11, plus shortcuts to the queues that need action. */
+import { SkeletonComponent } from '../../shared/shared';
+
 @Component({
   selector: 'app-admin-stats',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, SkeletonComponent],
   styles: [`
     .kpis { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
     .kpi .v { font-size: 1.6rem; font-weight: 700; }
@@ -53,7 +55,7 @@ import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
           </section>
         </div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })

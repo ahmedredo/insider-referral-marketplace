@@ -30,7 +30,7 @@ import { Toast } from '../../shared/shared';
             @for (s of commissionStatuses; track s) { <option [value]="s">{{ 'comm.status.' + s | t }}</option> }
           </select>
         </div>
-        @if (commissions().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+        @if (commissions().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
         <div class="card" style="overflow-x:auto"><table><tbody>
           @for (c of commissions(); track c.id) {
             <tr>
@@ -44,7 +44,7 @@ import { Toast } from '../../shared/shared';
           }
         </tbody></table></div>
       } @else {
-        @if (payments().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+        @if (payments().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
         <div class="card" style="overflow-x:auto"><table><tbody>
           @for (p of payments(); track p.id) {
             <tr>

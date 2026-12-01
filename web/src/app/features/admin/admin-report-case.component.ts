@@ -4,17 +4,17 @@ import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { ReportAction, ReportCase } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { StatusBadgeComponent, Toast } from '../../shared/shared';
+import { StatusBadgeComponent, Toast, SkeletonComponent } from '../../shared/shared';
 
 /** One dispute, everything needed to decide (spec 7, 11): request, timeline, chat, proofs → action. */
 @Component({
   selector: 'app-admin-report-case',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, StatusBadgeComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, StatusBadgeComponent, SkeletonComponent],
   styles: [`
     .layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
     @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
-    .msg { padding: .4rem .6rem; border-radius: 10px; background: #eef0f3; }
+    .msg { padding: .4rem .6rem; border-radius: 10px; background: var(--surface-2); }
     .msg.ref { background: var(--brand-soft); }
   `],
   template: `
@@ -80,7 +80,7 @@ import { StatusBadgeComponent, Toast } from '../../shared/shared';
               <p class="muted small">{{ 'admin.messageHint' | t }}</p>
               @if (k.chat.length === 0) { <p class="muted small">{{ 'chat.empty' | t }}</p> }
               @for (m of k.chat; track m.id) {
-                <div class="msg" [class.ref]="m.senderRole === 'REFERRER'" [style.background]="m.senderRole === 'ADMIN' ? '#fff4e0' : null">
+                <div class="msg" [class.ref]="m.senderRole === 'REFERRER'" [style.background]="m.senderRole === 'ADMIN' ? 'var(--warn-soft)' : null">
                   <div class="small muted">{{ 'actor.' + m.senderRole | t }} · {{ i18n.date(m.createdAt) }}</div>
                   @if (m.body) { <div class="user-text">{{ m.body }}</div> }
                   @if (m.attachmentFileId) { <button class="link small" (click)="open(m.attachmentFileId)">📎 {{ 'chat.attachment' | t }}</button> }
@@ -107,7 +107,7 @@ import { StatusBadgeComponent, Toast } from '../../shared/shared';
           </div>
         </div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })

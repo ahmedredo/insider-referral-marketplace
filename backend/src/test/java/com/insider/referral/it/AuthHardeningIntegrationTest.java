@@ -22,7 +22,8 @@ import com.insider.referral.file.StorageService;
 import jakarta.servlet.http.Cookie;
 
 /** Refresh token as HttpOnly cookie for browsers, in the body for mobile; DB-backed rate limiting. */
-@SpringBootTest(properties = {"app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H",
+        "app.jwt.access-ttl=PT20M", "app.jwt.refresh-ttl=P7D"})
 @AutoConfigureMockMvc
 @Import(TestDatabase.class)
 class AuthHardeningIntegrationTest {
@@ -42,6 +43,9 @@ class AuthHardeningIntegrationTest {
     void browserGetsHttpOnlyCookieAndNoTokenInBody() throws Exception {
         MockHttpServletResponse res = register("web@hard.test", "linkedin.com/in/hard-web", false);
         assertThat(json.readTree(res.getContentAsString()).has("refreshToken")).isFalse();
+        // session lengths come from the settings (app.jwt.*): 20 minutes and 7 days here
+        assertThat(json.readTree(res.getContentAsString()).get("expiresIn").asLong()).isEqualTo(20 * 60);
+        assertThat(res.getHeader("Set-Cookie")).contains("Max-Age=" + 7 * 24 * 3600);
         String setCookie = res.getHeader("Set-Cookie");
         assertThat(setCookie).contains("ir_refresh=").contains("HttpOnly").contains("SameSite=Strict").contains("Path=/api/v1/auth");
         String token = setCookie.substring("ir_refresh=".length(), setCookie.indexOf(';'));

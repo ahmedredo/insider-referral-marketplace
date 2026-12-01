@@ -51,6 +51,27 @@ export class StatusBadgeComponent {
   tone = computed(() => STATUS_TONE[this.status()]);
 }
 
+/** Loading placeholder: shimmering cards shaped like the content that is coming. */
+@Component({
+  selector: 'app-skeleton',
+  standalone: true,
+  styles: [`.sk { display: flex; flex-direction: column; gap: .75rem; } .card { display: flex; flex-direction: column; gap: .55rem; }`],
+  template: `
+    <div class="sk" role="status" aria-live="polite" [attr.aria-label]="'Loading'">
+      @for (c of cardsArr(); track $index) {
+        <div class="card">
+          <span class="skeleton" style="width:45%;height:1.05rem"></span>
+          <span class="skeleton" style="width:80%"></span>
+          <span class="skeleton" style="width:60%"></span>
+        </div>
+      }
+    </div>`,
+})
+export class SkeletonComponent {
+  cards = input(3);
+  cardsArr = computed(() => Array.from({ length: this.cards() }));
+}
+
 /** Referrer track record line: "35 referrals · 22 reached interview · ★4.8". */
 @Component({
   selector: 'app-track',
@@ -74,6 +95,8 @@ export class ReferrerNamePipe implements PipeTransform {
   private i18n = inject(I18n);
   transform(r?: PublicReferrer | null): string {
     if (!r) return '';
-    return r.anonymous ? `${this.i18n.t('opp.anonymous')} · ${r.roleTitle ?? ''}` : r.displayName;
+    if (!r.anonymous) return r.displayName;
+    // anonymous: their nickname ("Ginger Cat"); older profiles without one show "Anonymous · role"
+    return r.displayName && !r.displayName.startsWith('Anonymous ') ? r.displayName : `${this.i18n.t('opp.anonymous')} · ${r.roleTitle ?? ''}`;
   }
 }

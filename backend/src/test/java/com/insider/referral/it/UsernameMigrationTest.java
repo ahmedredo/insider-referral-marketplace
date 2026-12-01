@@ -16,16 +16,16 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 
 /**
- * V8 gives every existing account a username derived from its email, unique, and makes email optional.
- * Runs the real migrations in a throw-away schema: up to V7, add accounts, then V8+.
+ * V12 gives every existing account a username derived from its email, unique, and makes email optional.
+ * Runs the real migrations in a throw-away schema: up to V11 (everything before it), add accounts, then V12+.
  */
 class UsernameMigrationTest {
 
     @Test
     void existingAccountsGetUniqueUsernamesFromTheirEmail() throws Exception {
         DataSource ds = TestDatabase.get();
-        String schema = "v8_check_" + System.nanoTime();
-        Flyway.configure().dataSource(ds).schemas(schema).locations("classpath:db/migration").target("7").load().migrate();
+        String schema = "v12_check_" + System.nanoTime();
+        Flyway.configure().dataSource(ds).schemas(schema).locations("classpath:db/migration").target("11").load().migrate();
 
         Map<String, String> expected = new LinkedHashMap<>();
         expected.put("sara.ali@x.com", "sara.ali");

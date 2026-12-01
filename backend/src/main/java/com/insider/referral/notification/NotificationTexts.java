@@ -5,99 +5,86 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Arabic / English text for push notifications and emails (the web app renders in-app text itself).
+ * Text for push notifications and emails (the web app renders in-app text itself).
  * Placeholders like {amount} are filled from the notification payload.
  */
 public final class NotificationTexts {
     private NotificationTexts() {}
 
-    private record Text(String titleEn, String titleAr, String bodyEn, String bodyAr) {}
+    private record Text(String title, String body) {}
 
     private static final Map<NotificationType, Text> TEXTS = Map.ofEntries(
-            Map.entry(NotificationType.NEW_OPPORTUNITY_MATCH, new Text("A new opportunity for you", "فرصة جديدة ليك",
-                    "{title} at {company}", "{title} في {company}")),
-            Map.entry(NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunity at your company", "فرصة جديدة في شركتك",
-                    "{title} at {company}. Want to offer a referral? Set your price.", "{title} في {company}. عايز تعمل ريفيرال؟ حط سعرك.")),
-            Map.entry(NotificationType.NEW_REQUEST, new Text("New referral request", "طلب ريفيرال جديد",
-                    "Someone asked you to review their CV for {opportunityTitle}.", "حد طلب منك تراجع الـ CV بتاعه لوظيفة {opportunityTitle}.")),
-            Map.entry(NotificationType.REQUEST_STATUS_CHANGED, new Text("Request update", "تحديث في الطلب",
-                    "Request #{requestId} is now: {toLabel}", "طلب رقم {requestId} بقى: {toLabel}")),
-            Map.entry(NotificationType.REQUEST_EXPIRING_SOON, new Text("A request is about to expire", "طلب هينتهي قريب",
-                    "Request #{requestId} expires in 24 hours. Please respond.", "طلب رقم {requestId} هينتهي خلال 24 ساعة. رد عليه من فضلك.")),
-            Map.entry(NotificationType.NEW_CHAT_MESSAGE, new Text("New message", "رسالة جديدة",
-                    "You have a new message on request #{requestId}.", "عندك رسالة جديدة على طلب رقم {requestId}.")),
-            Map.entry(NotificationType.PAYMENT_DUE, new Text("Payment due", "مطلوب الدفع",
-                    "Congrats on the interview! {amount} EGP is due for request #{requestId}.", "مبروك على الانترفيو! مطلوب {amount} ج.م للطلب رقم {requestId}.")),
-            Map.entry(NotificationType.PAYMENT_REMINDER, new Text("Payment reminder", "تذكير بالدفع",
-                    "{amount} EGP is still due for request #{requestId}.", "لسه مطلوب {amount} ج.م للطلب رقم {requestId}.")),
-            Map.entry(NotificationType.PAYMENT_MARKED_PAID, new Text("Payment sent", "المرشح دفع",
-                    "The candidate says they sent {amount} EGP for request #{requestId}. Please check and confirm.",
-                    "المرشح بيقول إنه حوّل {amount} ج.م للطلب رقم {requestId}. اتأكد وأكّد.")),
-            Map.entry(NotificationType.PAYMENT_CONFIRMED, new Text("Payment confirmed", "الدفع اتأكد",
-                    "Payment for request #{requestId} is confirmed. Thank you!", "الدفع للطلب رقم {requestId} اتأكد. شكراً!")),
-            Map.entry(NotificationType.PAYOUT_SENT, new Text("Your payout was sent", "نصيبك اتحوّل",
-                    "{amount} EGP was sent to you (reference {reference}).", "اتحوّلك {amount} ج.م (رقم العملية {reference}).")),
-            Map.entry(NotificationType.COMMISSION_DUE, new Text("Commission due", "عمولة مستحقة",
-                    "Platform commission of {amount} EGP is due.", "عمولة المنصة {amount} ج.م مستحقة.")),
-            Map.entry(NotificationType.COMMISSION_OVERDUE, new Text("Commission overdue", "العمولة متأخرة",
-                    "Your commission of {amount} EGP is overdue. You can't accept new requests until it's paid.",
-                    "عمولتك {amount} ج.م متأخرة. مش هتقدر تقبل طلبات جديدة لحد ما تدفعها.")),
-            Map.entry(NotificationType.COMMISSION_CONFIRMED, new Text("Commission confirmed", "العمولة اتأكدت",
-                    "We received your commission of {amount} EGP. Thank you!", "استلمنا عمولتك {amount} ج.م. شكراً!")),
-            Map.entry(NotificationType.NEW_PROOF, new Text("New proof", "إثبات جديد",
-                    "A new proof was added to request #{requestId}.", "اتضاف إثبات جديد على طلب رقم {requestId}.")),
-            Map.entry(NotificationType.VERIFICATION_APPROVED, new Text("You're verified", "حسابك اتوثّق",
-                    "Your profile is verified. You can now post opportunities and accept requests.", "البروفايل بتاعك اتوثّق. تقدر تنشر فرص وتقبل طلبات دلوقتي.")),
-            Map.entry(NotificationType.VERIFICATION_REJECTED, new Text("Verification rejected", "التوثيق اترفض",
-                    "Your verification was rejected: {reason}", "التوثيق اترفض: {reason}")),
-            Map.entry(NotificationType.REPORT_OUTCOME, new Text("Report resolved", "البلاغ اتحل",
-                    "A report on request #{requestId} was resolved.", "بلاغ على طلب رقم {requestId} اتحل.")),
-            Map.entry(NotificationType.ACCOUNT_BLOCKED, new Text("Account blocked", "الحساب اتوقف",
-                    "Your account was blocked. Reason: {reason}", "حسابك اتوقف. السبب: {reason}")));
+            Map.entry(NotificationType.ACCOUNT_APPROVED, new Text("Your account is approved",
+                    "Welcome aboard! Your account was reviewed and approved.")),
+            Map.entry(NotificationType.ACCOUNT_REJECTED, new Text("Your account needs changes",
+                    "Your account wasn't approved: {reasonLabel}. {note} Update your profile and ask for a review again.")),
+            Map.entry(NotificationType.NEW_OPPORTUNITY_MATCH, new Text("A new opportunity for you", "{title} at {company}")),
+            Map.entry(NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunity at your company", "{title} at {company}. Want to offer a referral? Set your price.")),
+            Map.entry(NotificationType.NEW_REQUEST, new Text("New referral request", "Someone asked you to review their CV for {opportunityTitle}.")),
+            Map.entry(NotificationType.REQUEST_STATUS_CHANGED, new Text("Request update", "Request #{requestId} is now: {toLabel}")),
+            Map.entry(NotificationType.REQUEST_EXPIRING_SOON, new Text("A request is about to expire", "Request #{requestId} expires in 24 hours. Please respond.")),
+            Map.entry(NotificationType.NEW_CHAT_MESSAGE, new Text("New message", "New messages ({count}) on request #{requestId}.")),
+            Map.entry(NotificationType.PAYMENT_DUE, new Text("Payment due", "Congrats on the interview! {amount} EGP is due for request #{requestId}.")),
+            Map.entry(NotificationType.PAYMENT_REMINDER, new Text("Payment reminder", "{amount} EGP is still due for request #{requestId}.")),
+            Map.entry(NotificationType.PAYMENT_MARKED_PAID, new Text("Payment sent", "The candidate says they sent {amount} EGP for request #{requestId}. Please check and confirm.")),
+            Map.entry(NotificationType.PAYMENT_CONFIRMED, new Text("Payment confirmed", "Payment for request #{requestId} is confirmed. Thank you!")),
+            Map.entry(NotificationType.PAYOUT_SENT, new Text("Your payout was sent", "{amount} EGP was sent to you (reference {reference}).")),
+            Map.entry(NotificationType.COMMISSION_DUE, new Text("Commission due", "Platform commission of {amount} EGP is due.")),
+            Map.entry(NotificationType.COMMISSION_OVERDUE, new Text("Commission overdue", "Your commission of {amount} EGP is overdue. You can't accept new requests until it's paid.")),
+            Map.entry(NotificationType.COMMISSION_CONFIRMED, new Text("Commission confirmed", "We received your commission of {amount} EGP. Thank you!")),
+            Map.entry(NotificationType.NEW_PROOF, new Text("New proof", "A new proof was added to request #{requestId}.")),
+            Map.entry(NotificationType.VERIFICATION_APPROVED, new Text("You're verified", "Your profile is verified. You can now post opportunities and accept requests.")),
+            Map.entry(NotificationType.VERIFICATION_REJECTED, new Text("Verification rejected", "Your verification was rejected: {reason}")),
+            Map.entry(NotificationType.REPORT_OUTCOME, new Text("Report resolved", "A report on request #{requestId} was resolved.")),
+            Map.entry(NotificationType.ACCOUNT_BLOCKED, new Text("Account blocked", "Your account was blocked. Reason: {reason}")));
 
-    private static final Map<String, String[]> STATUS = Map.ofEntries(
-            Map.entry("REQUESTED", new String[] {"Requested", "اتطلب"}),
-            Map.entry("UNDER_REVIEW", new String[] {"Under review", "تحت المراجعة"}),
-            Map.entry("ACCEPTED", new String[] {"Accepted", "اتقبل"}),
-            Map.entry("REFERRED", new String[] {"Referred to HR", "اتبعت للـ HR"}),
-            Map.entry("INTERVIEW_SCHEDULED", new String[] {"Interview", "انترفيو"}),
-            Map.entry("PAID", new String[] {"Paid", "اتدفع"}),
-            Map.entry("COMPLETED", new String[] {"Completed", "خلص"}),
-            Map.entry("REJECTED", new String[] {"Not a match", "مش مناسب"}),
-            Map.entry("EXPIRED", new String[] {"Expired", "انتهى"}),
-            Map.entry("CLOSED_BY_REFERRER", new String[] {"Closed by referrer", "اتقفل من الموظف"}),
-            Map.entry("OPPORTUNITY_DELETED", new String[] {"Opportunity removed", "الفرصة اتشالت"}),
-            Map.entry("NOT_SELECTED", new String[] {"Not selected", "متاخدش"}),
-            Map.entry("CANCELLED", new String[] {"Cancelled", "اتلغى"}));
+    private static final Map<String, String> STATUS = Map.ofEntries(
+            Map.entry("REQUESTED", "Requested"),
+            Map.entry("UNDER_REVIEW", "Under review"),
+            Map.entry("ACCEPTED", "Accepted"),
+            Map.entry("REFERRED", "Referred to HR"),
+            Map.entry("INTERVIEW_SCHEDULED", "Interview"),
+            Map.entry("PAID", "Paid"),
+            Map.entry("COMPLETED", "Completed"),
+            Map.entry("REJECTED", "Not a match"),
+            Map.entry("EXPIRED", "Expired"),
+            Map.entry("CLOSED_BY_REFERRER", "Closed by referrer"),
+            Map.entry("OPPORTUNITY_DELETED", "Opportunity removed"),
+            Map.entry("NOT_SELECTED", "Not selected"),
+            Map.entry("CANCELLED", "Cancelled"));
+
+    private static final Map<String, String> REJECT_REASON = Map.of(
+            "NAME_MISMATCH", "your name doesn't match your LinkedIn profile",
+            "COMPANY_MISMATCH", "your company doesn't match your LinkedIn profile",
+            "PHOTO_MISMATCH", "your photo doesn't match your LinkedIn profile",
+            "LINKEDIN_INVALID", "we couldn't confirm your LinkedIn profile",
+            "NICKNAME_INAPPROPRIATE", "your nickname isn't appropriate",
+            "NICK_PHOTO_INAPPROPRIATE", "your nickname picture isn't appropriate",
+            "FAKE_ACCOUNT", "the account doesn't look genuine",
+            "OTHER", "see the note");
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");
 
-    public static String title(NotificationType type, String locale) {
+    public static String title(NotificationType type) {
         Text t = TEXTS.get(type);
-        if (t == null) return ar(locale) ? "تحديث" : "Update";
-        return ar(locale) ? t.titleAr() : t.titleEn();
+        return t == null ? "Update" : t.title();
     }
 
-    public static String body(NotificationType type, Map<String, Object> payload, String locale) {
+    public static String body(NotificationType type, Map<String, Object> payload) {
         Text t = TEXTS.get(type);
         if (t == null) return "";
-        String template = ar(locale) ? t.bodyAr() : t.bodyEn();
-        Matcher m = PLACEHOLDER.matcher(template);
+        Matcher m = PLACEHOLDER.matcher(t.body());
         StringBuilder sb = new StringBuilder();
         while (m.find()) {
             String key = m.group(1);
-            Object v;
-            if (key.equals("toLabel")) {
-                String[] label = STATUS.get(String.valueOf(payload.get("to")));
-                v = label == null ? payload.get("to") : label[ar(locale) ? 1 : 0];
-            } else {
-                v = payload.get(key);
-            }
+            Object v = key.equals("toLabel")
+                    ? STATUS.getOrDefault(String.valueOf(payload.get("to")), String.valueOf(payload.get("to")))
+                    : key.equals("reasonLabel")
+                    ? REJECT_REASON.getOrDefault(String.valueOf(payload.get("reason")), String.valueOf(payload.get("reason")))
+                    : payload.get(key);
             m.appendReplacement(sb, Matcher.quoteReplacement(v == null ? "" : String.valueOf(v)));
         }
         m.appendTail(sb);
         return sb.toString();
     }
-
-    private static boolean ar(String locale) { return !"en".equals(locale); }
 }

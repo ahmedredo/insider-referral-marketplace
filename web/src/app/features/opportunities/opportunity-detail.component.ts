@@ -5,12 +5,14 @@ import { Api } from '../../core/api.service';
 import { Interest, OfferCard, Opportunity, PayoutPreview, ReferrerProfile } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shared';
+import { CvLinksComponent } from '../candidate/cv-links.component';
+import { AvatarComponent } from '../../shared/avatar.component';
+import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-opportunity-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe],
+  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent, CvLinksComponent, AvatarComponent],
   styles: [`
     .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
       display: grid; place-items: center; font-weight: 700; flex: none; }
@@ -37,7 +39,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
                 {{ (o.deadlinePassed ? 'opp.deadlinePassed' : 'opp.applyBy') | t: { d: i18n.date(o.applicationDeadline, false) } }}</span>
             }
           </div>
-          @if (auth.role() === 'CANDIDATE') {
+          @if (auth.holds('CANDIDATE')) {
             <div>
               <button class="secondary small" (click)="toggleFollow(o.companyId)" [disabled]="followBusy()">
                 {{ (following() ? 'opp.unfollowCompany' : 'opp.followCompany') | t: { company: o.companyName } }}</button>
@@ -61,12 +63,12 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
         }
 
         <h2>{{ 'opp.chooseReferrer' | t }}</h2>
-        @if (offers().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+        @if (offers().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
         <div class="grid">
           @for (c of offers(); track c.offerId) {
             <article class="card stack">
               <div class="row">
-                <div class="avatar">{{ c.referrer.anonymous ? '?' : c.referrer.displayName.charAt(0) }}</div>
+                <app-avatar [fileId]="c.referrer.photoFileId" [size]="44" [fallback]="c.referrer.anonymous ? '?' : c.referrer.displayName.charAt(0)" />
                 <div>
                   <strong>{{ c.referrer | refName }}</strong>
                   <div class="muted small">{{ c.referrer.roleTitle }} · {{ c.referrer.companyName }}</div>
@@ -79,7 +81,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
               <app-track [stats]="c.referrer.stats" />
               @for (rv of (c.referrer.recentReviews ?? []).slice(0, 2); track $index) {
                 <blockquote class="small user-text" style="margin:0;padding-inline-start:.6rem;border-inline-start:3px solid var(--line)">
-                  <span style="color:#f5a623">{{ '★'.repeat(rv.stars) }}</span> “{{ rv.comment }}”
+                  <span class="stars">{{ '★'.repeat(rv.stars) }}</span> “{{ rv.comment }}”
                 </blockquote>
               }
               @if (c.referrer.stats.avgResponseMinutes != null) {
@@ -91,7 +93,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
                   {{ c.status === 'FULL' ? ('opp.full' | t) : ('opp.remaining' | t: { n: c.remainingCapacity }) }}
                 </span>
               </div>
-              @if (auth.role() === 'CANDIDATE') {
+              @if (auth.holds('CANDIDATE')) {
                 <button (click)="openRequest(c)" [disabled]="c.status !== 'OPEN' || o.deadlinePassed">{{ 'opp.request' | t }}</button>
               }
             </article>
@@ -101,7 +103,7 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
           <p class="notice">{{ 'opp.loginToRequest' | t }} <a routerLink="/login">{{ 'nav.login' | t }}</a></p>
         }
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
 
       <dialog #dlg>
@@ -111,14 +113,16 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
             <p class="muted">{{ s.referrer | refName }} · {{ i18n.money(s.price) }}</p>
           }
           <label>{{ 'opp.message' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
-            <textarea name="msg" [(ngModel)]="message" maxlength="2000"></textarea>
+            <textarea name="msg" [(ngModel)]="message" maxlength="2000" rows="3" [placeholder]="'opp.messagePlaceholder' | t"></textarea>
+            <span class="muted small">{{ 'opp.messageHint' | t }}</span>
           </label>
-          <label>{{ 'opp.useOtherCv' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
-            <input type="file" accept="application/pdf" (change)="pickCv($event)">
-          </label>
+          <div class="stack" style="gap:.4rem">
+            <span style="font-weight:600;font-size:.88rem">{{ 'cv.which' | t }}</span>
+            @if (dialogOpen()) { <app-cv-links mode="pick" [(selectedId)]="cvId" /> }
+          </div>
           @if (requestError()) { <div class="notice bad">{{ requestError() }}</div> }
           <div class="row">
-            <button type="submit" [disabled]="sending()">{{ 'common.submit' | t }}</button>
+            <button type="submit" [disabled]="sending() || !cvId()">{{ 'common.submit' | t }}</button>
             <button type="button" class="secondary" (click)="dlg.close()">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
@@ -127,8 +131,6 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent } from '../../shared/shar
 })
 export class OpportunityDetailComponent implements OnInit {
   id = input.required<string>();
-  /** ?join=1: link sent to colleagues; opens the page in referrer mode so they can add their offer. */
-  joinParam = input<string | undefined>(undefined, { alias: 'join' });
   @ViewChild('dlg') dlg!: ElementRef<HTMLDialogElement>;
 
   private api = inject(Api);
@@ -145,7 +147,9 @@ export class OpportunityDetailComponent implements OnInit {
   sending = signal(false);
   requestError = signal('');
   message = '';
-  cvFile: File | null = null;
+  /** The CV link chosen in the request box. */
+  cvId = signal<number | null>(null);
+  dialogOpen = signal(false);
   join: { price?: number; capacity?: number } = { capacity: 10 };
 
   /** Verified referrer from the same company who hasn't joined yet. */
@@ -160,25 +164,21 @@ export class OpportunityDetailComponent implements OnInit {
   private interestList: Interest[] = [];
 
   ngOnInit() {
-    if (this.joinParam() === '1' && this.auth.role() === 'CANDIDATE' && this.auth.holds('REFERRER')) {
-      this.auth.switchRole('REFERRER').subscribe({ next: () => this.init(), error: () => this.init() });
-    } else {
-      this.init();
-    }
+    this.init();
   }
 
   private init() {
     const id = Number(this.id());
     this.api.opportunity(id).subscribe(o => this.opp.set(o));
     this.loadOffers();
-    if (this.auth.role() === 'REFERRER') {
+    if (this.auth.holds('REFERRER')) {
       this.api.referrerProfile().subscribe(p => this.myProfile.set(p));
       this.api.myOffers().subscribe(list => {
         if (list.some(m => m.opportunity.id === id && m.status !== 'DELETED')) this.myProfile.set(null);
       });
       this.loadPreview();
     }
-    if (this.auth.role() === 'CANDIDATE') {
+    if (this.auth.holds('CANDIDATE')) {
       this.api.opportunity(id).subscribe(o => this.api.interests().subscribe(list => {
         this.interestList = list;
         this.following.set(list.some(i => i.companyId === o.companyId && !i.roleCategory && !i.seniority));
@@ -220,34 +220,26 @@ export class OpportunityDetailComponent implements OnInit {
   openRequest(c: OfferCard) {
     this.selected.set(c);
     this.message = '';
-    this.cvFile = null;
     this.requestError.set('');
+    this.dialogOpen.set(true);
     this.dlg.nativeElement.showModal();
+    this.dlg.nativeElement.addEventListener('close', () => this.dialogOpen.set(false), { once: true });
   }
 
-  pickCv(ev: Event) { this.cvFile = (ev.target as HTMLInputElement).files?.[0] ?? null; }
 
   send() {
     const offer = this.selected();
-    if (!offer) return;
+    const cvId = this.cvId();
+    if (!offer || !cvId) return;
     this.sending.set(true);
     this.requestError.set('');
-    const create = (cvFileId?: number) => this.api.createRequest({ offerId: offer.offerId, cvFileId, message: this.message || undefined })
-      .subscribe({
-        next: r => {
-          this.dlg.nativeElement.close();
-          this.toast.ok(this.i18n.t('opp.requestSent'));
-          this.router.navigate(['/requests', r.id]);
-        },
-        error: e => { this.requestError.set(this.i18n.error(e)); this.sending.set(false); },
-      });
-    if (this.cvFile) {
-      this.api.upload('CV', this.cvFile).subscribe({
-        next: f => create(f.id),
-        error: e => { this.requestError.set(this.i18n.error(e)); this.sending.set(false); },
-      });
-    } else {
-      create();
-    }
+    this.api.createRequest({ offerId: offer.offerId, cvId, message: this.message || undefined }).subscribe({
+      next: r => {
+        this.dlg.nativeElement.close();
+        this.toast.ok(this.i18n.t('opp.requestSent'));
+        this.router.navigate(['/requests', r.id]);
+      },
+      error: e => { this.requestError.set(this.i18n.error(e)); this.sending.set(false); },
+    });
   }
 }

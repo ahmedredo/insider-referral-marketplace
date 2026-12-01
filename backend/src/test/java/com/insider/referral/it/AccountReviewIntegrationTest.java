@@ -1,0 +1,183 @@
+package com.insider.referral.it;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.insider.referral.file.StorageService;
+
+/**
+ * Account review: new accounts wait for an admin; referrers show a unique nickname and nickname picture when
+ * anonymous; job seekers show their photo; the admin lists people by role and approves or rejects with a reason.
+ */
+@SpringBootTest(properties = {
+        "app.admin.username=admin_review.test",
+        "app.admin.password=admin-pass-123",
+        "app.jobs.expiry-delay=PT1H",
+        "app.jobs.interview-confirm-delay=PT1H"
+})
+@AutoConfigureMockMvc
+@Import(TestDatabase.class)
+class AccountReviewIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @MockBean StorageService storage;
+
+    @Test
+    void reviewNicknamesPhotosAndAdminList() throws Exception {
+        when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
+        String admin = token(post(null, "/api/v1/auth/login", Map.of("username", "admin_review.test", "password", "admin-pass-123")));
+
+        // ---- a referrer: the LinkedIn check by the admin approves the account too
+        String ref = register("ref@review.test", "REFERRER", "Mona Real-Name", "mona-real");
+        get(ref, "/api/v1/me").andExpect(jsonPath("$.approvalStatus").value("PENDING"));
+        post(ref, "/api/v1/referrer/verification", Map.of("companyName", "Initech Review", "roleTitle", "Engineer")).andExpect(status().isCreated());
+        for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
+            post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
+        }
+        get(ref, "/api/v1/me").andExpect(jsonPath("$.approvalStatus").value("APPROVED"));
+
+        // anonymous needs a unique nickname; suggestions are offered
+        put(ref, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("NICKNAME_REQUIRED"));
+        JsonNode suggestions = body(get(ref, "/api/v1/referrer/nickname-suggestions"));
+        assertThat(suggestions.size()).isGreaterThan(0);
+        assertThat(suggestions.get(0).asText()).matches("[A-Z][a-z]+ [A-Z][a-z]+");
+        long nickPhoto = upload(ref);
+        put(ref, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM",
+                "nickname", "Ginger Cat", "nickPhotoFileId", nickPhoto))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("Ginger Cat"));
+
+        String ref2 = register("ref2@review.test", "REFERRER", "Other Person", "other-person");
+        put(ref2, "/api/v1/referrer/profile", Map.of("nickname", "ginger  CAT"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NICKNAME_TAKEN"));
+        put(ref2, "/api/v1/referrer/profile", Map.of("nickname", "<b>"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_NICKNAME"));
+
+        long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "SRE", "roleCategory", "DEVOPS",
+                "jobLink", "https://careers.initech-review.test/jobs/77", "capacity", 3))).get("id").asLong();
+        JsonNode card = body(get(null, "/api/v1/opportunities/" + opp + "/offers")).get(0);
+        assertThat(card.get("referrer").get("displayName").asText()).isEqualTo("Ginger Cat");
+        assertThat(card.get("referrer").get("photoFileId").asLong()).isEqualTo(nickPhoto);
+        assertThat(card.toString()).doesNotContain("Mona").doesNotContain("mona-real");
+        long offer = card.get("offerId").asLong();
+
+        // ---- a job seeker: real name + photo, but can't send requests before approval
+        String cand = register("cand@review.test", "CANDIDATE", "Karim Seeker", "karim-seeker");
+        long candPhoto = upload(cand);
+        put(cand, "/api/v1/candidate/profile", Map.of("photoFileId", candPhoto)).andExpect(jsonPath("$.photoFileId").value(candPhoto));
+        post(cand, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/k/view"))
+                .andExpect(status().isCreated());
+        post(cand, "/api/v1/requests", Map.of("offerId", offer))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_NOT_APPROVED"));
+
+        // ---- the admin's list: by role, by "both", by review status, with names, nickname, company, photos
+        JsonNode referrers = body(get(admin, "/api/v1/admin/users?role=REFERRER")).get("content");
+        JsonNode mona = find(referrers, "ref@review.test");
+        assertThat(mona.get("referrerName").asText()).isEqualTo("Mona Real-Name");
+        assertThat(mona.get("nickname").asText()).isEqualTo("Ginger Cat");
+        assertThat(mona.get("companyName").asText()).isEqualTo("Initech Review");
+        assertThat(mona.get("nickPhotoFileId").asLong()).isEqualTo(nickPhoto);
+        assertThat(mona.get("linkedinUrl").asText()).contains("mona-real");
+        JsonNode pending = body(get(admin, "/api/v1/admin/users?approval=PENDING")).get("content");
+        assertThat(find(pending, "cand@review.test").get("candidatePhotoFileId").asLong()).isEqualTo(candPhoto);
+        assertThat(pending.toString()).doesNotContain("ref@review.test");
+        assertThat(body(get(admin, "/api/v1/admin/users?both=true")).get("content")).isEmpty();
+
+        // ---- reject with a reason; the user is told and sees why
+        long candId = body(get(cand, "/api/v1/me")).get("id").asLong();
+        post(admin, "/api/v1/admin/users/" + candId + "/reject", Map.of("reason", "OTHER"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("NOTE_REQUIRED"));
+        post(admin, "/api/v1/admin/users/" + candId + "/reject", Map.of("reason", "NAME_MISMATCH",
+                "note", "Your LinkedIn says Karim S. Mahmoud")).andExpect(jsonPath("$.approvalStatus").value("REJECTED"));
+        get(cand, "/api/v1/me").andExpect(jsonPath("$.approvalStatus").value("REJECTED"))
+                .andExpect(jsonPath("$.approvalReason").value("NAME_MISMATCH"))
+                .andExpect(jsonPath("$.approvalNote").value("Your LinkedIn says Karim S. Mahmoud"));
+        assertThat(types(cand)).contains("ACCOUNT_REJECTED");
+
+        // fix the name, ask again, get approved, and now requests work
+        put(cand, "/api/v1/candidate/profile", Map.of("fullName", "Karim S. Mahmoud")).andExpect(status().isOk());
+        post(cand, "/api/v1/me/review-again", Map.of()).andExpect(jsonPath("$.approvalStatus").value("PENDING"));
+        post(cand, "/api/v1/me/review-again", Map.of()).andExpect(status().isConflict());
+        post(admin, "/api/v1/admin/users/" + candId + "/approve", Map.of()).andExpect(jsonPath("$.approvalStatus").value("APPROVED"));
+        assertThat(types(cand)).contains("ACCOUNT_APPROVED");
+        long req = body(post(cand, "/api/v1/requests", Map.of("offerId", offer)).andExpect(status().isCreated())).get("id").asLong();
+
+        // the employee sees the job seeker's real name and photo
+        get(ref, "/api/v1/requests/" + req).andExpect(jsonPath("$.candidate.fullName").value("Karim S. Mahmoud"))
+                .andExpect(jsonPath("$.candidate.photoFileId").value(candPhoto));
+
+        // a person can't review themselves via these endpoints, and admins aren't reviewed
+        post(cand, "/api/v1/admin/users/" + candId + "/approve", Map.of()).andExpect(status().isForbidden());
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static JsonNode find(JsonNode list, String email) {
+        for (JsonNode n : list) if (n.get("username").asText().equals(email.replace("@", "_"))) return n;
+        throw new AssertionError("no user " + email + " in " + list);
+    }
+
+    private List<String> types(String token) throws Exception {
+        List<String> out = new java.util.ArrayList<>();
+        for (JsonNode n : body(get(token, "/api/v1/notifications"))) out.add(n.get("type").asText());
+        return out;
+    }
+
+    private String register(String email, String role, String name, String linkedin) throws Exception {
+        return token(post(null, "/api/v1/auth/register", Map.of("username", email.replace("@", "_"), "password", "password123", "role", role,
+                "fullName", name, "linkedinUrl", "linkedin.com/in/" + linkedin)));
+    }
+
+    private long upload(String token) throws Exception {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+        MockMultipartFile file = new MockMultipartFile("file", "p.png", "image/png", png);
+        return body(mvc.perform(multipart("/api/v1/files").file(file).param("purpose", "PHOTO")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isCreated())).get("id").asLong();
+    }
+
+    private String token(ResultActions r) throws Exception {
+        return body(r.andExpect(status().is2xxSuccessful())).get("accessToken").asText();
+    }
+
+    private JsonNode body(ResultActions r) throws Exception {
+        return json.readTree(r.andReturn().getResponse().getContentAsString());
+    }
+
+    private ResultActions post(String token, String url, Object body) throws Exception {
+        return mvc.perform(auth(MockMvcRequestBuilders.post(url), token).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
+    }
+
+    private ResultActions put(String token, String url, Object body) throws Exception {
+        return mvc.perform(auth(MockMvcRequestBuilders.put(url), token).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
+    }
+
+    private ResultActions get(String token, String url) throws Exception {
+        return mvc.perform(auth(MockMvcRequestBuilders.get(url), token));
+    }
+
+    private static MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder b, String token) {
+        return token == null ? b : b.header("Authorization", "Bearer " + token);
+    }
+}

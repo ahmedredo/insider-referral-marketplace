@@ -12,7 +12,7 @@ import { Toast } from '../../shared/shared';
     <main class="container stack">
       <h1>{{ 'admin.verifTitle' | t }}</h1>
       <p class="notice">{{ 'admin.verifHint' | t }}</p>
-      @if (items().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+      @if (items().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
       <div class="card" style="overflow-x:auto">
         <table>
           <tbody>

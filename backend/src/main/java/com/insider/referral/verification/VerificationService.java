@@ -120,6 +120,16 @@ public class VerificationService {
         decide(v, adminId, VerificationRequest.Status.APPROVED, null);
         ReferrerProfile p = referrers.findById(v.getUserId()).orElseThrow();
         p.setVerificationStatus(ReferrerProfile.VerificationStatus.VERIFIED);
+        // the admin just checked the LinkedIn profile, name and company: that is the account review too
+        users.findById(v.getUserId()).ifPresent(u -> {
+            if (u.getApprovalStatus() != com.insider.referral.user.User.Approval.APPROVED) {
+                u.setApprovalStatus(com.insider.referral.user.User.Approval.APPROVED);
+                u.setApprovalReason(null);
+                u.setApprovalNote(null);
+                u.setApprovalDecidedAt(Instant.now(clock));
+                u.setApprovalDecidedBy(adminId);
+            }
+        });
         notifications.notify(v.getUserId(), NotificationType.VERIFICATION_APPROVED, Map.of("link", "/referrer/profile"));
         audit.log(adminId, "VERIFICATION_APPROVE", "verification_request", id, Map.of("userId", v.getUserId()));
         return toAdminDto(v);

@@ -7,9 +7,9 @@ function token(payload: object) {
 }
 
 describe('googleClaims', () => {
-  it('reads name and email, including Arabic names', () => {
-    expect(googleClaims(token({ email: 'a@gmail.com', name: 'أحمد رضا' }))).toEqual(jasmine.objectContaining({
-      email: 'a@gmail.com', name: 'أحمد رضا',
+  it('reads name and email, including non-ASCII names', () => {
+    expect(googleClaims(token({ email: 'a@gmail.com', name: 'José Müller' }))).toEqual(jasmine.objectContaining({
+      email: 'a@gmail.com', name: 'José Müller',
     }));
   });
 

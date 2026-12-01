@@ -16,7 +16,7 @@ interface Row { n: AppNotification; text: string; link?: string; }
         <h1>{{ 'notif.title' | t }}</h1>
         <button class="secondary" (click)="readAll()">{{ 'notif.markAll' | t }}</button>
       </div>
-      @if (rows().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+      @if (rows().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
       @for (r of rows(); track r.n.id) {
         <button class="card" style="text-align:start;color:inherit;display:block;width:100%"
                 [style.background]="r.n.readAt ? 'var(--surface)' : 'var(--brand-soft)'" (click)="open(r)">

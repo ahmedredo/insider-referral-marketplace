@@ -30,6 +30,9 @@ public class Guards {
         };
         if (!holds) throw ApiException.forbidden("Only a " + role.name().toLowerCase() + " can do this");
         if (u.getStatus() != User.Status.ACTIVE) throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED", "Account blocked");
+        if (u.getApprovalStatus() != User.Approval.APPROVED) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_NOT_APPROVED", "Your account is waiting for review by our team");
+        }
         return u;
     }
 

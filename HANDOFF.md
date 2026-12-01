@@ -110,7 +110,7 @@ cd mobile; dart run tool/smoke_auth.dart <backend log> http://localhost:8090   #
   case-insensitive (stored lowercase), unique. Errors `USERNAME_TAKEN`, `INVALID_USERNAME`;
   `BAD_CREDENTIALS` = "wrong username or password".
 - **No email on sign-up/login.** Google accounts keep their Google email (it links the Google identity).
-  Migration `V8__username_login.sql` gave existing accounts a username from their email
+  Migration `V12__username_login.sql` (was V8; renumbered after main added V8–V11) gave existing accounts a username from their email
   (`sara@x.com` → `sara`, `sara2` if taken), made `username` required + unique and `email` optional.
 - Google sign-up also asks for a username (web suggests one from the Google email).
 - Admin seeded from `ADMIN_USERNAME` (default `admin`) + `ADMIN_PASSWORD` (compose files, `.env.example`, DevServer updated).

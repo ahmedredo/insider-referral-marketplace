@@ -14,7 +14,8 @@ public final class AuthDtos {
             @NotNull Role role,
             @NotBlank @Size(max = 255) String fullName,
             @NotBlank String linkedinUrl,
-            @Pattern(regexp = "ar|en") String locale) {}
+            /** Also create the other role now: look for a job and refer, from one account. */
+            Boolean bothRoles) {}
 
     /** First call sends only idToken; a new user then sends it again with the sign-up fields (incl. a username). */
     public record GoogleAuthRequest(
@@ -23,7 +24,7 @@ public final class AuthDtos {
             @Size(max = 30) String username,
             @Size(max = 255) String fullName,
             String linkedinUrl,
-            @Pattern(regexp = "ar|en") String locale) {}
+            Boolean bothRoles) {}
 
     public record GoogleConfigResponse(String clientId) {}
 
@@ -39,12 +40,13 @@ public final class AuthDtos {
     /**
      * {@code role} is the role this session acts as; {@code roles} every role the user holds.
      * {@code email} is only present for Google accounts.
+     * {@code approvalStatus}: the admin review of the account; reason and note are shown when rejected.
      */
     public record MeResponse(Long id, Role role, java.util.List<Role> roles, String username, String email,
-                             String linkedinUrl, String locale) {
+                             String linkedinUrl, User.Approval approvalStatus, String approvalReason, String approvalNote) {
         public static MeResponse of(User u, Role role, java.util.List<Role> roles) {
             return new MeResponse(u.getId(), role, roles, u.getUsername(), u.getEmail(),
-                    u.getLinkedinUrl(), u.getLocale());
+                    u.getLinkedinUrl(), u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote());
         }
     }
 }

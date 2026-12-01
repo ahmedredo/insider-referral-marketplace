@@ -85,7 +85,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     }
                     AuthPrincipal p = jwt.parse(header.substring(7));
                     var auth = new UsernamePasswordAuthenticationToken(String.valueOf(p.id()), null,
-                            List.of(new SimpleGrantedAuthority("ROLE_" + p.role().name())));
+                            p.roles().stream().map(r -> new SimpleGrantedAuthority("ROLE_" + r.name())).toList());
                     acc.setUser(auth); // principal name = user id -> /user/{id}/queue/...
                 }
                 return message;

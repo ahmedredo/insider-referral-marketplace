@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import com.insider.referral.request.ReferralRequestService.Actor;
 import com.insider.referral.request.RequestDtos.*;
 import com.insider.referral.security.AuthPrincipal;
+import com.insider.referral.user.Role;
 
 import jakarta.validation.Valid;
 
@@ -24,81 +25,80 @@ public class RequestController {
     private final ReferralRequestRepository requests;
     private final RequestPresenter presenter;
     private final ProofService proofs;
+    private final RequestActors actors;
 
     public RequestController(ReferralRequestService service, ReferralRequestRepository requests, RequestPresenter presenter,
-                             ProofService proofs) {
+                             ProofService proofs, RequestActors actors) {
         this.proofs = proofs;
+        this.actors = actors;
         this.service = service;
         this.requests = requests;
         this.presenter = presenter;
     }
 
-    static Actor actor(AuthPrincipal p) {
-        return switch (p.role()) {
-            case CANDIDATE -> Actor.candidate(p.id());
-            case REFERRER -> Actor.referrer(p.id());
-            case ADMIN -> Actor.admin(p.id());
-        };
-    }
 
     @PostMapping("/requests")
     @PreAuthorize("hasRole('CANDIDATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public RequestView create(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody CreateRequest body) {
-        return presenter.present(service.create(me.id(), body), actor(me));
+        return presenter.present(service.create(me.id(), body), Actor.candidate(me.id()));
     }
 
-    /** Candidate: my requests. Referrer: incoming requests, optionally filtered by status. */
+    /**
+     * {@code as=CANDIDATE}: requests I made. {@code as=REFERRER}: requests I received, optionally filtered by status.
+     * Without {@code as}, the caller's default role. Someone with both roles uses both lists from one login.
+     */
     @GetMapping("/requests")
     public List<RequestView> list(@AuthenticationPrincipal AuthPrincipal me,
+                                  @RequestParam(required = false) Role as,
                                   @RequestParam(required = false) List<RequestStatus> status,
                                   @RequestParam(defaultValue = "0") int page,
                                   @RequestParam(defaultValue = "20") int size) {
         var pageable = PageRequest.of(page, Math.min(size, 100));
-        var result = switch (me.role()) {
+        Actor a = actors.forSide(me, as);
+        var result = switch (a.type()) {
             case CANDIDATE -> requests.findByCandidateIdOrderByCreatedAtDesc(me.id(), pageable);
             case REFERRER -> status == null || status.isEmpty()
                     ? requests.findByReferrerIdOrderByCreatedAtDesc(me.id(), pageable)
                     : requests.findByReferrerIdAndStatusInOrderByCreatedAtDesc(me.id(), EnumSet.copyOf(status), pageable);
-            case ADMIN -> requests.findAll(pageable);
+            default -> requests.findAll(pageable);
         };
-        Actor a = actor(me);
         return result.stream().map(r -> presenter.present(r, a)).toList();
     }
 
     @GetMapping("/requests/{id}")
     public RequestView get(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        return presenter.present(service.getVisible(id, actor(me)), actor(me));
+        return presenter.present(service.getVisible(id, actors.forRequest(me, id)), actors.forRequest(me, id));
     }
 
     @GetMapping("/requests/{id}/history")
     public List<HistoryEntry> history(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        return service.history(id, actor(me));
+        return service.history(id, actors.forRequest(me, id));
     }
 
     @PostMapping("/requests/{id}/open")
     @PreAuthorize("hasRole('REFERRER')")
     public RequestView open(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        return presenter.present(service.open(me.id(), id), actor(me));
+        return presenter.present(service.open(me.id(), id), actors.forRequest(me, id));
     }
 
     @PostMapping("/requests/{id}/accept")
     @PreAuthorize("hasRole('REFERRER')")
     public RequestView accept(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        return presenter.present(service.accept(me.id(), id), actor(me));
+        return presenter.present(service.accept(me.id(), id), actors.forRequest(me, id));
     }
 
     @PostMapping("/requests/{id}/reject")
     @PreAuthorize("hasRole('REFERRER')")
     public RequestView reject(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id, @Valid @RequestBody RejectRequest body) {
-        return presenter.present(service.reject(me.id(), id, body), actor(me));
+        return presenter.present(service.reject(me.id(), id, body), actors.forRequest(me, id));
     }
 
     @PostMapping("/requests/{id}/referred")
     @PreAuthorize("hasRole('REFERRER')")
     public RequestView referred(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id,
                                 @RequestBody(required = false) ProofBody body) {
-        return presenter.present(service.markReferred(me.id(), id, body == null ? null : body.proofFileId()), actor(me));
+        return presenter.present(service.markReferred(me.id(), id, body == null ? null : body.proofFileId()), actors.forRequest(me, id));
     }
 
     public record ProofBody(Long proofFileId) {}
@@ -108,7 +108,7 @@ public class RequestController {
 
     @GetMapping("/requests/{id}/proofs")
     public List<ProofService.ProofDto> proofs(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        return proofs.list(actor(me), id);
+        return proofs.list(actors.forRequest(me, id), id);
     }
 
     @PostMapping("/requests/{id}/proofs")
@@ -116,25 +116,25 @@ public class RequestController {
     @ResponseStatus(HttpStatus.CREATED)
     public ProofService.ProofDto addProof(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id,
                                           @Valid @RequestBody AddProof body) {
-        return proofs.add(actor(me), id, body.type(), body.fileId());
+        return proofs.add(actors.forRequest(me, id), id, body.type(), body.fileId());
     }
 
     @PostMapping("/requests/{id}/interview")
     @PreAuthorize("hasAnyRole('CANDIDATE','REFERRER')")
     public RequestView interview(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        return presenter.present(service.markInterview(actor(me), id), actor(me));
+        return presenter.present(service.markInterview(actors.forRequest(me, id), id), actors.forRequest(me, id));
     }
 
     @PostMapping("/requests/{id}/interview/confirm")
     @PreAuthorize("hasRole('CANDIDATE')")
     public RequestView confirmInterview(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        return presenter.present(service.confirmInterview(me.id(), id), actor(me));
+        return presenter.present(service.confirmInterview(me.id(), id), actors.forRequest(me, id));
     }
 
     @PostMapping("/requests/{id}/not-selected")
     @PreAuthorize("hasRole('CANDIDATE')")
     public RequestView notSelected(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id, @RequestBody(required = false) NoteBody body) {
-        return presenter.present(service.markNotSelected(me.id(), id, body == null ? null : body.note()), actor(me));
+        return presenter.present(service.markNotSelected(me.id(), id, body == null ? null : body.note()), actors.forRequest(me, id));
     }
 
     @PostMapping("/offers/{offerId}/clear")

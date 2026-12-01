@@ -19,13 +19,18 @@ public class ReportController {
 
     private final ReportService reports;
 
-    public ReportController(ReportService reports) { this.reports = reports; }
+    private final com.insider.referral.request.RequestActors actors;
+
+    public ReportController(ReportService reports, com.insider.referral.request.RequestActors actors) {
+        this.reports = reports;
+        this.actors = actors;
+    }
 
     @PostMapping("/requests/{id}/reports")
     @PreAuthorize("hasAnyRole('CANDIDATE','REFERRER')")
     @ResponseStatus(HttpStatus.CREATED)
     public ReportDto create(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id, @RequestBody CreateReport body) {
-        Actor actor = me.role() == Role.CANDIDATE ? Actor.candidate(me.id()) : Actor.referrer(me.id());
+        Actor actor = actors.forRequest(me, id);
         return reports.create(actor, id, body);
     }
 

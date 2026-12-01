@@ -33,7 +33,7 @@ import com.insider.referral.file.StorageService;
  * sign-up, LinkedIn verification by admin, opportunity + dedup, anonymity,
  * request lifecycle, points, CLEAR refund and authorization.
  */
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.accounts.auto-approve=true",
         "app.admin.username=admin_test.local",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
@@ -75,7 +75,7 @@ class ReferralLifecycleIntegrationTest {
         get(referrer, "/api/v1/admin/verifications").andExpect(status().isForbidden());
         post(admin, "/api/v1/admin/verifications/" + queue.get(0).get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
 
-        put(referrer, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM"))
+        put(referrer, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM", "nickname", nick()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
 
         // --- opportunity + dedup
@@ -84,29 +84,36 @@ class ReferralLifecycleIntegrationTest {
         post(referrer, "/api/v1/opportunities", opportunityBody("https://JOBS.acme.test/1"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OPPORTUNITY_EXISTS"));
 
-        // --- public referrer card is anonymous
+        // --- public referrer card is anonymous: the nickname, never the real name
         String cards = get(null, "/api/v1/opportunities/" + oppId + "/offers").andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(cards).contains("Anonymous Backend Engineer").contains("Acme Corp")
+        assertThat(cards).contains("Test Nick").contains("Acme Corp")
                 .doesNotContain(REFERRER_NAME).doesNotContain("ref-one").doesNotContain("userId");
         long offerId = json.readTree(cards).get(0).get("offerId").asLong();
 
-        // --- candidate uploads CV and requests
-        long cvId = uploadCv(candidate);
-        put(candidate, "/api/v1/candidate/profile", Map.of("defaultCvFileId", cvId)).andExpect(status().isOk());
-        JsonNode req = body(post(candidate, "/api/v1/requests", Map.of("offerId", offerId, "message", "Hi!"))
+        // --- candidate saves CV links and requests
+        // CVs are links; with two, the job seeker has to pick one
+        long backendCv = body(post(candidate, "/api/v1/candidate/cvs", Map.of("label", "Backend Engineer",
+                "url", "https://drive.google.com/file/d/backend-cv/view")).andExpect(status().isCreated())).get("id").asLong();
+        post(candidate, "/api/v1/candidate/cvs", Map.of("label", "AI", "url", "https://drive.google.com/file/d/ai-cv/view"))
+                .andExpect(status().isCreated());
+        post(candidate, "/api/v1/candidate/cvs", Map.of("label", "Bad", "url", "javascript:alert(1)"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_CV_URL"));
+        post(candidate, "/api/v1/requests", Map.of("offerId", offerId))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CV_CHOICE_REQUIRED"));
+        JsonNode req = body(post(candidate, "/api/v1/requests", Map.of("offerId", offerId, "cvId", backendCv, "message", "Hi!"))
                 .andExpect(status().isCreated()));
         long reqId = req.get("id").asLong();
         assertThat(req.get("status").asText()).isEqualTo("REQUESTED");
         assertThat(req.toString()).doesNotContain(REFERRER_NAME).doesNotContain("ref-one");
         get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(9));
 
-        post(candidate, "/api/v1/requests", Map.of("offerId", offerId))
+        post(candidate, "/api/v1/requests", Map.of("offerId", offerId, "cvId", backendCv))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACTIVE_REQUEST_EXISTS"));
 
         // --- referrer sees CV, candidate can't drive referrer steps
-        get(referrer, "/api/v1/requests").andExpect(jsonPath("$[0].candidate.cvFileId").value(cvId));
-        get(referrer, "/api/v1/files/" + cvId + "/download-url").andExpect(status().isOk());
+        get(referrer, "/api/v1/requests").andExpect(jsonPath("$[0].candidate.cvUrl").value("https://drive.google.com/file/d/backend-cv/view"))
+                .andExpect(jsonPath("$[0].candidate.cvLabel").value("Backend Engineer"));
         post(candidate, "/api/v1/requests/" + reqId + "/accept", Map.of()).andExpect(status().isForbidden());
 
         // --- lifecycle
@@ -127,12 +134,12 @@ class ReferralLifecycleIntegrationTest {
         long opp2 = body(post(referrer, "/api/v1/opportunities", opportunityBody("https://jobs.acme.test/2"))).get("id").asLong();
         long offer2 = json.readTree(get(null, "/api/v1/opportunities/" + opp2 + "/offers").andReturn().getResponse()
                 .getContentAsString()).get(0).get("offerId").asLong();
-        long req2 = body(post(candidate, "/api/v1/requests", Map.of("offerId", offer2))).get("id").asLong();
+        long req2 = body(post(candidate, "/api/v1/requests", Map.of("offerId", offer2, "cvId", backendCv))).get("id").asLong();
         get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(8));
         post(referrer, "/api/v1/offers/" + offer2 + "/clear", Map.of()).andExpect(jsonPath("$.closedRequests").value(1));
         get(candidate, "/api/v1/requests/" + req2).andExpect(jsonPath("$.status").value("CLOSED_BY_REFERRER"));
         get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(9));
-        post(candidate, "/api/v1/requests", Map.of("offerId", offer2))
+        post(candidate, "/api/v1/requests", Map.of("offerId", offer2, "cvId", backendCv))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OFFER_CLOSED"));
 
         // --- notifications were persisted for the candidate
@@ -158,12 +165,6 @@ class ReferralLifecycleIntegrationTest {
     }
 
 
-    private long uploadCv(String token) throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", "cv.pdf", "application/pdf",
-                "%PDF-1.4 fake cv".getBytes(StandardCharsets.US_ASCII));
-        return body(mvc.perform(multipart("/api/v1/files").file(file).param("purpose", "CV")
-                .header("Authorization", "Bearer " + token)).andExpect(status().isCreated())).get("id").asLong();
-    }
 
     private ResultActions post(String token, String url, Object body) throws Exception {
         return mvc.perform(auth(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url), token)
@@ -186,4 +187,8 @@ class ReferralLifecycleIntegrationTest {
     private JsonNode body(ResultActions r) throws Exception {
         return json.readTree(r.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
+
+    private static final java.util.concurrent.atomic.AtomicInteger NICK = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static String nick() { return "Test Nick " + NICK.incrementAndGet() + " " + System.nanoTime() % 100000; }
 }

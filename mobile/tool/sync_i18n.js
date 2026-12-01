@@ -1,4 +1,4 @@
-// Copies the AR/EN dictionaries from the Angular app into Flutter assets, so web and mobile share one text source.
+// Copies the English dictionaries from the Angular app into Flutter assets, so web and mobile share one text source.
 // Usage (from /mobile): node tool/sync_i18n.js
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +23,7 @@ function read(file) {
   return dict;
 }
 
-for (const [lang, files] of Object.entries({ ar: ['ar.ts', 'ar-phase5-7.ts'], en: ['en.ts', 'en-phase5-7.ts'] })) {
+for (const [lang, files] of Object.entries({ en: ['en.ts', 'en-phase5-7.ts'] })) {
   const merged = Object.assign({}, ...files.map(read));
   const extraFile = path.join(out, `${lang}.mobile.json`);
   if (fs.existsSync(extraFile)) Object.assign(merged, JSON.parse(fs.readFileSync(extraFile, 'utf8')));

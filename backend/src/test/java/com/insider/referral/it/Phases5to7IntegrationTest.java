@@ -37,7 +37,7 @@ import com.insider.referral.payment.PaymentService;
  * Direct and Via-platform payments, commission dues (and the accept block when overdue),
  * reports + admin resolution, blocking (blacklist, refunds, login refused) and ratings.
  */
-@SpringBootTest(properties = {
+@SpringBootTest(properties = {"app.accounts.auto-approve=true",
         "app.admin.username=admin_test.local",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
@@ -273,7 +273,7 @@ class Phases5to7IntegrationTest {
         for (JsonNode v : queue) {
             if (v.get("username").asText().equals(u.username)) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
         }
-        Map<String, Object> profile = new java.util.HashMap<>(Map.of("displayMode", "ANONYMOUS", "payoutMode", payout));
+        Map<String, Object> profile = new java.util.HashMap<>(Map.of("displayMode", "ANONYMOUS", "payoutMode", payout, "nickname", nick()));
         if (instapay != null) profile.put("instapayNumber", instapay);
         put(u.token, "/api/v1/referrer/profile", profile).andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
         return u;
@@ -281,8 +281,7 @@ class Phases5to7IntegrationTest {
 
     private User candidate() throws Exception {
         User u = register("CANDIDATE");
-        long cv = upload(u.token, "CV", "pdf");
-        put(u.token, "/api/v1/candidate/profile", Map.of("defaultCvFileId", cv)).andExpect(status().isOk());
+        post(u.token, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/test-cv/view")).andExpect(status().isCreated());
         return u;
     }
 
@@ -341,4 +340,8 @@ class Phases5to7IntegrationTest {
     private JsonNode body(ResultActions r) throws Exception {
         return json.readTree(r.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
+
+    private static final java.util.concurrent.atomic.AtomicInteger NICK = new java.util.concurrent.atomic.AtomicInteger();
+
+    private static String nick() { return "Test Nick " + NICK.incrementAndGet() + " " + System.nanoTime() % 100000; }
 }

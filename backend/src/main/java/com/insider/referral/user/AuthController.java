@@ -28,7 +28,7 @@ public class AuthController {
 
     public AuthController(AuthService auth,
                           @org.springframework.beans.factory.annotation.Value("${app.cookie.secure:false}") boolean secureCookie,
-                          @org.springframework.beans.factory.annotation.Value("${app.jwt.refresh-ttl:P30D}") java.time.Duration refreshTtl) {
+                          @org.springframework.beans.factory.annotation.Value("${app.jwt.refresh-ttl}") java.time.Duration refreshTtl) {
         this.auth = auth;
         this.secureCookie = secureCookie;
         this.refreshTtl = refreshTtl;
@@ -94,6 +94,12 @@ public class AuthController {
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal AuthPrincipal me) {
         return auth.me(me.id(), me.role());
+    }
+
+    /** "I fixed my profile, please review my account again." */
+    @PostMapping("/me/review-again")
+    public MeResponse reviewAgain(@AuthenticationPrincipal AuthPrincipal me) {
+        return auth.requestReview(me.id(), me.role());
     }
 
     /** Act as CANDIDATE or REFERRER; adds the role on first use. Returns fresh tokens for that role. */

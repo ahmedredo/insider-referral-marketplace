@@ -16,7 +16,12 @@ public class ReferrerProfile {
     @Id
     private Long userId;
     private String fullName;
+    /** Real photo, shown when the profile is public. */
     private Long photoFileId;
+    /** Unique nickname shown when anonymous, e.g. "Ginger Cat". The real name is still required. */
+    private String nickname;
+    /** The picture shown with the nickname when anonymous. */
+    private Long nickPhotoFileId;
     private Long companyId;
     private String roleTitle;
 

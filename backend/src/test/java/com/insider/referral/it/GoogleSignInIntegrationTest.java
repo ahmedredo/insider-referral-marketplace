@@ -29,7 +29,7 @@ import com.insider.referral.user.GoogleTokenVerifier.GoogleIdentity;
 import com.insider.referral.user.UserRepository;
 
 /** Sign in with Google: sign-up completion (with a username), linking by email, no password login for Google-only accounts. */
-@SpringBootTest(properties = {"app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
 @AutoConfigureMockMvc
 @Import(TestDatabase.class)
 class GoogleSignInIntegrationTest {
@@ -92,7 +92,7 @@ class GoogleSignInIntegrationTest {
     @Test
     void accountThatKeptItsEmailIsLinkedByVerifiedEmail() throws Exception {
         register("linked.user", "linkedin.com/in/google-linked");
-        // accounts created before username sign-in keep their email (V8 migration)
+        // accounts created before username sign-in keep their email (V12 migration)
         users.findByUsername("linked.user").ifPresent(u -> {
             u.setEmail("linked@example.com");
             users.save(u);

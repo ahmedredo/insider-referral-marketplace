@@ -20,7 +20,8 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
     /** File is a chat attachment or proof on a request where the user is a party. */
     @Query(value = """
             select exists (select 1 from chat_messages m join referral_requests r on r.id = m.request_id
-                           where m.attachment_file_id = :fileId and (r.candidate_id = :userId or r.referrer_id = :userId))
+                           where m.attachment_file_id = :fileId and m.deleted_at is null
+                             and (r.candidate_id = :userId or r.referrer_id = :userId))
                 or exists (select 1 from proofs p join referral_requests r on r.id = p.request_id
                            where p.file_id = :fileId
                              and (r.referrer_id = :userId or (r.candidate_id = :userId and p.type <> 'COMMISSION')))

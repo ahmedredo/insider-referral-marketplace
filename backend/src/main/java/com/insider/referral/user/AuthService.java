@@ -38,12 +38,15 @@ public class AuthService {
     private final GoogleTokenVerifier google;
     private final Clock clock;
     private final Duration refreshTtl;
+    /** Development / tests: new accounts are approved right away instead of waiting for an admin. */
+    @Value("${app.accounts.auto-approve:false}")
+    private boolean autoApprove;
 
     public AuthService(UserRepository users, BlacklistRepository blacklist, RefreshTokenRepository refreshTokens,
                        CandidateProfileRepository candidates,
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt,
                        SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, Clock clock,
-                       @Value("${app.jwt.refresh-ttl:P30D}") Duration refreshTtl) {
+                       @Value("${app.jwt.refresh-ttl}") Duration refreshTtl) {
         this.users = users;
         this.blacklist = blacklist;
         this.refreshTokens = refreshTokens;
@@ -61,7 +64,7 @@ public class AuthService {
     @Transactional
     public TokenResponse register(RegisterRequest r) {
         User u = createUser(r.role(), r.username(), null, encoder.encode(r.password()), null, r.fullName(),
-                r.linkedinUrl(), r.locale());
+                r.linkedinUrl(), Boolean.TRUE.equals(r.bothRoles()));
         return issueTokens(u);
     }
 
@@ -84,7 +87,8 @@ public class AuthService {
         if (r.role() == null || isBlank(r.username()) || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "GOOGLE_SIGNUP_REQUIRED", "Finish creating your account");
         }
-        return issueTokens(createUser(r.role(), r.username(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(), r.locale()));
+        return issueTokens(createUser(r.role(), r.username(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(),
+                Boolean.TRUE.equals(r.bothRoles())));
     }
 
     public GoogleConfigResponse googleConfig() {
@@ -93,7 +97,7 @@ public class AuthService {
 
     /** {@code rawEmail} only for Google accounts (the Google-verified address); null for username sign-ups. */
     private User createUser(Role role, String rawUsername, String rawEmail, String passwordHash, String googleSub, String fullName,
-                            String rawLinkedin, String locale) {
+                            String rawLinkedin, boolean bothRoles) {
         if (role == Role.ADMIN) throw ApiException.forbidden("Admins cannot self-register");
         String username = Normalizers.validUsername(rawUsername);
         String email = Normalizers.email(rawEmail);
@@ -115,11 +119,12 @@ public class AuthService {
         u.setPasswordHash(passwordHash);
         u.setGoogleSub(googleSub);
         u.setLinkedinUrl(linkedin);
-        u.setLocale(locale == null ? "ar" : locale);
         u.setCreatedAt(now);
+        u.setApprovalStatus(autoApprove ? User.Approval.APPROVED : User.Approval.PENDING);
         users.save(u);
 
         createProfile(u.getId(), role, fullName, now);
+        if (bothRoles) createProfile(u.getId(), role == Role.CANDIDATE ? Role.REFERRER : Role.CANDIDATE, fullName, now);
         return u;
     }
 
@@ -184,6 +189,17 @@ public class AuthService {
         refreshTokens.findByTokenHash(Hashing.sha256(refreshToken)).ifPresent(t -> refreshTokens.revokeAllForUser(t.getUserId()));
     }
 
+    /** After fixing a rejected profile: back in the admin's queue. */
+    @Transactional
+    public MeResponse requestReview(Long userId, Role activeRole) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getApprovalStatus() != User.Approval.REJECTED) {
+            throw ApiException.conflict("NOT_REJECTED", "Your account is not rejected");
+        }
+        u.setApprovalStatus(User.Approval.PENDING);
+        return MeResponse.of(u, activeRole, rolesOf(u));
+    }
+
     public MeResponse me(Long userId, Role activeRole) {
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         return MeResponse.of(u, activeRole, rolesOf(u));
@@ -237,6 +253,6 @@ public class AuthService {
         t.setExpiresAt(now.plus(refreshTtl));
         t.setRole(role);
         refreshTokens.save(t);
-        return new TokenResponse(jwt.issueAccessToken(u.getId(), role), raw, jwt.accessTtlSeconds(), MeResponse.of(u, role, rolesOf(u)));
+        return new TokenResponse(jwt.issueAccessToken(u.getId(), role, rolesOf(u)), raw, jwt.accessTtlSeconds(), MeResponse.of(u, role, rolesOf(u)));
     }
 }

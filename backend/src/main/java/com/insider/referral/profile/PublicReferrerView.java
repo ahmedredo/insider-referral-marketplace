@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * The ONLY shape in which a referrer is shown to candidates (spec 3.3, 13).
- * Anonymous referrers: no name, no photo, no LinkedIn, and never the user id.
+ * Anonymous referrers: their nickname and nickname picture only (no real name, photo or LinkedIn), never the user id.
  * Built exclusively through {@link #of} so the rule lives in one tested place.
  */
 public record PublicReferrerView(
@@ -32,11 +32,11 @@ public record PublicReferrerView(
         boolean anon = p.getDisplayMode() == ReferrerProfile.DisplayMode.ANONYMOUS;
         String role = p.getRoleTitle() == null ? "Employee" : p.getRoleTitle();
         return new PublicReferrerView(
-                anon ? "Anonymous " + role : p.getFullName(),
+                anon ? (p.getNickname() != null ? p.getNickname() : "Anonymous " + role) : p.getFullName(),
                 anon,
                 companyName,
                 role,
-                anon ? null : p.getPhotoFileId(),
+                anon ? p.getNickPhotoFileId() : p.getPhotoFileId(),
                 anon ? null : linkedinUrl,
                 p.isVerified(),
                 p.isWorkEmailVerified(),

@@ -15,7 +15,7 @@ import { Toast } from '../../shared/shared';
       <h1>{{ 'comm.title' | t }}</h1>
       <p class="muted">{{ 'comm.text' | t }}</p>
       @if (overdue() > 0) { <div class="notice bad">{{ 'comm.overdueBlock' | t }}</div> }
-      @if (items().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+      @if (items().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
       @for (c of items(); track c.id) {
         <article class="card row spread">
           <div class="stack" style="gap:.2rem">

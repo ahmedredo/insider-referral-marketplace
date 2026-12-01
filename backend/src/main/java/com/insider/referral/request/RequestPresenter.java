@@ -38,11 +38,12 @@ public class RequestPresenter {
         PublicReferrerView referrer = referrers.present(r.getReferrerId());
         CandidateSummary candidate = null;
         if (viewer.type() != ActorType.CANDIDATE) {
-            String name = candidates.findById(r.getCandidateId()).map(CandidateProfile::getFullName).orElse(null);
-            candidate = new CandidateSummary(name, "https://www." + r.getLinkedinUrl(), r.getCvFileId());
+            CandidateProfile cp = candidates.findById(r.getCandidateId()).orElse(null);
+            candidate = new CandidateSummary(cp == null ? null : cp.getFullName(), cp == null ? null : cp.getPhotoFileId(),
+                    "https://www." + r.getLinkedinUrl(), r.getCvLabel(), r.getCvUrl());
         }
         return new RequestView(r.getId(), r.getStatus(), r.isDisputed(), opp, r.getOfferId(), r.getPrice(),
                 r.getPayoutMode(), r.getMessage(), r.getRejectionReason(), r.getExpiresAt(),
-                r.getInterviewConfirmDeadline(), r.getCreatedAt(), r.getUpdatedAt(), referrer, candidate);
+                r.getInterviewConfirmDeadline(), r.getCreatedAt(), r.getUpdatedAt(), referrer, candidate, viewer.type());
     }
 }

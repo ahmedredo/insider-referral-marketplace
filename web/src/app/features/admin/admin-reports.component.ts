@@ -16,7 +16,7 @@ import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
           <button [class.secondary]="status() !== s" (click)="status.set(s); load()">{{ 'report.status.' + s | t }}</button>
         }
       </div>
-      @if (items().length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+      @if (items().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
       @for (r of items(); track r.id) {
         <a class="card row spread" [routerLink]="['/admin/reports', r.id]" style="color:inherit;text-decoration:none">
           <div class="stack" style="gap:.2rem">

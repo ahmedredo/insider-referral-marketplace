@@ -151,7 +151,7 @@ export const EN_5_7: Record<string, string> = {
   'reason.INTERVIEW_CONFIRMED_BY_ADMIN': 'Interview confirmed by the platform',
   'reason.CLOSED_BY_ADMIN': 'Closed by the platform',
 
-  'notif.NEW_CHAT_MESSAGE': 'New message on request #{requestId}',
+  'notif.NEW_CHAT_MESSAGE': 'New messages ({count}) on request #{requestId}',
   'notif.PAYMENT_REMINDER': 'Reminder: {amount} EGP is due for request #{requestId}',
   'notif.PAYMENT_MARKED_PAID': 'The candidate marked {amount} EGP as paid on request #{requestId}',
   'notif.PAYMENT_CONFIRMED': 'Payment confirmed on request #{requestId}',
@@ -162,6 +162,8 @@ export const EN_5_7: Record<string, string> = {
   'notif.NEW_PROOF': 'New proof added on request #{requestId}',
   'notif.REPORT_OUTCOME': 'A report on request #{requestId} was resolved',
   'notif.ACCOUNT_BLOCKED': 'Your account was blocked',
+  'notif.ACCOUNT_APPROVED': 'Your account is approved. Welcome aboard!',
+  'notif.ACCOUNT_REJECTED': "Your account wasn't approved yet. See the reason at the top of the page.",
 
   'err.CHAT_CLOSED': "The chat is open from the referrer's review until the request ends.",
   'err.CHAT_NOT_OPEN': 'The chat opens when the referrer opens your request.',

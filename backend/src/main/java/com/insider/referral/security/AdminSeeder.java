@@ -45,6 +45,7 @@ public class AdminSeeder implements ApplicationRunner {
         User admin = new User();
         admin.setRole(Role.ADMIN);
         admin.setUsername(name);
+        admin.setApprovalStatus(User.Approval.APPROVED);
         admin.setPasswordHash(encoder.encode(password));
         admin.setCreatedAt(Instant.now(clock));
         users.save(admin);

@@ -1,10 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-  AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
+  Approval, AccountRejectReason, Cv, AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
-  Verification, ChatMessage, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
+  Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
   Report, ReportReason, ReportStatus, ReportAction, ReportCase, Rating, AdminUser, AdminStats, Role, BlacklistEntry,
 } from './api.models';
 
@@ -35,17 +35,24 @@ export class Api {
   refresh() { return this.http.post<TokenResponse>(`${B}/auth/refresh`, {}); }
   logout() { return this.http.post<void>(`${B}/auth/logout`, {}); }
   me() { return this.http.get<Me>(`${B}/me`); }
+  /** After fixing a profile that wasn't approved: back to the admin's queue. */
+  reviewAgain() { return this.http.post<Me>(`${B}/me/review-again`, {}); }
+  nicknameSuggestions() { return this.http.get<string[]>(`${B}/referrer/nickname-suggestions`); }
 
   // profiles
   candidateProfile() { return this.http.get<CandidateProfile>(`${B}/candidate/profile`); }
-  updateCandidateProfile(body: { fullName?: string; defaultCvFileId?: number }) {
+  cvs() { return this.http.get<Cv[]>(`${B}/candidate/cvs`); }
+  addCv(body: { label: string; url: string }) { return this.http.post<Cv>(`${B}/candidate/cvs`, body); }
+  updateCv(id: number, body: { label: string; url: string }) { return this.http.put<Cv>(`${B}/candidate/cvs/${id}`, body); }
+  deleteCv(id: number) { return this.http.delete<void>(`${B}/candidate/cvs/${id}`); }
+  updateCandidateProfile(body: { fullName?: string; photoFileId?: number }) {
     return this.http.put<CandidateProfile>(`${B}/candidate/profile`, body);
   }
   interests() { return this.http.get<Interest[]>(`${B}/candidate/interests`); }
   replaceInterests(interests: Interest[]) { return this.http.put<Interest[]>(`${B}/candidate/interests`, { interests }); }
   points() { return this.http.get<PointsBalance>(`${B}/candidate/points`); }
   referrerProfile() { return this.http.get<ReferrerProfile>(`${B}/referrer/profile`); }
-  updateReferrerProfile(body: Partial<Pick<ReferrerProfile, 'fullName' | 'photoFileId' | 'displayMode' | 'payoutMode' | 'instapayNumber'>>) {
+  updateReferrerProfile(body: Partial<Pick<ReferrerProfile, 'fullName' | 'photoFileId' | 'nickname' | 'nickPhotoFileId' | 'displayMode' | 'payoutMode' | 'instapayNumber'>>) {
     return this.http.put<ReferrerProfile>(`${B}/referrer/profile`, body);
   }
   payoutPreview(price?: number) { return this.http.get<PayoutPreview>(`${B}/referrer/payout-preview`, { params: params({ price }) }); }
@@ -82,8 +89,9 @@ export class Api {
   clearOffer(offerId: number) { return this.http.post<{ offerId: number; closedRequests: number }>(`${B}/offers/${offerId}/clear`, {}); }
 
   // requests
-  requests(status?: RequestStatus[], page = 0, size = 50) {
-    return this.http.get<RequestView[]>(`${B}/requests`, { params: params({ status, page, size }) });
+  /** as=CANDIDATE: requests I made; as=REFERRER: requests I received. */
+  requests(as: 'CANDIDATE' | 'REFERRER', status?: RequestStatus[], page = 0, size = 50) {
+    return this.http.get<RequestView[]>(`${B}/requests`, { params: params({ as, status, page, size }) });
   }
   createRequest(body: CreateRequest) { return this.http.post<RequestView>(`${B}/requests`, body); }
   request(id: number) { return this.http.get<RequestView>(`${B}/requests/${id}`); }
@@ -112,6 +120,17 @@ export class Api {
 
   // ---- phase 5: chat + proofs
   chat(requestId: number, afterId?: number) { return this.http.get<ChatMessage[]>(`${B}/requests/${requestId}/chat`, { params: params({ afterId }) }); }
+  editChat(requestId: number, messageId: number, body: string) {
+    return this.http.patch<ChatMessage>(`${B}/requests/${requestId}/chat/${messageId}`, { body });
+  }
+  deleteChat(requestId: number, messageId: number) {
+    return this.http.delete<ChatMessage>(`${B}/requests/${requestId}/chat/${messageId}`);
+  }
+  markChatRead(requestId: number, lastMessageId?: number) {
+    return this.http.post<ReadReceipt>(`${B}/requests/${requestId}/chat/read`, { lastMessageId });
+  }
+  chats() { return this.http.get<ChatSummary[]>(`${B}/chats`); }
+  chatUnread() { return this.http.get<{ count: number }>(`${B}/chats/unread-count`); }
   sendChat(requestId: number, body?: string, attachmentFileId?: number) {
     return this.http.post<ChatMessage>(`${B}/requests/${requestId}/chat`, { body, attachmentFileId });
   }
@@ -148,10 +167,14 @@ export class Api {
   adminResolveReport(id: number, action: ReportAction, resolution?: string) {
     return this.http.post<Report>(`${B}/admin/reports/${id}/resolve`, { action, resolution });
   }
-  adminUsers(f: { q?: string; role?: Role; status?: 'ACTIVE' | 'BLOCKED'; page?: number }) {
+  adminUsers(f: { q?: string; role?: Role; both?: boolean; approval?: Approval; status?: 'ACTIVE' | 'BLOCKED'; page?: number }) {
     return this.http.get<Page<AdminUser>>(`${B}/admin/users`, { params: params({ ...f, size: 30 }) });
   }
   adminUser(id: number) { return this.http.get<AdminUser>(`${B}/admin/users/${id}`); }
+  adminApproveUser(id: number) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/approve`, {}); }
+  adminRejectUser(id: number, reason: AccountRejectReason, note?: string) {
+    return this.http.post<AdminUser>(`${B}/admin/users/${id}/reject`, { reason, note });
+  }
   adminBlock(id: number, reason: string) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/block`, { reason }); }
   adminUnblock(id: number) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/unblock`, {}); }
   adminBlacklist() { return this.http.get<BlacklistEntry[]>(`${B}/admin/blacklist`); }

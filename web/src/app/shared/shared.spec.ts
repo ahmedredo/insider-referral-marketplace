@@ -2,26 +2,21 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, UrlTree } from '@angular/router';
-import { Observable, firstValueFrom } from 'rxjs';
 import { PublicReferrer } from '../core/api.models';
 import { roleGuard } from '../core/guards';
-import { I18n } from '../core/i18n/i18n.service';
 import { ReferrerNamePipe } from './shared';
 
 const stats = { requestsAccepted: 0, referralsSent: 0, reachedInterview: 0, ratingCount: 0, expiredWithoutAction: 0 };
 
 describe('ReferrerNamePipe', () => {
-  it('never shows an anonymous referrer by name, in either language', () => {
+  it('never shows an anonymous referrer by name', () => {
     TestBed.configureTestingModule({});
-    const i18n = TestBed.inject(I18n);
     const pipe = TestBed.runInInjectionContext(() => new ReferrerNamePipe());
     const anon: PublicReferrer = { displayName: 'Anonymous Data Lead', anonymous: true, roleTitle: 'Data Lead',
       verifiedProfile: true, verifiedEmployee: false, stats };
-    i18n.lang.set('ar');
-    expect(pipe.transform(anon)).toBe('مجهول · Data Lead');
-    i18n.lang.set('en');
     expect(pipe.transform(anon)).toBe('Anonymous · Data Lead');
     expect(pipe.transform({ ...anon, anonymous: false, displayName: 'Sara Nabil' })).toBe('Sara Nabil');
+    expect(pipe.transform({ ...anon, displayName: 'Ginger Cat' })).toBe('Ginger Cat');
   });
 });
 
@@ -44,14 +39,10 @@ describe('roleGuard', () => {
   it('keeps a single-role user out of the other role', () =>
     expect(run({ id: 3, role: 'CANDIDATE', roles: ['CANDIDATE'] }, 'REFERRER')).toBe('/opportunities'));
 
-  it('switches a user who holds both roles to the one the page needs', async () => {
-    const result = run({ id: 4, role: 'CANDIDATE', roles: ['CANDIDATE', 'REFERRER'] }, 'REFERRER') as unknown as Observable<boolean>;
-    const done = firstValueFrom(result);
-    const http = TestBed.inject(HttpTestingController);
-    const req = http.expectOne('/api/v1/auth/switch-role');
-    expect(req.request.body).toEqual({ role: 'REFERRER' });
-    req.flush({ accessToken: 'a', expiresIn: 900, user: { id: 4, role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'], username: 'x', locale: 'ar' } });
-    expect(await done).toBeTrue();
+  it('lets a user who holds both roles into either side without switching', () => {
+    expect(run({ id: 4, role: 'CANDIDATE', roles: ['CANDIDATE', 'REFERRER'] }, 'REFERRER')).toBeTrue();
+    expect(run({ id: 4, role: 'CANDIDATE', roles: ['CANDIDATE', 'REFERRER'] }, 'CANDIDATE')).toBeTrue();
+    TestBed.inject(HttpTestingController).expectNone('/api/v1/auth/switch-role');
   });
 
   it('lets the right role in', () =>

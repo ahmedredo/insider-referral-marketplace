@@ -21,6 +21,9 @@ public class ReferralRequest {
     private Long candidateId;
     private Long referrerId;
     private Long cvFileId;
+    /** The CV link sent with this request (a copy: later edits to the profile don't change it). */
+    private String cvLabel;
+    private String cvUrl;
     private String linkedinUrl;
     private String message;
 

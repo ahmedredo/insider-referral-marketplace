@@ -20,19 +20,17 @@ public class PaymentController {
 
     private final PaymentService payments;
 
-    public PaymentController(PaymentService payments) { this.payments = payments; }
+    private final com.insider.referral.request.RequestActors actors;
 
-    private static Actor actor(AuthPrincipal p) {
-        return switch (p.role()) {
-            case CANDIDATE -> Actor.candidate(p.id());
-            case REFERRER -> Actor.referrer(p.id());
-            case ADMIN -> Actor.admin(p.id());
-        };
+    public PaymentController(PaymentService payments, com.insider.referral.request.RequestActors actors) {
+        this.payments = payments;
+        this.actors = actors;
     }
+
 
     @GetMapping("/requests/{id}/payment")
     public PaymentView get(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        return payments.view(actor(me), id);
+        return payments.view(actors.forRequest(me, id), id);
     }
 
     @PostMapping("/requests/{id}/payment/mark-paid")

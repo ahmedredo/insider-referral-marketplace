@@ -5,7 +5,7 @@ import { Observable, tap } from 'rxjs';
 import { Api } from '../../core/api.service';
 import { TokenResponse } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
-import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/i18n.service';
 
 /* Google Identity Services (https://accounts.google.com/gsi/client), only the parts we use. */
 interface Gis {
@@ -70,8 +70,8 @@ export class GoogleSignIn {
   standalone: true,
   imports: [TranslatePipe],
   styles: [`
-    .or { display: flex; align-items: center; gap: .6rem; color: var(--muted, #667); font-size: .85rem; }
-    .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line, #dde); }
+    .or { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; }
+    .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
     .host { display: flex; justify-content: center; min-height: 44px; }
   `],
   template: `
@@ -88,7 +88,6 @@ export class GoogleButtonComponent implements AfterViewInit {
 
   private api = inject(Api);
   private zone = inject(NgZone);
-  private i18n = inject(I18n);
 
   ngAfterViewInit() {
     this.api.googleConfig().subscribe({
@@ -103,7 +102,7 @@ export class GoogleButtonComponent implements AfterViewInit {
           });
           g.accounts.id.renderButton(this.host.nativeElement, {
             theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 300,
-            locale: this.i18n.lang(),
+            locale: 'en',
           });
           this.ready.set(true);
         }).catch(() => {});

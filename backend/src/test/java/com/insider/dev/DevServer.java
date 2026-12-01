@@ -45,6 +45,10 @@ public class DevServer {
     public static void main(String[] args) {
         System.setProperty("app.admin.username", System.getProperty("app.admin.username", "admin"));
         System.setProperty("app.admin.password", System.getProperty("app.admin.password", "admin12345"));
+        // local testing: new accounts skip the admin review too (same switch as the LinkedIn skip)
+        if (!"false".equalsIgnoreCase(System.getenv("DEV_AUTOVERIFY"))) {
+            System.setProperty("app.accounts.auto-approve", System.getProperty("app.accounts.auto-approve", "true"));
+        }
         SpringApplication.from(ReferralApplication::main).with(DevConfig.class).run(args);
     }
 

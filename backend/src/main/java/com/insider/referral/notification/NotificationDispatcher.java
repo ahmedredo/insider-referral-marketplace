@@ -64,11 +64,10 @@ public class NotificationDispatcher {
 
         User user = users.findById(e.userId()).orElse(null);
         if (user == null) return;
-        String locale = user.getLocale();
         Object link = e.payload().get("link");
 
-        String title = NotificationTexts.title(e.type(), locale);
-        String body = NotificationTexts.body(e.type(), e.payload(), locale);
+        String title = NotificationTexts.title(e.type());
+        String body = NotificationTexts.body(e.type(), e.payload());
         Map<String, String> data = new HashMap<>();
         data.put("type", e.type().name());
         data.put("notificationId", String.valueOf(e.notificationId()));
@@ -94,8 +93,8 @@ public class NotificationDispatcher {
                 MimeMessageHelper h = new MimeMessageHelper(m, true, StandardCharsets.UTF_8.name());
                 h.setFrom(mailFrom);
                 h.setTo(user.getEmail());
-                h.setSubject(EmailTemplates.subject(e.type(), locale));
-                h.setText(EmailTemplates.text(e.type(), e.payload(), locale, url), EmailTemplates.html(e.type(), e.payload(), locale, url));
+                h.setSubject(EmailTemplates.subject(e.type()));
+                h.setText(EmailTemplates.text(e.type(), e.payload(), url), EmailTemplates.html(e.type(), e.payload(), url));
                 sender.send(m);
             } catch (Exception ex) {
                 log.warn("Email failed for user {}", e.userId(), ex);

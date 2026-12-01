@@ -37,7 +37,14 @@ import com.insider.referral.user.UserRepository;
 @Service
 public class UserAdminService {
     /** {@code role}: the role used last; {@code roles}: every role held. */
+    /**
+     * Everything an admin needs to review an account: both names (job seeker / referrer), the nickname, the
+     * company, all photos and the LinkedIn link, plus the review status. {@code email} only for Google accounts.
+     */
     public record AdminUserDto(Long id, Role role, java.util.List<Role> roles, String fullName, String username, String email,
+                               String candidateName, Long candidatePhotoFileId,
+                               String referrerName, Long referrerPhotoFileId, String nickname, Long nickPhotoFileId,
+                               User.Approval approvalStatus, String approvalReason, String approvalNote, Instant approvalDecidedAt,
                                String linkedinUrl, User.Status status, Instant createdAt, Instant blockedAt,
                                String blockedReason, String companyName, String roleTitle,
                                ReferrerProfile.VerificationStatus verificationStatus,
@@ -77,9 +84,43 @@ public class UserAdminService {
         this.clock = clock;
     }
 
-    public Page<AdminUserDto> search(String q, Role role, User.Status status, int page, int size) {
+    public Page<AdminUserDto> search(String q, Role role, boolean both, User.Status status, User.Approval approval, int page, int size) {
         String query = q == null || q.isBlank() ? null : q.trim();
-        return users.search(query, role, status, PageRequest.of(page, Math.min(size, 100))).map(u -> toDto(u, false));
+        return users.search(query, role, both, status, approval, PageRequest.of(page, Math.min(size, 100))).map(u -> toDto(u, false));
+    }
+
+    /** The account checks out: name, company, photo and LinkedIn match. */
+    @Transactional
+    public AdminUserDto approve(Long adminId, Long userId) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getRole() == Role.ADMIN) throw ApiException.forbidden("Admins are not reviewed");
+        u.setApprovalStatus(User.Approval.APPROVED);
+        u.setApprovalReason(null);
+        u.setApprovalNote(null);
+        u.setApprovalDecidedAt(Instant.now(clock));
+        u.setApprovalDecidedBy(adminId);
+        notifications.notify(userId, NotificationType.ACCOUNT_APPROVED, Map.of("link", "/"));
+        audit.log(adminId, "ACCOUNT_APPROVE", "user", userId, null);
+        return toDto(u, true);
+    }
+
+    /** Not approved, with a reason the user sees (and an optional note; required for OTHER). They can fix and ask again. */
+    @Transactional
+    public AdminUserDto reject(Long adminId, Long userId, com.insider.referral.user.AccountRejectReason reason, String note) {
+        if (reason == null) throw ApiException.badRequest("REASON_REQUIRED", "Choose a reason");
+        String cleanNote = note == null || note.isBlank() ? null : note.trim();
+        if (reason.noteRequired() && cleanNote == null) throw ApiException.badRequest("NOTE_REQUIRED", "Explain the reason");
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getRole() == Role.ADMIN) throw ApiException.forbidden("Admins are not reviewed");
+        u.setApprovalStatus(User.Approval.REJECTED);
+        u.setApprovalReason(reason.name());
+        u.setApprovalNote(cleanNote);
+        u.setApprovalDecidedAt(Instant.now(clock));
+        u.setApprovalDecidedBy(adminId);
+        notifications.notify(userId, NotificationType.ACCOUNT_REJECTED,
+                Map.of("reason", reason.name(), "note", cleanNote == null ? "" : cleanNote, "link", "/"));
+        audit.log(adminId, "ACCOUNT_REJECT", "user", userId, Map.of("reason", reason.name(), "note", cleanNote == null ? "" : cleanNote));
+        return toDto(u, true);
     }
 
     public AdminUserDto get(Long userId) {
@@ -148,17 +189,26 @@ public class UserAdminService {
             roles.add(Role.CANDIDATE);
             name = cp.getFullName();
         }
+        String nickname = null;
+        Long refPhoto = null, nickPhoto = null;
         ReferrerProfile p = referrers.findById(u.getId()).orElse(null);
         if (p != null) {
             roles.add(Role.REFERRER);
             name = p.getFullName();
+            nickname = p.getNickname();
+            refPhoto = p.getPhotoFileId();
+            nickPhoto = p.getNickPhotoFileId();
             roleTitle = p.getRoleTitle();
             vs = p.getVerificationStatus();
             dm = p.getDisplayMode();
             company = p.getCompanyId() == null ? null : companies.findById(p.getCompanyId()).map(Company::getName).orElse(null);
             if (withStats) stats = presenter.stats(u.getId());
         }
+        ReferrerProfile rp = referrers.findById(u.getId()).orElse(null);
         return new AdminUserDto(u.getId(), u.getRole(), roles, name, u.getUsername(), u.getEmail(),
+                cp == null ? null : cp.getFullName(), cp == null ? null : cp.getPhotoFileId(),
+                rp == null ? null : rp.getFullName(), refPhoto, nickname, nickPhoto,
+                u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote(), u.getApprovalDecidedAt(),
                 u.getLinkedinUrl(), u.getStatus(), u.getCreatedAt(), u.getBlockedAt(), u.getBlockedReason(), company,
                 roleTitle, vs, dm, stats);
     }

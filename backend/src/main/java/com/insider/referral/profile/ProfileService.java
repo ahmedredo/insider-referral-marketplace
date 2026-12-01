@@ -29,9 +29,18 @@ public class ProfileService {
     private final ReferrerPresenter presenter;
     private final SettingsService settings;
 
+    /** Enough for "Backend", "AI", "Data" and a couple more; keeps the request picker short. */
+    static final int MAX_CVS = 5;
+
+    private final CandidateCvRepository cvs;
+    private final java.time.Clock clock;
+
     public ProfileService(CandidateProfileRepository candidates, CandidateInterestRepository interests,
                           ReferrerProfileRepository referrers, CompanyRepository companies, FileService files,
-                          PointsService points, ReferrerPresenter presenter, SettingsService settings) {
+                          PointsService points, ReferrerPresenter presenter, SettingsService settings,
+                          CandidateCvRepository cvs, java.time.Clock clock) {
+        this.cvs = cvs;
+        this.clock = clock;
         this.candidates = candidates;
         this.interests = interests;
         this.referrers = referrers;
@@ -48,18 +57,65 @@ public class ProfileService {
     public CandidateProfileDto candidate(Long userId) {
         int balance = points.balance(userId).balance();
         CandidateProfile p = candidates.findById(userId).orElseThrow(() -> ApiException.notFound("Candidate profile"));
-        return new CandidateProfileDto(p.getUserId(), p.getFullName(), p.getDefaultCvFileId(), balance);
+        return new CandidateProfileDto(p.getUserId(), p.getFullName(), p.getPhotoFileId(), balance, cvs(userId));
     }
 
     @Transactional
     public CandidateProfileDto updateCandidate(Long userId, UpdateCandidateProfile body) {
         CandidateProfile p = candidates.findById(userId).orElseThrow(() -> ApiException.notFound("Candidate profile"));
         if (body.fullName() != null) p.setFullName(body.fullName().trim());
-        if (body.defaultCvFileId() != null) {
-            files.requireOwned(body.defaultCvFileId(), userId, StoredFile.Purpose.CV);
-            p.setDefaultCvFileId(body.defaultCvFileId());
+        if (body.photoFileId() != null) {
+            files.requireOwned(body.photoFileId(), userId, StoredFile.Purpose.PHOTO);
+            p.setPhotoFileId(body.photoFileId());
         }
         return candidate(userId);
+    }
+
+    // ---- CV links ----
+
+    public List<CvDto> cvs(Long userId) {
+        return cvs.findByUserIdOrderByIdAsc(userId).stream().map(ProfileService::toDto).toList();
+    }
+
+    @Transactional
+    public CvDto addCv(Long userId, SaveCv body) {
+        if (cvs.countByUserId(userId) >= MAX_CVS) {
+            throw ApiException.conflict("CV_LIMIT", "You can keep up to " + MAX_CVS + " CV links");
+        }
+        CandidateCv cv = new CandidateCv();
+        cv.setUserId(userId);
+        cv.setLabel(body.label().trim());
+        cv.setUrl(cvUrl(body.url()));
+        cv.setCreatedAt(java.time.Instant.now(clock));
+        return toDto(cvs.save(cv));
+    }
+
+    @Transactional
+    public CvDto updateCv(Long userId, Long cvId, SaveCv body) {
+        CandidateCv cv = cvs.findByIdAndUserId(cvId, userId).orElseThrow(() -> ApiException.notFound("CV"));
+        cv.setLabel(body.label().trim());
+        cv.setUrl(cvUrl(body.url()));
+        return toDto(cv);
+    }
+
+    /** Requests already sent keep the name and link they were sent with. */
+    @Transactional
+    public void deleteCv(Long userId, Long cvId) {
+        CandidateCv cv = cvs.findByIdAndUserId(cvId, userId).orElseThrow(() -> ApiException.notFound("CV"));
+        cvs.delete(cv);
+    }
+
+    /** A full https link (Google Drive, OneDrive, Dropbox, a personal site…). Anything else is refused. */
+    static String cvUrl(String raw) {
+        String url = raw == null ? "" : raw.trim();
+        if (!url.matches("(?i)^https://[a-z0-9.-]+\\.[a-z]{2,}(?::\\d+)?(?:[/?#]\\S*)?$")) {
+            throw ApiException.badRequest("INVALID_CV_URL", "Use a full https:// link, for example a Google Drive share link");
+        }
+        return url;
+    }
+
+    private static CvDto toDto(CandidateCv cv) {
+        return new CvDto(cv.getId(), cv.getLabel(), cv.getUrl(), cv.getCreatedAt());
     }
 
     public List<InterestDto> interests(Long userId) {
@@ -93,7 +149,8 @@ public class ProfileService {
         ReferrerProfile p = referrers.findById(userId).orElseThrow(() -> ApiException.notFound("Referrer profile"));
         String company = p.getCompanyId() == null ? null
                 : companies.findById(p.getCompanyId()).map(c -> c.getName()).orElse(null);
-        return new ReferrerProfileDto(p.getUserId(), p.getFullName(), p.getPhotoFileId(), p.getCompanyId(), company,
+        return new ReferrerProfileDto(p.getUserId(), p.getFullName(), p.getPhotoFileId(), p.getNickname(), p.getNickPhotoFileId(),
+                p.getCompanyId(), company,
                 p.getRoleTitle(), p.getDisplayMode(), p.getVerificationStatus(), p.getPayoutMode(),
                 p.getInstapayNumber(), presenter.stats(userId));
     }
@@ -107,7 +164,28 @@ public class ProfileService {
             files.requireOwned(body.photoFileId(), userId, StoredFile.Purpose.PHOTO);
             p.setPhotoFileId(body.photoFileId());
         }
+        if (body.nickname() != null) {
+            String nick = body.nickname().trim().replaceAll("\\s+", " ");
+            if (nick.isEmpty()) {
+                p.setNickname(null);
+            } else {
+                if (!nick.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} '-]{1,38}[\\p{L}\\p{N}]")) {
+                    throw ApiException.badRequest("INVALID_NICKNAME", "Use 3-40 letters, numbers and spaces");
+                }
+                if (referrers.existsByNicknameIgnoreCaseAndUserIdNot(nick, userId)) {
+                    throw ApiException.conflict("NICKNAME_TAKEN", "Someone already uses this nickname");
+                }
+                p.setNickname(nick);
+            }
+        }
+        if (body.nickPhotoFileId() != null) {
+            files.requireOwned(body.nickPhotoFileId(), userId, StoredFile.Purpose.PHOTO);
+            p.setNickPhotoFileId(body.nickPhotoFileId());
+        }
         if (body.displayMode() != null) p.setDisplayMode(body.displayMode());
+        if (p.getDisplayMode() == ReferrerProfile.DisplayMode.ANONYMOUS && p.getNickname() == null) {
+            throw ApiException.badRequest("NICKNAME_REQUIRED", "Pick a nickname to appear anonymously");
+        }
         if (body.instapayNumber() != null) p.setInstapayNumber(body.instapayNumber());
         // Payout mode change applies to future requests only: it is locked per request at ACCEPTED.
         if (body.payoutMode() != null) p.setPayoutMode(body.payoutMode());
@@ -115,6 +193,24 @@ public class ProfileService {
             throw ApiException.badRequest("INSTAPAY_REQUIRED", "Direct payout needs an InstaPay number");
         }
         return referrer(userId);
+    }
+
+    private static final String[] NICK_ADJ = {"Ginger", "Blue", "Quiet", "Brave", "Clever", "Sunny", "Silver", "Swift", "Calm",
+            "Golden", "Lucky", "Misty", "Bold", "Gentle", "Happy", "Mighty", "Witty", "Cosmic", "Velvet", "Amber", "Crimson",
+            "Jade", "Frosty", "Noble", "Rusty", "Shy", "Sly", "Tiny", "Wise", "Zesty"};
+    private static final String[] NICK_ANIMAL = {"Cat", "Elephant", "Fox", "Owl", "Panda", "Falcon", "Otter", "Tiger", "Koala",
+            "Dolphin", "Lynx", "Raven", "Camel", "Hawk", "Turtle", "Wolf", "Bear", "Penguin", "Gazelle", "Heron", "Ibis",
+            "Lion", "Lemur", "Badger", "Squirrel", "Hedgehog", "Peacock", "Jaguar", "Beaver", "Puffin"};
+
+    /** A few nicknames nobody uses yet, like "Ginger Cat" or "Blue Elephant". */
+    public List<String> nicknameSuggestions() {
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        for (int tries = 0; out.size() < 6 && tries < 60; tries++) {
+            String nick = NICK_ADJ[rnd.nextInt(NICK_ADJ.length)] + " " + NICK_ANIMAL[rnd.nextInt(NICK_ANIMAL.length)];
+            if (!referrers.existsByNicknameIgnoreCase(nick)) out.add(nick);
+        }
+        return List.copyOf(out);
     }
 
     /** Spec 8: show the referrer the net amount before they choose the payout mode. */

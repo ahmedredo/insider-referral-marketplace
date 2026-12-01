@@ -19,20 +19,29 @@ export interface ErrorBody { code: string; message: string; fields?: Record<stri
 
 export interface Me {
   /** role: the role this session acts as; roles: every role the account holds. */
-  id: number; role: Role; roles?: Role[]; username: string; /** only for Google accounts */ email?: string; linkedinUrl?: string; locale: string;
+  id: number; role: Role; roles?: Role[]; username: string; /** only for Google accounts */ email?: string; linkedinUrl?: string;
+  /** Admin review of the account; reason and note are shown when it was not approved. */
+  approvalStatus?: Approval; approvalReason?: AccountRejectReason; approvalNote?: string;
 }
+export type Approval = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type AccountRejectReason = 'NAME_MISMATCH' | 'COMPANY_MISMATCH' | 'PHOTO_MISMATCH' | 'LINKEDIN_INVALID'
+  | 'NICKNAME_INAPPROPRIATE' | 'NICK_PHOTO_INAPPROPRIATE' | 'FAKE_ACCOUNT' | 'OTHER';
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
   username: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
-  linkedinUrl: string; locale?: 'ar' | 'en';
+  linkedinUrl: string;
+  /** Also create the other role: look for a job and refer from one account. */
+  bothRoles?: boolean;
 }
 
 /** First call: idToken only. A new user sends it again with the sign-up fields. */
 export interface GoogleAuthRequest {
-  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; username?: string; fullName?: string; linkedinUrl?: string; locale?: 'ar' | 'en';
+  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; username?: string; fullName?: string; linkedinUrl?: string; bothRoles?: boolean;
 }
 
-export interface CandidateProfile { userId: number; fullName: string; defaultCvFileId?: number; pointsBalance: number; }
+export interface CandidateProfile { userId: number; fullName: string; photoFileId?: number; pointsBalance: number; cvs: Cv[]; }
+/** A link to one of the job seeker's CVs (e.g. a Google Drive share link) with a name like "Backend Engineer". */
+export interface Cv { id: number; label: string; url: string; createdAt: string; }
 export interface Interest { roleCategory?: string | null; companyId?: number | null; seniority?: string | null; location?: string | null; }
 export interface PointsBalance { balance: number; dailyAllowance: number; nextResetAt: string; }
 
@@ -46,7 +55,8 @@ export interface PublicReferrer {
   recentReviews?: { stars: number; comment: string; createdAt: string }[];
 }
 export interface ReferrerProfile {
-  userId: number; fullName: string; photoFileId?: number; companyId?: number; companyName?: string; roleTitle?: string;
+  userId: number; fullName: string; photoFileId?: number; nickname?: string; nickPhotoFileId?: number;
+  companyId?: number; companyName?: string; roleTitle?: string;
   displayMode: DisplayMode; verificationStatus: VerificationStatus; payoutMode: PayoutMode; instapayNumber?: string;
   stats: ReferrerStats;
 }
@@ -91,13 +101,15 @@ export interface MyOffer {
   status: OfferStatus; createdAt: string;
 }
 
-export interface CreateRequest { offerId: number; cvFileId?: number; linkedinUrl?: string; message?: string; }
+export interface CreateRequest { offerId: number; cvId?: number; linkedinUrl?: string; message?: string; }
 export interface RequestView {
   id: number; status: RequestStatus; disputed: boolean;
   opportunity: { id: number; title: string; companyName: string; roleCategory: string; seniority?: string; location?: string; jobLink?: string };
   offerId: number; price: number; payoutMode?: PayoutMode; message?: string; rejectionReason?: RejectionReason;
   expiresAt?: string; interviewConfirmDeadline?: string; createdAt: string; updatedAt: string;
-  referrer: PublicReferrer; candidate?: { fullName: string; linkedinUrl: string; cvFileId: number };
+  referrer: PublicReferrer; candidate?: { fullName: string; photoFileId?: number; linkedinUrl: string; cvLabel?: string; cvUrl?: string };
+  /** Your side on this request: the job seeker who asked, or the referrer who received it. */
+  viewerSide: ActorType;
 }
 export interface HistoryEntry {
   fromStatus?: RequestStatus; toStatus: RequestStatus; actorType: ActorType; reasonCode?: string; reasonText?: string; createdAt: string;
@@ -109,7 +121,16 @@ export interface AppNotification { id: number; type: string; payloadJson: string
 
 export interface ChatMessage {
   id: number; requestId: number; senderRole: ActorType; mine: boolean; body?: string; attachmentFileId?: number; createdAt: string;
+  editedAt?: string; deleted?: boolean;
+  /** Your own message has been read by the other party. */
+  seen?: boolean;
+  /** Admins only: the text as first sent, when it was later edited or deleted. */
+  originalBody?: string;
 }
+/** One row of the chat inbox. */
+export interface ChatSummary { request: RequestView; lastMessage?: ChatMessage; unread: number; writable: boolean; side: ActorType; }
+export interface ReadReceipt { requestId: number; lastReadId: number; }
+export interface TypingSignal { requestId: number; role: ActorType; }
 export type ProofType = 'REFERRAL' | 'INTERVIEW' | 'PAYMENT' | 'COMMISSION';
 export interface Proof { id: number; type: ProofType; uploadedByRole: ActorType; mine: boolean; fileId: number; createdAt: string; }
 
@@ -140,7 +161,10 @@ export interface ReportCase {
 export interface Rating { requestId: number; stars: number; comment?: string; createdAt: string; }
 
 export interface AdminUser {
-  id: number; role: Role; roles?: Role[]; fullName?: string; username: string; email?: string; linkedinUrl?: string;
+  id: number; role: Role; roles?: Role[]; fullName?: string; username: string; /** only for Google accounts */ email?: string; linkedinUrl?: string;
+  candidateName?: string; candidatePhotoFileId?: number; referrerName?: string; referrerPhotoFileId?: number;
+  nickname?: string; nickPhotoFileId?: number;
+  approvalStatus: Approval; approvalReason?: AccountRejectReason; approvalNote?: string; approvalDecidedAt?: string;
   status: 'ACTIVE' | 'BLOCKED'; createdAt: string; blockedAt?: string; blockedReason?: string; companyName?: string;
   roleTitle?: string; verificationStatus?: VerificationStatus; displayMode?: DisplayMode; referrerStats?: ReferrerStats;
 }

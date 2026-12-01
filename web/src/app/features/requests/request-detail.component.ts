@@ -7,7 +7,7 @@ import { Api } from '../../core/api.service';
 import { HistoryEntry, Rating, RejectionReason, ReportReason, RequestStatus, RequestView } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { ReferrerNamePipe, StatusBadgeComponent, Toast, TrackRecordComponent } from '../../shared/shared';
+import { ReferrerNamePipe, StatusBadgeComponent, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 import { ChatPanelComponent } from './chat-panel.component';
 import { PaymentPanelComponent } from './payment-panel.component';
 import { ProofsPanelComponent } from './proofs-panel.component';
@@ -16,16 +16,17 @@ import { ProofsPanelComponent } from './proofs-panel.component';
 const CHAT_WRITABLE: RequestStatus[] = ['UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID'];
 const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETED'];
 
+import { AvatarComponent } from '../../shared/avatar.component';
 @Component({
   selector: 'app-request-detail',
   standalone: true,
   imports: [FormsModule, RouterLink, TranslatePipe, StatusBadgeComponent, TrackRecordComponent, ReferrerNamePipe,
-    ChatPanelComponent, PaymentPanelComponent, ProofsPanelComponent],
+    ChatPanelComponent, PaymentPanelComponent, ProofsPanelComponent, SkeletonComponent, AvatarComponent],
   styles: [`
     .layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
     @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
-    .stars button { font-size: 1.6rem; background: none; border: 0; padding: 0 .1rem; color: #c9ccd3; }
-    .stars button.on { color: #f5a623; }
+    .stars button { font-size: 1.6rem; background: none; border: 0; padding: 0 .1rem; color: var(--line-strong); }
+    .stars button.on { color: var(--star); }
   `],
   template: `
     <main class="container stack">
@@ -43,8 +44,14 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
 
         @if (closedReason(); as reason) { <div class="notice">{{ reason }}</div> }
         @if (r.status === 'REJECTED' && r.rejectionReason) {
-          <div class="notice bad">{{ 'reason.' + r.rejectionReason | t }}
-            @if (rejectFeedback()) { — {{ rejectFeedback() }} }
+          <div class="notice bad stack" style="gap:.35rem">
+            <strong>{{ 'req.rejectedBecause' | t }} {{ 'reason.' + r.rejectionReason | t }}</strong>
+            @if (rejectFeedback()) {
+              <div>
+                <div class="small" style="font-weight:600;opacity:.85">{{ 'req.feedbackFrom' | t }}</div>
+                <p class="user-text" style="white-space:pre-line;margin:0;color:var(--text)">“{{ rejectFeedback() }}”</p>
+              </div>
+            }
           </div>
         }
         @if (r.interviewConfirmDeadline) {
@@ -69,9 +76,15 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
                 <span class="muted small">{{ r.referrer.roleTitle }} · {{ r.referrer.companyName }}</span>
                 <app-track [stats]="r.referrer.stats" />
               } @else if (r.candidate) {
-                <h3>{{ 'req.candidate' | t }}: {{ r.candidate.fullName }}</h3>
+                <div class="row" style="gap:.75rem">
+                  <app-avatar [fileId]="r.candidate.photoFileId" [size]="52" [fallback]="(r.candidate.fullName || '?').charAt(0)" [alt]="r.candidate.fullName" />
+                  <h3 style="margin:0">{{ 'req.candidate' | t }}: {{ r.candidate.fullName }}</h3>
+                </div>
                 <div class="row">
-                  <button class="secondary" (click)="openFile(r.candidate.cvFileId)">{{ 'req.openCv' | t }} ↗</button>
+                  @if (r.candidate.cvUrl) {
+                    <a class="btn" [href]="r.candidate.cvUrl" target="_blank" rel="noopener noreferrer" [title]="r.candidate.cvUrl">
+                      📄 {{ 'req.openCvNamed' | t: { name: r.candidate.cvLabel ?? '' } }} ↗</a>
+                  }
                   <a class="btn secondary" [href]="r.candidate.linkedinUrl" target="_blank" rel="noopener">{{ 'req.linkedin' | t }} ↗</a>
                 </div>
               }
@@ -154,18 +167,27 @@ const PAYMENT_STAGE: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETE
           </div>
         </div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
 
       <dialog #rejectDlg>
         <form class="stack" (ngSubmit)="reject()">
-          <h2>{{ 'req.rejectTitle' | t }}</h2>
-          @for (rr of reasons; track rr) {
-            <label class="inline"><input type="radio" name="reason" [value]="rr" [(ngModel)]="rejectReason"> {{ 'reason.' + rr | t }}</label>
-          }
+          <div>
+            <h2>{{ 'req.rejectTitle' | t }}</h2>
+            <p class="muted small" style="margin:0">{{ 'req.rejectIntro' | t }}</p>
+          </div>
+          <div class="stack" style="gap:.45rem" role="radiogroup" [attr.aria-label]="'req.rejectTitle' | t">
+            @for (rr of reasons; track rr) {
+              <label class="choice" [class.chosen]="rejectReason() === rr">
+                <input type="radio" name="reason" [value]="rr" [(ngModel)]="rejectReason">
+                <span><strong>{{ 'reason.' + rr | t }}</strong><span class="muted small" style="display:block;font-weight:400">{{ 'reasonHint.' + rr | t }}</span></span>
+              </label>
+            }
+          </div>
           <label>{{ 'req.feedback' | t }}
-            @if (!needsFeedback()) { <span class="muted small">({{ 'common.optional' | t }})</span> }
-            <textarea name="fb" [(ngModel)]="feedback" maxlength="2000"></textarea>
+            @if (!needsFeedback()) { <span class="muted small" style="font-weight:400">({{ 'common.optional' | t }})</span> }
+            <textarea name="fb" [(ngModel)]="feedback" maxlength="2000" rows="4" [placeholder]="'req.feedbackPlaceholder' | t"></textarea>
+            <span class="muted small" style="font-weight:400">{{ 'req.feedbackHint' | t }}</span>
           </label>
           <div class="row">
             <button type="submit" class="danger" [disabled]="needsFeedback() && !feedback.trim()">{{ 'req.reject' | t }}</button>
@@ -228,23 +250,27 @@ export class RequestDetailComponent implements OnInit {
   api = inject(Api);
   i18n = inject(I18n);
   private toast = inject(Toast);
-  role = inject(AuthService).role();
-  isCandidate = this.role === 'CANDIDATE';
-  isReferrer = this.role === 'REFERRER';
-  isAdmin = this.role === 'ADMIN';
+  isAdmin = inject(AuthService).role() === 'ADMIN';
+  /** Your side on this request (a person with both roles can be either, depending on the request). */
+  get role(): 'CANDIDATE' | 'REFERRER' | 'ADMIN' | null {
+    const side = this.req()?.viewerSide;
+    return side === 'CANDIDATE' || side === 'REFERRER' || side === 'ADMIN' ? side : this.isAdmin ? 'ADMIN' : null;
+  }
+  get isCandidate() { return this.role === 'CANDIDATE'; }
+  get isReferrer() { return this.role === 'REFERRER'; }
 
   req = signal<RequestView | null>(null);
   history = signal<HistoryEntry[]>([]);
   busy = signal(false);
-  reasons: RejectionReason[] = ['CV_NOT_MATCH', 'ROLE_NOT_APPLICABLE', 'CV_NEEDS_IMPROVEMENT', 'OTHER'];
-  rejectReason = signal<RejectionReason>('CV_NOT_MATCH');
+  reasons: RejectionReason[] = ['ROLE_NOT_APPLICABLE', 'CV_NOT_MATCH', 'CV_NEEDS_IMPROVEMENT', 'OTHER'];
+  rejectReason = signal<RejectionReason>('ROLE_NOT_APPLICABLE');
   feedback = '';
   needsFeedback = computed(() => this.rejectReason() === 'CV_NEEDS_IMPROVEMENT' || this.rejectReason() === 'OTHER');
 
-  reportReasons: ReportReason[] = this.isCandidate
-    ? ['DID_NOT_REFER', 'FAKE_PROFILE', 'ABUSE', 'OTHER']
-    : ['DID_NOT_PAY', 'FAKE_PROFILE', 'ABUSE', 'OTHER'];
-  reportReason: ReportReason = this.reportReasons[0];
+  get reportReasons(): ReportReason[] {
+    return this.isCandidate ? ['DID_NOT_REFER', 'FAKE_PROFILE', 'ABUSE', 'OTHER'] : ['DID_NOT_PAY', 'FAKE_PROFILE', 'ABUSE', 'OTHER'];
+  }
+  reportReason: ReportReason = 'FAKE_PROFILE';
   reportText = '';
   disputeText = '';
   myRating = signal<Rating | null>(null);
@@ -274,7 +300,7 @@ export class RequestDetailComponent implements OnInit {
     const id = Number(this.id());
     this.api.request(id).subscribe(r => {
       // Opening a new request moves it to UNDER_REVIEW so the candidate sees it's being looked at.
-      if (this.isReferrer && r.status === 'REQUESTED') this.run(this.api.openRequest(id), false);
+      if (r.viewerSide === 'REFERRER' && r.status === 'REQUESTED') this.run(this.api.openRequest(id), false);
       else this.apply(r);
     });
     this.loadHistory();
@@ -287,6 +313,7 @@ export class RequestDetailComponent implements OnInit {
 
   private apply(r: RequestView) {
     this.req.set(r);
+    if (!this.reportReasons.includes(this.reportReason)) this.reportReason = this.reportReasons[0];
     if (this.canRate() && !this.myRating()) {
       this.api.myRating(r.id).subscribe({ next: x => this.myRating.set(x), error: (_: HttpErrorResponse) => {} });
     }

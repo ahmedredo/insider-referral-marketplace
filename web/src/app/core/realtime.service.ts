@@ -1,6 +1,6 @@
 import { Injectable, NgZone, effect, inject } from '@angular/core';
 import { Subject } from 'rxjs';
-import { ChatMessage } from './api.models';
+import { ChatMessage, ReadReceipt, TypingSignal } from './api.models';
 import { AuthService } from './auth.service';
 
 /**
@@ -13,7 +13,14 @@ export class Realtime {
   private auth = inject(AuthService);
   private zone = inject(NgZone);
 
+  /** New and changed (edited / deleted) chat messages. */
   readonly chat$ = new Subject<ChatMessage>();
+  /** The other party read your messages up to an id. */
+  readonly chatRead$ = new Subject<ReadReceipt>();
+  /** The other party is typing. */
+  readonly typing$ = new Subject<TypingSignal>();
+  /** This user just read a chat here (badges re-count). */
+  readonly readLocally$ = new Subject<number>();
   readonly notifications$ = new Subject<Record<string, unknown>>();
   readonly reconnected$ = new Subject<void>();
 
@@ -22,6 +29,7 @@ export class Realtime {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private wanted = false;
   private everConnected = false;
+  private connected = false;
 
   constructor() {
     effect(() => {
@@ -29,6 +37,13 @@ export class Realtime {
       if (loggedIn) this.start();
       else this.stop();
     });
+  }
+
+  /** Tell the other party in this chat that we're typing (best effort; nothing happens while offline). */
+  sendTyping(requestId: number) {
+    if (this.connected && this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(frame('SEND', { destination: `/app/chat/${requestId}/typing`, 'content-type': 'application/json' }, '{}'));
+    }
   }
 
   private start() {
@@ -65,6 +80,9 @@ export class Realtime {
           this.retry = 0;
           ws.send(frame('SUBSCRIBE', { id: 'chat', destination: '/user/queue/chat' }));
           ws.send(frame('SUBSCRIBE', { id: 'notif', destination: '/user/queue/notifications' }));
+          ws.send(frame('SUBSCRIBE', { id: 'read', destination: '/user/queue/chat-read' }));
+          ws.send(frame('SUBSCRIBE', { id: 'typing', destination: '/user/queue/chat-typing' }));
+          this.connected = true;
           if (this.everConnected) this.zone.run(() => this.reconnected$.next());
           this.everConnected = true;
         } else if (f.command === 'MESSAGE') {
@@ -74,12 +92,15 @@ export class Realtime {
           this.zone.run(() => {
             if (sub === 'chat') this.chat$.next(body as ChatMessage);
             else if (sub === 'notif') this.notifications$.next(body as Record<string, unknown>);
+            else if (sub === 'read') this.chatRead$.next(body as ReadReceipt);
+            else if (sub === 'typing') this.typing$.next(body as TypingSignal);
           });
         }
       }
     };
 
     ws.onclose = () => {
+      this.connected = false;
       if (this.ws !== ws || !this.wanted) return;
       const delay = Math.min(30_000, 1000 * 2 ** this.retry++);
       this.timer = setTimeout(() => this.open(), delay);

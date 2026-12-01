@@ -4,17 +4,25 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { Company, Opportunity, Page } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { ROLE_CATEGORIES, SENIORITIES } from '../../shared/shared';
+import { ROLE_CATEGORIES, SENIORITIES, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-opportunity-list',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe],
+  styles: [`
+    .filters { display: grid; gap: .6rem; grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(120px, 1fr)) minmax(110px, 1fr) auto; align-items: center; }
+    .filters > * { width: 100%; min-width: 0; }
+    @media (max-width: 900px) {
+      .filters { grid-template-columns: 1fr 1fr; }
+      .filters .q, .filters .go { grid-column: 1 / -1; }
+    }
+  `],
+  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'nav.opportunities' | t }}</h1>
-      <form class="card row" (ngSubmit)="search(0)">
-        <input name="q" [(ngModel)]="f.q" [placeholder]="'opp.searchPlaceholder' | t" style="flex:2;min-width:160px">
+      <form class="card filters" (ngSubmit)="search(0)" role="search">
+        <input name="q" class="q" [(ngModel)]="f.q" [placeholder]="'opp.searchPlaceholder' | t" [attr.aria-label]="'opp.searchPlaceholder' | t">
         <select name="role" [(ngModel)]="f.roleCategory">
           <option value="">{{ 'opp.allRoles' | t }}</option>
           @for (r of roles; track r) { <option [value]="r">{{ 'roleCat.' + r | t }}</option> }
@@ -27,15 +35,15 @@ import { ROLE_CATEGORIES, SENIORITIES } from '../../shared/shared';
           <option [ngValue]="undefined">{{ 'candidate.anyCompany' | t }}</option>
           @for (c of companies(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
         </select>
-        <input name="loc" [(ngModel)]="f.location" [placeholder]="'opp.location' | t" style="width:140px">
-        <button type="submit">{{ 'common.search' | t }}</button>
+        <input name="loc" [(ngModel)]="f.location" [placeholder]="'opp.location' | t" [attr.aria-label]="'opp.location' | t">
+        <button type="submit" class="go">{{ 'common.search' | t }}</button>
       </form>
 
       @if (page(); as p) {
-        @if (p.content.length === 0) { <p class="muted">{{ 'opp.noResults' | t }}</p> }
+        @if (p.content.length === 0) { <div class="empty"><span class="icon" aria-hidden="true">🔍</span><span>{{ 'opp.noResults' | t }}</span></div> }
         <div class="grid">
           @for (o of p.content; track o.id) {
-            <a class="card stack" [routerLink]="['/opportunities', o.id]" style="color:inherit;text-decoration:none">
+            <a class="card stack" [routerLink]="['/opportunities', o.id]">
               <div class="muted small">{{ o.companyName }}</div>
               <h3>{{ o.title }}</h3>
               <div class="row small">
@@ -45,7 +53,7 @@ import { ROLE_CATEGORIES, SENIORITIES } from '../../shared/shared';
                 @if (o.workMode) { <span class="badge" data-tone="muted">{{ 'workMode.' + o.workMode | t }}</span> }
                 @if (o.internal) { <span class="badge" data-tone="info">{{ 'opp.internal' | t }}</span> }
               </div>
-              <div class="muted small">{{ 'opp.referrers' | t: { n: o.openOffers } }} · {{ i18n.date(o.createdAt, false) }}</div>
+              <div class="muted small">{{ (o.openOffers === 1 ? 'opp.referrersOne' : 'opp.referrers') | t: { n: o.openOffers } }} · {{ i18n.date(o.createdAt, false) }}</div>
             </a>
           }
         </div>
@@ -57,7 +65,7 @@ import { ROLE_CATEGORIES, SENIORITIES } from '../../shared/shared';
           </div>
         }
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })

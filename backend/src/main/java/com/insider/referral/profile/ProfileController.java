@@ -3,6 +3,7 @@ package com.insider.referral.profile;
 import java.math.BigDecimal;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -36,6 +37,32 @@ public class ProfileController {
         return profiles.updateCandidate(me.id(), body);
     }
 
+    @GetMapping("/candidate/cvs")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public List<CvDto> cvs(@AuthenticationPrincipal AuthPrincipal me) {
+        return profiles.cvs(me.id());
+    }
+
+    @PostMapping("/candidate/cvs")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CvDto addCv(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody SaveCv body) {
+        return profiles.addCv(me.id(), body);
+    }
+
+    @PutMapping("/candidate/cvs/{id}")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public CvDto updateCv(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id, @Valid @RequestBody SaveCv body) {
+        return profiles.updateCv(me.id(), id, body);
+    }
+
+    @DeleteMapping("/candidate/cvs/{id}")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCv(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
+        profiles.deleteCv(me.id(), id);
+    }
+
     @GetMapping("/candidate/interests")
     @PreAuthorize("hasRole('CANDIDATE')")
     public List<InterestDto> interests(@AuthenticationPrincipal AuthPrincipal me) {
@@ -52,6 +79,12 @@ public class ProfileController {
     @PreAuthorize("hasRole('CANDIDATE')")
     public PointsService.PointsBalance points(@AuthenticationPrincipal AuthPrincipal me) {
         return points.balance(me.id());
+    }
+
+    @GetMapping("/referrer/nickname-suggestions")
+    @PreAuthorize("hasRole('REFERRER')")
+    public List<String> nicknameSuggestions() {
+        return profiles.nicknameSuggestions();
     }
 
     @GetMapping("/referrer/profile")

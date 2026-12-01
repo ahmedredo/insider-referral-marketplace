@@ -35,6 +35,7 @@ export class AddRoleComponent {
     this.busy.set(true);
     this.error.set('');
     const role = this.target();
+    // the server adds the role; the new login holds both
     this.auth.switchRole(role).subscribe({
       // a new referrer verifies first; a new candidate uploads a CV first
       next: () => this.router.navigateByUrl(role === 'REFERRER' ? '/referrer/verification' : '/candidate/profile'),

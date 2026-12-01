@@ -98,6 +98,42 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
         '403': { $ref: '#/components/responses/Error' }
+  /api/v1/me/review-again:
+    post:
+      tags: [auth]
+      operationId: reviewAgain
+      description: After fixing a profile that was not approved, put the account back in the admin's review queue.
+      responses:
+        '200': { description: 'Me, with approvalStatus PENDING' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/referrer/nickname-suggestions:
+    get:
+      tags: [profile]
+      operationId: nicknameSuggestions
+      description: A few unique nicknames nobody uses yet, like "Ginger Cat".
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
+  /api/v1/admin/users/{id}/approve:
+    post:
+      tags: [admin]
+      operationId: approveAccount
+      description: Name, company, photo and LinkedIn check out. The user is notified (ACCOUNT_APPROVED).
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses: { '200': { description: The updated user } }
+  /api/v1/admin/users/{id}/reject:
+    post:
+      tags: [admin]
+      operationId: rejectAccount
+      description: >
+        Not approved, with a reason the user sees (NAME_MISMATCH, COMPANY_MISMATCH, PHOTO_MISMATCH, LINKEDIN_INVALID,
+        NICKNAME_INAPPROPRIATE, NICK_PHOTO_INAPPROPRIATE, FAKE_ACCOUNT, OTHER) and an optional note (required for OTHER).
+        The user is notified (ACCOUNT_REJECTED) and can fix their profile and ask again.
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string }, note: { type: string } } } } }
+      responses:
+        '200': { description: The updated user }
+        '400': { $ref: '#/components/responses/Error' }
   /api/v1/auth/logout:
     post:
       tags: [auth]
@@ -120,6 +156,32 @@ paths:
       operationId: updateCandidateProfile
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateCandidateProfile' } } } }
       responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CandidateProfile' } } } } }
+  /api/v1/candidate/cvs:
+    get:
+      tags: [profile]
+      operationId: listCvs
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Cv' } } } } } }
+    post:
+      tags: [profile]
+      operationId: addCv
+      description: Up to 5 links. The link must be a full https:// URL (e.g. a Google Drive share link).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SaveCv' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Cv' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/candidate/cvs/{cvId}:
+    parameters: [{ name: cvId, in: path, required: true, schema: { type: integer, format: int64 } }]
+    put:
+      tags: [profile]
+      operationId: updateCv
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SaveCv' } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Cv' } } } } }
+    delete:
+      tags: [profile]
+      operationId: deleteCv
+      description: Requests already sent keep the link they were sent with.
+      responses: { '204': { description: Deleted } }
   /api/v1/candidate/interests:
     get:
       tags: [profile]
@@ -280,6 +342,7 @@ paths:
       operationId: listRequests
       description: Candidate → own requests. Referrer → incoming requests (filterable by status).
       parameters:
+        - { name: as, in: query, schema: { type: string, enum: [CANDIDATE, REFERRER] }, description: 'CANDIDATE: requests I made; REFERRER: requests I received. Default: the caller''s default role' }
         - { name: status, in: query, schema: { type: array, items: { $ref: '#/components/schemas/RequestStatus' } }, style: form, explode: true }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
@@ -404,6 +467,54 @@ paths:
       responses: { '200': { $ref: '#/components/responses/Settings' } }
 
   # ---------------------------------------------------------------- phase 5: chat + proofs
+  /api/v1/requests/{id}/chat/{messageId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: messageId, in: path, required: true, schema: { type: integer, format: int64 } }
+    patch:
+      tags: [chat]
+      operationId: editChatMessage
+      description: Your own message, within 15 minutes, while the chat is open. Re-masked; the first version is kept for admins.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: Updated message (also pushed to both parties on /user/queue/chat) }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [chat]
+      operationId: deleteChatMessage
+      description: Your own message, while the chat is open. Parties then see deleted=true without content; admins still see it.
+      responses:
+        '200': { description: The message, now deleted }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/requests/{id}/chat/read:
+    post:
+      tags: [chat]
+      operationId: markChatRead
+      description: >
+        Read up to lastMessageId (or to the end). Clears the conversation's notification and tells the other party
+        on /user/queue/chat-read, so their messages show seen=true.
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { lastMessageId: { type: integer, format: int64 } } } } } }
+      responses:
+        '200': { description: 'Receipt: { requestId, lastReadId }' }
+  /api/v1/chats:
+    get:
+      tags: [chat]
+      operationId: chatInbox
+      description: >
+        Conversations on the side the caller acts as (candidate or referrer), newest activity first: every request
+        whose chat has opened, with the request, its last message, the unread count and whether it is writable.
+        Live extras over STOMP: SEND /app/chat/{id}/typing while writing; the other party receives /user/queue/chat-typing.
+      responses:
+        '200': { description: 'List of { request, lastMessage, unread, writable }' }
+  /api/v1/chats/unread-count:
+    get:
+      tags: [chat]
+      operationId: chatUnreadCount
+      responses:
+        '200': { description: '{ count } unread chat messages', content: { application/json: { schema: { type: object, properties: { count: { type: integer } } } } } }
   /api/v1/requests/{id}/chat:
     get:
       tags: [chat]
@@ -679,7 +790,7 @@ components:
         role: { type: string, enum: [CANDIDATE, REFERRER] }
         fullName: { type: string }
         linkedinUrl: { type: string, example: 'https://www.linkedin.com/in/your-name' }
-        locale: { type: string, enum: [ar, en] }
+        bothRoles: { type: boolean, description: 'Also create the other role: look for a job and refer from one account' }
     GoogleAuthRequest:
       type: object
       required: [idToken]
@@ -689,7 +800,19 @@ components:
         username: { type: string, description: Required to finish a new Google sign-up }
         fullName: { type: string }
         linkedinUrl: { type: string }
-        locale: { type: string, enum: [ar, en] }
+    Cv:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        label: { type: string, example: Backend Engineer }
+        url: { type: string, example: 'https://drive.google.com/file/d/…/view' }
+        createdAt: { type: string, format: date-time }
+    SaveCv:
+      type: object
+      required: [label, url]
+      properties:
+        label: { type: string, maxLength: 80 }
+        url: { type: string, maxLength: 1024, description: Full https link }
     LoginRequest:
       type: object
       required: [username, password]
@@ -708,7 +831,6 @@ components:
         username: { type: string }
         email: { type: string, description: Only for Google accounts }
         linkedinUrl: { type: string }
-        locale: { type: string }
     TokenResponse:
       type: object
       properties:
@@ -722,11 +844,11 @@ components:
       properties:
         userId: { type: integer, format: int64 }
         fullName: { type: string }
-        defaultCvFileId: { type: integer, format: int64 }
+        cvs: { type: array, items: { $ref: '#/components/schemas/Cv' }, description: Links to the job seeker's CVs }
         pointsBalance: { type: integer }
     UpdateCandidateProfile:
       type: object
-      properties: { fullName: { type: string }, defaultCvFileId: { type: integer, format: int64 } }
+      properties: { fullName: { type: string } }
     Interest:
       type: object
       properties:
@@ -931,7 +1053,7 @@ components:
       required: [offerId]
       properties:
         offerId: { type: integer, format: int64 }
-        cvFileId: { type: integer, format: int64, description: Defaults to the profile CV }
+        cvId: { type: integer, format: int64, description: 'Which saved CV link to send; may be omitted when there is exactly one' }
         linkedinUrl: { type: string, description: Defaults to the account LinkedIn }
         message: { type: string, maxLength: 2000 }
     RejectRequest:
@@ -956,7 +1078,8 @@ components:
       properties:
         fullName: { type: string }
         linkedinUrl: { type: string }
-        cvFileId: { type: integer, format: int64 }
+        cvLabel: { type: string, description: Name of the CV link sent }
+        cvUrl: { type: string, description: The CV link as sent with the request }
     RequestView:
       type: object
       properties:

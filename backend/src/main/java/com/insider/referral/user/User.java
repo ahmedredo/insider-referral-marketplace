@@ -12,6 +12,8 @@ import lombok.Setter;
 @Getter @Setter @NoArgsConstructor
 public class User {
     public enum Status { ACTIVE, BLOCKED }
+    /** Admin review of the account (name, company, photo, LinkedIn). Business actions need APPROVED. */
+    public enum Approval { PENDING, APPROVED, REJECTED }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -31,8 +33,18 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Status status = Status.ACTIVE;
 
-    private String locale = "ar";
+    /** The app is English only; kept for the existing column. */
+    private String locale = "en";
     private Instant createdAt;
     private Instant blockedAt;
+
+    @Enumerated(EnumType.STRING)
+    private Approval approvalStatus = Approval.PENDING;
+    /** Why it was rejected (an {@link AccountRejectReason} name), shown to the user. */
+    private String approvalReason;
+    /** The admin's note to the user, optional except for OTHER. */
+    private String approvalNote;
+    private Instant approvalDecidedAt;
+    private Long approvalDecidedBy;
     private String blockedReason;
 }

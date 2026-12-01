@@ -1,17 +1,16 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { RequestStatus, RequestView, TERMINAL_STATUSES } from '../../core/api.models';
-import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { ReferrerNamePipe, StatusBadgeComponent } from '../../shared/shared';
+import { ReferrerNamePipe, StatusBadgeComponent, SkeletonComponent } from '../../shared/shared';
 
 const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID'];
 
 @Component({
   selector: 'app-request-list',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, StatusBadgeComponent, ReferrerNamePipe],
+  imports: [RouterLink, TranslatePipe, StatusBadgeComponent, ReferrerNamePipe, SkeletonComponent],
   template: `
     <main class="container stack">
       <div class="row spread">
@@ -22,7 +21,7 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
         </div>
       </div>
       @if (items(); as list) {
-        @if (list.length === 0) { <p class="muted">{{ 'req.none' | t }}</p> }
+        @if (list.length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📄</span><span>{{ 'req.none' | t }}</span></div> }
         <div class="stack">
           @for (r of list; track r.id) {
             <a class="card row spread" [routerLink]="['/requests', r.id]" style="color:inherit;text-decoration:none">
@@ -33,6 +32,12 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
                   {{ isReferrer ? r.candidate?.fullName : (r.referrer | refName) }} ·
                   {{ i18n.date(r.createdAt) }}
                 </span>
+                @if (isReferrer && r.candidate?.cvLabel) {
+                  <span><span class="badge" data-tone="muted">📄 {{ r.candidate?.cvLabel }}</span></span>
+                }
+                @if (isReferrer && r.message) {
+                  <span class="small user-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">“{{ r.message }}”</span>
+                }
                 @if (r.expiresAt) { <span class="small muted">{{ 'req.expires' | t: { t: i18n.date(r.expiresAt) } }}</span> }
               </div>
               <div class="row">
@@ -43,14 +48,15 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
           }
         </div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })
 export class RequestListComponent implements OnInit {
   private api = inject(Api);
   i18n = inject(I18n);
-  isReferrer = inject(AuthService).role() === 'REFERRER';
+  /** /candidate/requests or /referrer/requests: someone with both roles has both lists. */
+  isReferrer = inject(ActivatedRoute).snapshot.data['side'] === 'REFERRER';
   activeOnly = signal(true);
   items = signal<RequestView[] | null>(null);
 
@@ -61,7 +67,7 @@ export class RequestListComponent implements OnInit {
   load() {
     this.items.set(null);
     // Referrers filter server-side; candidates get all their requests and filter here.
-    this.api.requests(this.isReferrer && this.activeOnly() ? ACTIVE : undefined).subscribe(list =>
+    this.api.requests(this.isReferrer ? 'REFERRER' : 'CANDIDATE', this.isReferrer && this.activeOnly() ? ACTIVE : undefined).subscribe(list =>
       this.items.set(this.activeOnly() ? list.filter(r => !TERMINAL_STATUSES.includes(r.status)) : list));
   }
 }

@@ -4,12 +4,12 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { MyOffer } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
-import { Toast } from '../../shared/shared';
+import { Toast, SkeletonComponent } from '../../shared/shared';
 
 @Component({
   selector: 'app-my-offers',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe],
+  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent],
   template: `
     <main class="container stack">
       <div class="row spread">
@@ -17,7 +17,7 @@ import { Toast } from '../../shared/shared';
         <a class="btn" routerLink="/referrer/post">+ {{ 'nav.post' | t }}</a>
       </div>
       @if (offers(); as list) {
-        @if (list.length === 0) { <p class="muted">{{ 'common.empty' | t }}</p> }
+        @if (list.length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
         <div class="stack">
           @for (o of list; track o.offerId) {
             <article class="card stack">
@@ -51,7 +51,7 @@ import { Toast } from '../../shared/shared';
           }
         </div>
       } @else {
-        <p class="muted">{{ 'common.loading' | t }}</p>
+        <app-skeleton />
       }
     </main>`,
 })

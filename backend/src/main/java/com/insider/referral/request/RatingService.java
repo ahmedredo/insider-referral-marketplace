@@ -78,23 +78,24 @@ public class RatingService {
     static class RatingController {
         private final RatingService service;
 
-        RatingController(RatingService service) { this.service = service; }
+        private final RequestActors actors;
 
-        private static Actor actor(AuthPrincipal p) {
-            return p.role() == Role.CANDIDATE ? Actor.candidate(p.id()) : Actor.referrer(p.id());
+        RatingController(RatingService service, RequestActors actors) {
+            this.service = service;
+            this.actors = actors;
         }
 
         @PostMapping
         @PreAuthorize("hasAnyRole('CANDIDATE','REFERRER')")
         @ResponseStatus(HttpStatus.CREATED)
         public RatingDto rate(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id, @Valid @RequestBody RateBody body) {
-            return service.rate(actor(me), id, body);
+            return service.rate(actors.forRequest(me, id), id, body);
         }
 
         @GetMapping
         @PreAuthorize("hasAnyRole('CANDIDATE','REFERRER')")
         public RatingDto mine(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-            return service.mine(actor(me), id).orElseThrow(() -> ApiException.notFound("Rating"));
+            return service.mine(actors.forRequest(me, id), id).orElseThrow(() -> ApiException.notFound("Rating"));
         }
     }
 }
