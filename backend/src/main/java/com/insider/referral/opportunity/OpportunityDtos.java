@@ -25,6 +25,8 @@ public final class OpportunityDtos {
             @Size(max = 10000) String description,
             @DecimalMin("1") @DecimalMax("100000") BigDecimal price,
             @NotNull @Min(1) @Max(500) Integer capacity,
+            /** TOTAL (default): stop after {@code capacity} candidates; AT_A_TIME: that many in progress at once. */
+            ReferrerOffer.CapacityMode capacityMode,
             /** Internal role: not publicly posted, so the job link is optional. Public roles need the link. */
             Boolean internal,
             @Pattern(regexp = "FULL_TIME|PART_TIME|CONTRACT|INTERNSHIP") String employmentType,
@@ -32,10 +34,10 @@ public final class OpportunityDtos {
             java.time.LocalDate applicationDeadline) {}
 
     public record JoinOpportunity(@DecimalMin("1") @DecimalMax("100000") BigDecimal price,
-                                  @NotNull @Min(1) @Max(500) Integer capacity) {}
+                                  @NotNull @Min(1) @Max(500) Integer capacity, ReferrerOffer.CapacityMode capacityMode) {}
 
     public record UpdateOffer(@DecimalMin("1") @DecimalMax("100000") BigDecimal price,
-                              @Min(1) @Max(500) Integer capacity) {}
+                              @Min(1) @Max(500) Integer capacity, ReferrerOffer.CapacityMode capacityMode) {}
 
     public record OpportunityDto(Long id, Long companyId, String companyName, String title, String jobLink,
                                  String jobExternalId, Label field, Label specialization, Label industry,
@@ -45,8 +47,9 @@ public final class OpportunityDtos {
                                  Opportunity.Status status, long openOffers, Instant createdAt) {}
 
     /** A referrer card on the opportunity page (spec 4.3). Identified by offer id, never by user id. */
+    /** remainingCapacity: spots open now (AT_A_TIME: until some in progress are referred). */
     public record OfferCard(Long offerId, BigDecimal price, int capacity, int remainingCapacity,
-                            ReferrerOffer.Status status, PublicReferrerView referrer) {}
+                            ReferrerOffer.Status status, ReferrerOffer.CapacityMode capacityMode, PublicReferrerView referrer) {}
 
     /** The referrer's own offer list. */
     /**
@@ -57,5 +60,5 @@ public final class OpportunityDtos {
 
     /** {@code othersReferring}: colleagues still taking requests on the same post (it stays if you withdraw). */
     public record MyOffer(Long offerId, OpportunityDto opportunity, BigDecimal price, int capacity, int othersReferring,
-                          int acceptedCount, ReferrerOffer.Status status, Instant createdAt) {}
+                          int acceptedCount, ReferrerOffer.CapacityMode capacityMode, ReferrerOffer.Status status, Instant createdAt) {}
 }

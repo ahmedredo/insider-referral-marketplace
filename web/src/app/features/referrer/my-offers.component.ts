@@ -5,11 +5,12 @@ import { Api } from '../../core/api.service';
 import { MyOffer } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Toast, SkeletonComponent } from '../../shared/shared';
+import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.component';
 
 @Component({
   selector: 'app-my-offers',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent, CapacityModeComponent],
   template: `
     <main class="container stack">
       <div class="row spread">
@@ -30,12 +31,15 @@ import { Toast, SkeletonComponent } from '../../shared/shared';
               </div>
               <div class="row">
                 <span>{{ i18n.money(o.price) }}</span>
-                <span class="muted">{{ 'offers.accepted' | t: { n: o.acceptedCount, cap: o.capacity } }}</span>
+                <span class="muted">{{ (o.capacityMode === 'AT_A_TIME' ? 'offers.inProgress' : 'offers.accepted') | t: { n: o.acceptedCount, cap: o.capacity } }}</span>
               </div>
               @if (editing() === o.offerId) {
                 <div class="row">
                   <label>{{ 'post.price' | t }} <input type="number" min="1" [(ngModel)]="editPrice" name="p"></label>
                   <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" [(ngModel)]="editCapacity" name="c"></label>
+                </div>
+                <app-capacity-mode [(value)]="editMode" [capacity]="editCapacity" [name]="'mode' + o.offerId" />
+                <div class="row">
                   <button (click)="saveEdit(o)">{{ 'common.save' | t }}</button>
                   <button class="secondary" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
                 </div>
@@ -82,6 +86,7 @@ export class MyOffersComponent implements OnInit {
   busy = signal(false);
   editPrice = 0;
   editCapacity = 0;
+  editMode: CapacityMode = 'TOTAL';
 
   ngOnInit() { this.load(); }
   load() { this.api.myOffers().subscribe(l => this.offers.set(l)); }
@@ -90,10 +95,11 @@ export class MyOffersComponent implements OnInit {
     this.editing.set(o.offerId);
     this.editPrice = o.price;
     this.editCapacity = o.capacity;
+    this.editMode = o.capacityMode;
   }
 
   saveEdit(o: MyOffer) {
-    this.api.updateOffer(o.offerId, { price: this.editPrice, capacity: this.editCapacity }).subscribe({
+    this.api.updateOffer(o.offerId, { price: this.editPrice, capacity: this.editCapacity, capacityMode: this.editMode }).subscribe({
       next: () => { this.editing.set(null); this.toast.ok(this.i18n.t('common.saved')); this.load(); },
       error: e => this.toast.err(this.i18n.error(e)),
     });

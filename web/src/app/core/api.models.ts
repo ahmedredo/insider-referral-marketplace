@@ -94,7 +94,7 @@ export interface CreateOpportunity {
   /** Profession: a specialization code; industry: defaults to the company's; skills: up to 15. */
   specialization: string; industry?: string; skills?: string[];
   seniority?: string; location?: string;
-  description?: string; price?: number; capacity: number;
+  description?: string; price?: number; capacity: number; capacityMode?: CapacityMode;
   /** Not publicly advertised: the job link becomes optional. */
   internal?: boolean; employmentType?: EmploymentType; workMode?: WorkMode; applicationDeadline?: string;
 }
@@ -108,11 +108,16 @@ export interface Opportunity {
   status: 'OPEN' | 'CLOSED' | 'DELETED'; openOffers: number; createdAt: string;
 }
 export interface Page<T> { content: T[]; totalElements: number; totalPages: number; number: number; size: number; }
+/** TOTAL: stop after N candidates; AT_A_TIME: N in progress at most, a referral frees a spot. */
+export type CapacityMode = 'TOTAL' | 'AT_A_TIME';
 export interface OfferCard {
   offerId: number; price: number; capacity: number; remainingCapacity: number; status: OfferStatus; referrer: PublicReferrer;
+  capacityMode: CapacityMode;
 }
 export interface MyOffer {
-  offerId: number; opportunity: Opportunity; price: number; capacity: number; acceptedCount: number;
+  offerId: number; opportunity: Opportunity; price: number; capacity: number;
+  /** What counts against the limit: accepted so far (TOTAL), or in progress now (AT_A_TIME). */
+  acceptedCount: number; capacityMode: CapacityMode;
   status: OfferStatus; createdAt: string;
   /** Colleagues still taking requests on the same post: it stays if you withdraw. */
   othersReferring: number; }

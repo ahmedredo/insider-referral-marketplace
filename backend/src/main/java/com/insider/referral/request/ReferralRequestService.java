@@ -213,7 +213,9 @@ public class ReferralRequestService {
         ReferralRequest r = lockOwned(requestId, actor);
         ReferrerOffer offer = offers.findForUpdate(r.getOfferId()).orElseThrow();
         if (offer.getAcceptedCount() >= offer.getCapacity()) {
-            throw ApiException.conflict("OFFER_FULL", "You reached the capacity of this offer");
+            throw ApiException.conflict("OFFER_FULL", offer.getCapacityMode() == ReferrerOffer.CapacityMode.AT_A_TIME
+                    ? "You have as many candidates in progress as your limit; refer one first"
+                    : "You reached the number of candidates you offered to take");
         }
         if (commissionGate.hasOverdueCommission(referrerId)) {
             throw ApiException.conflict("COMMISSION_OVERDUE", "Settle your overdue commission before accepting new requests");
@@ -250,6 +252,12 @@ public class ReferralRequestService {
         ReferralRequest r = lockOwned(requestId, actor);
         apply(r, RequestEvent.MARK_REFERRED, actor, null, null);
         if (proofFileId != null) proofs.record(r, referrerId, Proof.Type.REFERRAL, proofFileId);
+        // "at a time": the referrer's part is done, so a spot opens for the next candidate
+        ReferrerOffer offer = offers.findForUpdate(r.getOfferId()).orElseThrow();
+        if (offer.getCapacityMode() == ReferrerOffer.CapacityMode.AT_A_TIME) {
+            offer.setAcceptedCount(Math.max(0, offer.getAcceptedCount() - 1));
+            offer.syncCapacityStatus();
+        }
         return r;
     }
 

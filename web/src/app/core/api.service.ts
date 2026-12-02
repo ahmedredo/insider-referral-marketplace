@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-  WithdrawResult, AdminCompany, Approval, AccountRejectReason, Cv, AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
+  CapacityMode, WithdrawResult, AdminCompany, Approval, AccountRejectReason, Cv, AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
@@ -94,11 +94,11 @@ export class Api {
   createOpportunity(body: CreateOpportunity) { return this.http.post<Opportunity>(`${B}/opportunities`, body); }
   deleteOpportunity(id: number) { return this.http.delete<WithdrawResult>(`${B}/opportunities/${id}`); }
   offers(opportunityId: number) { return this.http.get<OfferCard[]>(`${B}/opportunities/${opportunityId}/offers`); }
-  joinOpportunity(opportunityId: number, body: { price?: number; capacity: number }) {
+  joinOpportunity(opportunityId: number, body: { price?: number; capacity: number; capacityMode?: CapacityMode }) {
     return this.http.post<OfferCard>(`${B}/opportunities/${opportunityId}/offers`, body);
   }
   myOffers() { return this.http.get<MyOffer[]>(`${B}/referrer/offers`); }
-  updateOffer(offerId: number, body: { price?: number; capacity?: number }) { return this.http.patch<OfferCard>(`${B}/offers/${offerId}`, body); }
+  updateOffer(offerId: number, body: { price?: number; capacity?: number; capacityMode?: CapacityMode }) { return this.http.patch<OfferCard>(`${B}/offers/${offerId}`, body); }
   deleteOffer(offerId: number) { return this.http.delete<WithdrawResult>(`${B}/offers/${offerId}`); }
   clearOffer(offerId: number) {
     return this.http.post<{ offerId: number; closedRequests: number; postRemoved: boolean; othersReferring: number }>(`${B}/offers/${offerId}/clear`, {});

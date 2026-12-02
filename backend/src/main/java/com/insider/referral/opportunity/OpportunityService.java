@@ -39,6 +39,8 @@ public class OpportunityService {
     private final CandidateInterestRepository interests;
     private final ReferrerPresenter presenter;
     private final ReferralRequestService requestService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.insider.referral.request.ReferralRequestRepository requests;
     private final NotificationService notifications;
     private final SettingsService settings;
     private final AuditService audit;
@@ -116,7 +118,7 @@ public class OpportunityService {
         opportunities.saveAndFlush(o);
 
         skills.afterJobSaved(o.getSkills());
-        newOffer(o.getId(), referrerId, body.price(), body.capacity());
+        newOffer(o.getId(), referrerId, body.price(), body.capacity(), body.capacityMode());
 
         notifyNewOpportunity(o, referrerId);
         return toDto(o);
@@ -175,7 +177,7 @@ public class OpportunityService {
         if (offers.existsByOpportunityIdAndReferrerIdAndStatusNot(opportunityId, referrerId, ReferrerOffer.Status.DELETED)) {
             throw ApiException.conflict("ALREADY_JOINED", "You already have an offer on this opportunity");
         }
-        return toCard(newOffer(opportunityId, referrerId, body.price(), body.capacity()));
+        return toCard(newOffer(opportunityId, referrerId, body.price(), body.capacity(), body.capacityMode()));
     }
 
     @Transactional
@@ -186,13 +188,19 @@ public class OpportunityService {
             throw ApiException.conflict("OFFER_CLOSED", "Offer is closed");
         }
         if (body.price() != null) offer.setPrice(body.price()); // existing requests keep their price
-        if (body.capacity() != null) {
-            if (body.capacity() < offer.getAcceptedCount()) {
-                throw ApiException.badRequest("CAPACITY_TOO_LOW", "Capacity can't be below already accepted requests");
-            }
-            offer.setCapacity(body.capacity());
-            offer.syncCapacityStatus();
+        if (body.capacityMode() != null && body.capacityMode() != offer.getCapacityMode()) {
+            // recount what counts against the limit in the new mode
+            offer.setCapacityMode(body.capacityMode());
+            offer.setAcceptedCount((int) requests.countByOfferIdAndStatusIn(offer.getId(),
+                    body.capacityMode() == ReferrerOffer.CapacityMode.AT_A_TIME ? IN_PROGRESS : COUNTED_IN_TOTAL));
         }
+        int capacity = body.capacity() != null ? body.capacity() : offer.getCapacity();
+        if (capacity < offer.getAcceptedCount()) {
+            throw ApiException.badRequest("CAPACITY_TOO_LOW", "The limit can't be below the candidates it already counts ("
+                    + offer.getAcceptedCount() + ")");
+        }
+        offer.setCapacity(capacity);
+        offer.syncCapacityStatus();
         return toCard(offer);
     }
 
@@ -322,18 +330,29 @@ public class OpportunityService {
                 .map(of -> new MyOffer(of.getId(), toDto(opportunities.findById(of.getOpportunityId()).orElseThrow()),
                         of.getPrice(), of.getCapacity(),
                         (int) offers.findByOpportunityIdAndStatusIn(of.getOpportunityId(), EnumSet.of(ReferrerOffer.Status.OPEN, ReferrerOffer.Status.FULL))
-                                .stream().filter(x -> !x.getId().equals(of.getId())).count(), of.getAcceptedCount(), of.getStatus(), of.getCreatedAt()))
+                                .stream().filter(x -> !x.getId().equals(of.getId())).count(), of.getAcceptedCount(), of.getCapacityMode(), of.getStatus(), of.getCreatedAt()))
                 .toList();
     }
 
     // ---- helpers ----
 
-    private ReferrerOffer newOffer(Long opportunityId, Long referrerId, BigDecimal price, int capacity) {
+    /** Requests that count against an AT_A_TIME limit: accepted, not yet referred. */
+    private static final java.util.Set<com.insider.referral.request.RequestStatus> IN_PROGRESS =
+            EnumSet.of(com.insider.referral.request.RequestStatus.ACCEPTED);
+    /** Requests that count against a TOTAL limit: accepted at some point and not dropped before the referral. */
+    private static final java.util.Set<com.insider.referral.request.RequestStatus> COUNTED_IN_TOTAL = EnumSet.of(
+            com.insider.referral.request.RequestStatus.ACCEPTED, com.insider.referral.request.RequestStatus.REFERRED,
+            com.insider.referral.request.RequestStatus.INTERVIEW_SCHEDULED, com.insider.referral.request.RequestStatus.PAID,
+            com.insider.referral.request.RequestStatus.COMPLETED, com.insider.referral.request.RequestStatus.NOT_SELECTED);
+
+    private ReferrerOffer newOffer(Long opportunityId, Long referrerId, BigDecimal price, int capacity,
+                                   ReferrerOffer.CapacityMode mode) {
         ReferrerOffer offer = new ReferrerOffer();
         offer.setOpportunityId(opportunityId);
         offer.setReferrerId(referrerId);
         offer.setPrice(price != null ? price : settings.getDecimal(SettingKey.DEFAULT_OFFER_PRICE));
         offer.setCapacity(capacity);
+        offer.setCapacityMode(mode == null ? ReferrerOffer.CapacityMode.TOTAL : mode);
         offer.setCreatedAt(Instant.now(clock));
         return offers.save(offer);
     }
@@ -360,7 +379,7 @@ public class OpportunityService {
     }
 
     private OfferCard toCard(ReferrerOffer of) {
-        return new OfferCard(of.getId(), of.getPrice(), of.getCapacity(), of.remaining(), of.getStatus(),
+        return new OfferCard(of.getId(), of.getPrice(), of.getCapacity(), of.remaining(), of.getStatus(), of.getCapacityMode(),
                 presenter.present(of.getReferrerId()));
     }
 

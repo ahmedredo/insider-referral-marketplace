@@ -36,6 +36,8 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
 
     List<ReferralRequest> findByOfferIdAndStatusIn(Long offerId, Collection<RequestStatus> statuses);
 
+    long countByOfferIdAndStatusIn(Long offerId, Collection<RequestStatus> statuses);
+
     @Query("select r.id from ReferralRequest r where r.status in :statuses and r.expiresAt < :now")
     List<Long> findExpiredIds(Collection<RequestStatus> statuses, Instant now);
 

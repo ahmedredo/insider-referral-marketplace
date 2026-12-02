@@ -1200,6 +1200,7 @@ components:
         description: { type: string }
         price: { type: number, description: 'EGP; defaults to offer.defaultPrice (200)' }
         capacity: { type: integer, minimum: 1, maximum: 500 }
+        capacityMode: { type: string, enum: [TOTAL, AT_A_TIME], default: TOTAL, description: 'TOTAL - stop after capacity candidates accepted; AT_A_TIME - at most capacity in progress, each one marked referred frees a spot' }
         internal: { type: boolean, description: 'Not publicly advertised (referral only); the job link becomes optional' }
         employmentType: { type: string, enum: [FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP] }
         workMode: { type: string, enum: [ONSITE, HYBRID, REMOTE] }
@@ -1249,7 +1250,8 @@ components:
         offerId: { type: integer, format: int64 }
         price: { type: number }
         capacity: { type: integer }
-        remainingCapacity: { type: integer }
+        remainingCapacity: { type: integer, description: "Spots open now (AT_A_TIME - until one in progress is referred)" }
+        capacityMode: { type: string, enum: [TOTAL, AT_A_TIME] }
         status: { $ref: '#/components/schemas/OfferStatus' }
         referrer: { $ref: '#/components/schemas/PublicReferrer' }
     MyOffer:

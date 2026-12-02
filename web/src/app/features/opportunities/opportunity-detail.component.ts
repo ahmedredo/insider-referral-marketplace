@@ -9,10 +9,12 @@ import { CvLinksComponent } from '../candidate/cv-links.component';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 
+import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.component';
+
 @Component({
   selector: 'app-opportunity-detail',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent, CvLinksComponent, AvatarComponent],
+  imports: [CapacityModeComponent, FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent, CvLinksComponent, AvatarComponent],
   styles: [`
     .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
       display: grid; place-items: center; font-weight: 700; flex: none; }
@@ -66,10 +68,13 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from
               <label>{{ 'post.price' | t }} <input type="number" min="1" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"></label>
               <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" [(ngModel)]="join.capacity" name="jc"></label>
             </div>
+            <div>
+              <app-capacity-mode [(value)]="join.capacityMode" [capacity]="join.capacity" name="joinMode" />
+            </div>
             @if (preview(); as pv) {
               <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
             }
-            <div><button (click)="joinOpp()" [disabled]="!join.capacity">{{ 'post.join' | t }}</button></div>
+            <div><button (click)="joinOpp()">{{ 'post.join' | t }}</button></div>
           </section>
         }
 
@@ -101,7 +106,11 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from
               <div class="row spread">
                 <strong>{{ i18n.money(c.price) }}</strong>
                 <span class="small" [class.muted]="c.status !== 'FULL'">
-                  {{ c.status === 'FULL' ? ('opp.full' | t) : ('opp.remaining' | t: { n: c.remainingCapacity }) }}
+                  @if (c.capacityMode === 'AT_A_TIME') {
+                    {{ c.status === 'FULL' ? ('opp.fullNow' | t) : ('opp.openNow' | t: { n: c.remainingCapacity, cap: c.capacity }) }}
+                  } @else {
+                    {{ c.status === 'FULL' ? ('opp.full' | t) : ('opp.remaining' | t: { n: c.remainingCapacity }) }}
+                  }
                 </span>
               </div>
               @if (auth.holds('CANDIDATE')) {
@@ -161,7 +170,7 @@ export class OpportunityDetailComponent implements OnInit {
   /** The CV link chosen in the request box. */
   cvId = signal<number | null>(null);
   dialogOpen = signal(false);
-  join: { price?: number; capacity?: number } = { capacity: 10 };
+  join: { price?: number; capacity?: number; capacityMode: CapacityMode } = { capacity: 10, capacityMode: 'TOTAL' };
 
   /** Verified referrer from the same company who hasn't joined yet. */
   canJoin = computed(() => {
@@ -228,7 +237,8 @@ export class OpportunityDetailComponent implements OnInit {
   }
 
   joinOpp() {
-    this.api.joinOpportunity(Number(this.id()), { price: this.join.price || undefined, capacity: this.join.capacity! }).subscribe({
+    if (!this.join.capacity) { this.toast.err(this.i18n.t('common.fixForm')); return; }
+    this.api.joinOpportunity(Number(this.id()), { price: this.join.price || undefined, capacity: this.join.capacity!, capacityMode: this.join.capacityMode }).subscribe({
       next: () => { this.toast.ok(this.i18n.t('post.joined')); this.myProfile.set(null); this.loadOffers(); },
       error: e => this.toast.err(this.i18n.error(e)),
     });

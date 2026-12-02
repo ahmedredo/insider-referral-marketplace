@@ -14,6 +14,12 @@ import lombok.Setter;
 @Getter @Setter @NoArgsConstructor
 public class ReferrerOffer {
     public enum Status { OPEN, FULL, CLEARED, DELETED }
+    /**
+     * TOTAL: at most {@code capacity} candidates accepted over the offer's life.
+     * AT_A_TIME: at most {@code capacity} in progress; marking one as referred frees a spot.
+     * Either way, an accepted candidate who drops out before being referred gives the spot back.
+     */
+    public enum CapacityMode { TOTAL, AT_A_TIME }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -21,7 +27,10 @@ public class ReferrerOffer {
     private Long referrerId;
     private BigDecimal price;
     private int capacity;
+    /** What counts against {@code capacity}: accepted so far (TOTAL), or accepted and not yet referred (AT_A_TIME). */
     private int acceptedCount;
+    @Enumerated(EnumType.STRING)
+    private CapacityMode capacityMode = CapacityMode.TOTAL;
     @Enumerated(EnumType.STRING)
     private Status status = Status.OPEN;
     private Instant createdAt;

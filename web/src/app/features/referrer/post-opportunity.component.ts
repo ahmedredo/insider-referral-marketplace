@@ -8,12 +8,13 @@ import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Profession, TaxonomyService } from '../../core/taxonomy.service';
 import { ProfessionPickerComponent } from '../../shared/profession-picker.component';
 import { SkillsInputComponent } from '../../shared/skills-input.component';
+import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.component';
 import { Toast } from '../../shared/shared';
 
 @Component({
   selector: 'app-post-opportunity',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ProfessionPickerComponent, SkillsInputComponent],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ProfessionPickerComponent, SkillsInputComponent, CapacityModeComponent],
   template: `
     <main class="container narrow stack">
       <h1>{{ 'post.title' | t }}</h1>
@@ -90,6 +91,8 @@ import { Toast } from '../../shared/shared';
           <label>{{ 'post.price' | t }} <input type="number" min="1" formControlName="price" (input)="loadPreview()"></label>
           <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" formControlName="capacity"></label>
         </div>
+        <app-capacity-mode [value]="form.controls.capacityMode.value" (valueChange)="form.controls.capacityMode.setValue($event)"
+                           [capacity]="form.controls.capacity.value" />
         @if (preview(); as pv) {
           <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
         }
@@ -127,6 +130,7 @@ export class PostOpportunityComponent implements OnInit {
     applicationDeadline: [''],
     price: [200, [Validators.min(1)]],
     capacity: [10, [Validators.required, Validators.min(1), Validators.max(500)]],
+    capacityMode: ['TOTAL' as CapacityMode],
   });
 
   ngOnInit() {
@@ -166,7 +170,7 @@ export class PostOpportunityComponent implements OnInit {
     const v = this.form.getRawValue();
     this.api.createOpportunity({
       title: v.title, specialization: this.profession()!.specialization!, industry: v.industry || undefined, skills: this.skills(),
-      capacity: v.capacity, price: v.price || undefined,
+      capacity: v.capacity, capacityMode: v.capacityMode, price: v.price || undefined,
       jobLink: v.jobLink || undefined, jobExternalId: v.jobExternalId || undefined, seniority: v.seniority || undefined,
       location: v.location || undefined, description: v.description || undefined,
       internal: v.internal, employmentType: v.employmentType || undefined, workMode: v.workMode || undefined,
