@@ -49,6 +49,13 @@ public final class OpportunityDtos {
                             ReferrerOffer.Status status, PublicReferrerView referrer) {}
 
     /** The referrer's own offer list. */
-    public record MyOffer(Long offerId, OpportunityDto opportunity, BigDecimal price, int capacity,
+    /**
+     * After a referrer withdraws (or finishes): {@code postRemoved} when nobody else refers on the post any more;
+     * otherwise {@code othersReferring} colleagues still do and the post stays ({@code handedOver}: it now belongs to one of them).
+     */
+    public record WithdrawResult(boolean postRemoved, int othersReferring, boolean handedOver) {}
+
+    /** {@code othersReferring}: colleagues still taking requests on the same post (it stays if you withdraw). */
+    public record MyOffer(Long offerId, OpportunityDto opportunity, BigDecimal price, int capacity, int othersReferring,
                           int acceptedCount, ReferrerOffer.Status status, Instant createdAt) {}
 }

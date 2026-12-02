@@ -27,6 +27,7 @@ public final class NotificationTexts {
             Map.entry(NotificationType.ACCOUNT_REJECTED, new Text("Your account needs changes",
                     "Your account wasn't approved: {reasonLabel}. {note} Update your profile and ask for a review again.")),
             Map.entry(NotificationType.NEW_OPPORTUNITY_MATCH, new Text("A new opportunity for you", "{title} at {company}")),
+            Map.entry(NotificationType.OPPORTUNITY_HANDED_OVER, new Text("You now manage a post", "The person who posted {title} stopped referring on it. It stays open, and you now manage it.")),
             Map.entry(NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunity at your company", "{title} at {company}. Want to offer a referral? Set your price.")),
             Map.entry(NotificationType.NEW_REQUEST, new Text("New referral request", "Someone asked you to review their CV for {opportunityTitle}.")),
             Map.entry(NotificationType.REQUEST_STATUS_CHANGED, new Text("Request update", "Request #{requestId} is now: {toLabel}")),

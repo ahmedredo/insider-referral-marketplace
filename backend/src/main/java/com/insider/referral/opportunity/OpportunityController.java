@@ -60,11 +60,11 @@ public class OpportunityController {
         return service.create(me.id(), body);
     }
 
+    /** The creator's own part only while colleagues still refer (see WithdrawResult); admins remove the whole post. */
     @DeleteMapping("/opportunities/{id}")
     @PreAuthorize("hasAnyRole('REFERRER','ADMIN')")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
-        service.deleteOpportunity(actor(me), id);
+    public WithdrawResult delete(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
+        return service.deleteOpportunity(actor(me), id);
     }
 
     @PostMapping("/opportunities/{id}/offers")
@@ -86,10 +86,10 @@ public class OpportunityController {
         return service.updateOffer(me.id(), offerId, body);
     }
 
+    /** Withdraw an offer; the post stays while colleagues still refer on it, and is removed when nobody does. */
     @DeleteMapping("/offers/{offerId}")
     @PreAuthorize("hasAnyRole('REFERRER','ADMIN')")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteOffer(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long offerId) {
-        service.deleteOffer(actor(me), offerId);
+    public WithdrawResult deleteOffer(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long offerId) {
+        return service.deleteOffer(actor(me), offerId);
     }
 }

@@ -4,6 +4,8 @@ package com.insider.referral.notification;
 public enum NotificationType {
     NEW_OPPORTUNITY_MATCH,
     NEW_OPPORTUNITY_IN_COMPANY,
+    /** The person who posted it withdrew; you now manage the post. */
+    OPPORTUNITY_HANDED_OVER,
     NEW_REQUEST,
     REQUEST_STATUS_CHANGED,
     REQUEST_EXPIRING_SOON,

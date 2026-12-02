@@ -41,11 +41,27 @@ import { Toast, SkeletonComponent } from '../../shared/shared';
                 </div>
               }
               @if (o.status === 'OPEN' || o.status === 'FULL') {
-                <div class="row">
-                  <button class="secondary" (click)="startEdit(o)">{{ 'offers.edit' | t }}</button>
-                  <button class="secondary" (click)="clear(o)">{{ 'offers.clear' | t }}</button>
-                  <button class="danger" (click)="remove(o)">{{ 'offers.delete' | t }}</button>
-                </div>
+                @if (o.othersReferring > 0) {
+                  <span class="muted small">{{ (o.othersReferring === 1 ? 'offers.othersOne' : 'offers.others') | t: { n: o.othersReferring } }}</span>
+                }
+                @if (asking()?.id === o.offerId) {
+                  <!-- what happens to the post depends on whether colleagues still refer on it -->
+                  <div class="notice warn stack" role="alert" style="gap:.5rem">
+                    <span>{{ (asking()!.what === 'clear' ? 'offers.clearConfirm' : 'offers.deleteConfirm') | t }}</span>
+                    <span class="small">{{ (o.othersReferring > 0 ? 'offers.postStays' : 'offers.postGoes') | t: { n: o.othersReferring } }}</span>
+                    <div class="row">
+                      <button class="danger small" (click)="asking()!.what === 'clear' ? clear(o) : remove(o)" [disabled]="busy()">
+                        {{ (asking()!.what === 'clear' ? 'offers.clear' : 'offers.delete') | t }}</button>
+                      <button class="secondary small" (click)="asking.set(null)">{{ 'common.cancel' | t }}</button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="row">
+                    <button class="secondary" (click)="startEdit(o)">{{ 'offers.edit' | t }}</button>
+                    <button class="secondary" (click)="asking.set({ id: o.offerId, what: 'clear' })">{{ 'offers.clear' | t }}</button>
+                    <button class="danger" (click)="asking.set({ id: o.offerId, what: 'delete' })">{{ 'offers.delete' | t }}</button>
+                  </div>
+                }
               }
             </article>
           }
@@ -61,6 +77,9 @@ export class MyOffersComponent implements OnInit {
   i18n = inject(I18n);
   offers = signal<MyOffer[] | null>(null);
   editing = signal<number | null>(null);
+  /** Inline "are you sure" for finishing or withdrawing an offer. */
+  asking = signal<{ id: number; what: 'clear' | 'delete' } | null>(null);
+  busy = signal(false);
   editPrice = 0;
   editCapacity = 0;
 
@@ -81,18 +100,28 @@ export class MyOffersComponent implements OnInit {
   }
 
   clear(o: MyOffer) {
-    if (!confirm(this.i18n.t('offers.clearConfirm'))) return;
+    this.busy.set(true);
     this.api.clearOffer(o.offerId).subscribe({
-      next: r => { this.toast.ok(this.i18n.t('offers.cleared', { n: r.closedRequests })); this.load(); },
-      error: e => this.toast.err(this.i18n.error(e)),
+      next: r => {
+        this.done(r.postRemoved, r.othersReferring);
+        this.toast.ok(this.i18n.t('offers.cleared', { n: r.closedRequests }));
+      },
+      error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); },
     });
   }
 
   remove(o: MyOffer) {
-    if (!confirm(this.i18n.t('common.confirm'))) return;
+    this.busy.set(true);
     this.api.deleteOffer(o.offerId).subscribe({
-      next: () => this.load(),
-      error: e => this.toast.err(this.i18n.error(e)),
+      next: r => this.done(r.postRemoved, r.othersReferring),
+      error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); },
     });
+  }
+
+  private done(postRemoved: boolean, others: number) {
+    this.busy.set(false);
+    this.asking.set(null);
+    this.toast.ok(this.i18n.t(postRemoved ? 'offers.removedPost' : 'offers.keptPost', { n: others }));
+    this.load();
   }
 }

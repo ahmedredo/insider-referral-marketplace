@@ -114,7 +114,8 @@ export interface OfferCard {
 export interface MyOffer {
   offerId: number; opportunity: Opportunity; price: number; capacity: number; acceptedCount: number;
   status: OfferStatus; createdAt: string;
-}
+  /** Colleagues still taking requests on the same post: it stays if you withdraw. */
+  othersReferring: number; }
 
 export interface CreateRequest { offerId: number; cvId?: number; linkedinUrl?: string; message?: string; }
 export interface RequestView {
@@ -189,3 +190,6 @@ export interface AdminStats {
 }
 
 export interface BlacklistEntry { id: number; email?: string; linkedinUrl?: string; reason?: string; userId?: number; createdAt: string; }
+
+/** After withdrawing or finishing an offer: was the post removed (nobody left), or does it stay with colleagues? */
+export interface WithdrawResult { postRemoved: boolean; othersReferring: number; handedOver: boolean; }

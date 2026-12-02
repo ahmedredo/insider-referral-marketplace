@@ -196,27 +196,82 @@ public class OpportunityService {
         return toCard(offer);
     }
 
+    /**
+     * A referrer withdraws their offer (pending requests on it close, points refunded). The post stays while a
+     * colleague still refers on it; when nobody does, it's removed. Admins can remove anyone's offer.
+     */
     @Transactional
-    public void deleteOffer(Actor actor, Long offerId) {
+    public WithdrawResult deleteOffer(Actor actor, Long offerId) {
         ReferrerOffer offer = offers.findForUpdate(offerId).orElseThrow(() -> ApiException.notFound("Offer"));
         if (actor.type() != com.insider.referral.request.ActorType.ADMIN && !offer.getReferrerId().equals(actor.userId())) {
             throw ApiException.notFound("Offer");
         }
-        if (offer.getStatus() == ReferrerOffer.Status.DELETED) return;
-        requestService.closeForDeletedOffer(offer, actor, ReferralRequestService.REASON_OFFER_DELETED);
-        offer.setStatus(ReferrerOffer.Status.DELETED);
-        if (actor.type() == com.insider.referral.request.ActorType.ADMIN) {
-            audit.log(actor.userId(), "OFFER_DELETE", "referrer_offer", offerId, null);
+        if (offer.getStatus() != ReferrerOffer.Status.DELETED) {
+            requestService.closeForDeletedOffer(offer, actor, ReferralRequestService.REASON_OFFER_DELETED);
+            offer.setStatus(ReferrerOffer.Status.DELETED);
+            if (actor.type() == com.insider.referral.request.ActorType.ADMIN) {
+                audit.log(actor.userId(), "OFFER_DELETE", "referrer_offer", offerId, null);
+            }
         }
+        return afterOfferClosed(offer);
     }
 
-    /** Creator or admin. Every offer on it closes; pre-referral requests become OPPORTUNITY_DELETED (refunded). */
+    /**
+     * An offer stopped taking requests (withdrawn, or "I'm done"). Colleagues still referring keep the post going;
+     * if the creator left, the post passes to the colleague who joined first. Nobody left: the post is removed.
+     */
     @Transactional
-    public void deleteOpportunity(Actor actor, Long opportunityId) {
+    public WithdrawResult afterOfferClosed(ReferrerOffer closed) {
+        Opportunity o = opportunities.findById(closed.getOpportunityId()).orElseThrow(() -> ApiException.notFound("Opportunity"));
+        if (o.getStatus() != Opportunity.Status.OPEN) return new WithdrawResult(o.getStatus() == Opportunity.Status.DELETED, 0, false);
+        List<ReferrerOffer> active = offers.findByOpportunityIdAndStatusIn(o.getId(), EnumSet.of(ReferrerOffer.Status.OPEN, ReferrerOffer.Status.FULL))
+                .stream().filter(x -> !x.getId().equals(closed.getId()))
+                .sorted(java.util.Comparator.comparing(ReferrerOffer::getCreatedAt)).toList();
+        if (active.isEmpty()) {
+            o.setStatus(Opportunity.Status.DELETED);
+            return new WithdrawResult(true, 0, false);
+        }
+        boolean handedOver = false;
+        if (o.getCreatedBy().equals(closed.getReferrerId())) {
+            Long next = active.get(0).getReferrerId();
+            o.setCreatedBy(next);
+            handedOver = true;
+            notifications.notify(next, NotificationType.OPPORTUNITY_HANDED_OVER, Map.of("opportunityId", o.getId(),
+                    "title", o.getTitle(), "link", "/opportunities/" + o.getId()));
+        }
+        return new WithdrawResult(false, active.size(), handedOver);
+    }
+
+    /** After "I'm done" on an offer (the request side closes its requests). */
+    @Transactional
+    public WithdrawResult afterOfferCleared(Long offerId) {
+        return afterOfferClosed(offers.findById(offerId).orElseThrow(() -> ApiException.notFound("Offer")));
+    }
+
+    /**
+     * Creator or admin. The creator removes only their own part while colleagues still refer on the post (it passes
+     * to one of them); with nobody else, or for an admin, every offer closes and pre-referral requests become
+     * OPPORTUNITY_DELETED (refunded).
+     */
+    @Transactional
+    public WithdrawResult deleteOpportunity(Actor actor, Long opportunityId) {
         Opportunity o = opportunities.findById(opportunityId).orElseThrow(() -> ApiException.notFound("Opportunity"));
         boolean admin = actor.type() == com.insider.referral.request.ActorType.ADMIN;
         if (!admin && !o.getCreatedBy().equals(actor.userId())) throw ApiException.forbidden("Only the creator can delete it");
-        if (o.getStatus() == Opportunity.Status.DELETED) return;
+        if (o.getStatus() == Opportunity.Status.DELETED) return new WithdrawResult(true, 0, false);
+        if (!admin) {
+            var mine = offers.findByOpportunityIdAndStatusIn(opportunityId,
+                    EnumSet.of(ReferrerOffer.Status.OPEN, ReferrerOffer.Status.FULL, ReferrerOffer.Status.CLEARED)).stream()
+                    .filter(x -> x.getReferrerId().equals(actor.userId())).findFirst();
+            boolean othersRefer = offers.findByOpportunityIdAndStatusIn(opportunityId, EnumSet.of(ReferrerOffer.Status.OPEN, ReferrerOffer.Status.FULL))
+                    .stream().anyMatch(x -> !x.getReferrerId().equals(actor.userId()));
+            if (othersRefer) {
+                if (mine.isPresent()) return deleteOffer(actor, mine.get().getId());
+                return afterOfferClosed(offers.findByOpportunityIdAndStatusIn(opportunityId, EnumSet.of(ReferrerOffer.Status.DELETED)).stream()
+                        .filter(x -> x.getReferrerId().equals(actor.userId())).findFirst()
+                        .orElseThrow(() -> ApiException.conflict("OTHERS_REFERRING", "Colleagues still refer on this post")));
+            }
+        }
         for (ReferrerOffer offer : offers.findByOpportunityIdAndStatusIn(opportunityId,
                 EnumSet.of(ReferrerOffer.Status.OPEN, ReferrerOffer.Status.FULL, ReferrerOffer.Status.CLEARED))) {
             requestService.closeForDeletedOffer(offer, actor, ReferralRequestService.REASON_OPPORTUNITY_DELETED);
@@ -224,6 +279,7 @@ public class OpportunityService {
         }
         o.setStatus(Opportunity.Status.DELETED);
         if (admin) audit.log(actor.userId(), "OPPORTUNITY_DELETE", "opportunity", opportunityId, null);
+        return new WithdrawResult(true, 0, false);
     }
 
     // ---- reads ----
@@ -264,7 +320,9 @@ public class OpportunityService {
     public List<MyOffer> myOffers(Long referrerId) {
         return offers.findByReferrerIdAndStatusNotOrderByCreatedAtDesc(referrerId, ReferrerOffer.Status.DELETED).stream()
                 .map(of -> new MyOffer(of.getId(), toDto(opportunities.findById(of.getOpportunityId()).orElseThrow()),
-                        of.getPrice(), of.getCapacity(), of.getAcceptedCount(), of.getStatus(), of.getCreatedAt()))
+                        of.getPrice(), of.getCapacity(),
+                        (int) offers.findByOpportunityIdAndStatusIn(of.getOpportunityId(), EnumSet.of(ReferrerOffer.Status.OPEN, ReferrerOffer.Status.FULL))
+                                .stream().filter(x -> !x.getId().equals(of.getId())).count(), of.getAcceptedCount(), of.getStatus(), of.getCreatedAt()))
                 .toList();
     }
 

@@ -26,6 +26,8 @@ public class RequestController {
     private final RequestPresenter presenter;
     private final ProofService proofs;
     private final RequestActors actors;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.insider.referral.opportunity.OpportunityService opportunities;
 
     public RequestController(ReferralRequestService service, ReferralRequestRepository requests, RequestPresenter presenter,
                              ProofService proofs, RequestActors actors) {
@@ -140,6 +142,8 @@ public class RequestController {
     @PostMapping("/offers/{offerId}/clear")
     @PreAuthorize("hasRole('REFERRER')")
     public ClearResult clear(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long offerId) {
-        return service.clearOffer(me.id(), offerId);
+        ClearResult r = service.clearOffer(me.id(), offerId);
+        var after = opportunities.afterOfferCleared(offerId);      // last one referring: the post goes
+        return new ClearResult(r.offerId(), r.closedRequests(), after.postRemoved(), after.othersReferring());
     }
 }

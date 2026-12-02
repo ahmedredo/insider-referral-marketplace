@@ -41,5 +41,8 @@ public final class RequestDtos {
     public record HistoryEntry(RequestStatus fromStatus, RequestStatus toStatus, ActorType actorType,
                                String reasonCode, String reasonText, Instant createdAt) {}
 
-    public record ClearResult(Long offerId, int closedRequests) {}
+    /** postRemoved: you were the last one referring on the post. */
+    public record ClearResult(Long offerId, int closedRequests, boolean postRemoved, int othersReferring) {
+        public ClearResult(Long offerId, int closedRequests) { this(offerId, closedRequests, false, 0); }
+    }
 }

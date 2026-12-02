@@ -451,8 +451,12 @@ paths:
     delete:
       tags: [opportunities]
       operationId: deleteOpportunity
+      description: >
+        Creator or admin. While colleagues still refer on the post, the creator only withdraws their own offer and the
+        post passes to the colleague who joined first (notified). Otherwise, and always for an admin, the whole post is
+        removed; pre-referral requests are closed and refunded.
       parameters: [ { $ref: '#/components/parameters/Id' } ]
-      responses: { '204': { description: Deleted; pre-referral requests closed and refunded } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WithdrawResult' } } } } }
   /api/v1/opportunities/{id}/offers:
     get:
       tags: [opportunities]
@@ -484,8 +488,9 @@ paths:
     delete:
       tags: [opportunities]
       operationId: deleteOffer
+      description: Withdraw an offer. The post stays while a colleague still refers on it, and is removed when nobody does (also after "clear").
       parameters: [ { $ref: '#/components/parameters/OfferId' } ]
-      responses: { '204': { description: Deleted } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WithdrawResult' } } } } }
   /api/v1/offers/{offerId}/clear:
     post:
       tags: [requests]
@@ -1156,6 +1161,12 @@ components:
         type: { type: string, enum: [SKILL, TOOL, CERTIFICATION] }
         status: { type: string, enum: [ACTIVE, PENDING] }
         matchedAlias: { type: string, description: The spelling that matched when it is not the name, e.g. springboot }
+    WithdrawResult:
+      type: object
+      properties:
+        postRemoved: { type: boolean, description: Nobody else was referring on the post }
+        othersReferring: { type: integer, description: Colleagues still taking requests on the post }
+        handedOver: { type: boolean, description: The creator left; the post now belongs to the colleague who joined first }
     Label:
       type: object
       properties: { code: { type: string }, name: { type: string } }
