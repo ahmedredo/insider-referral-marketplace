@@ -48,6 +48,10 @@ import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-pick
             <span class="muted small">{{ 'company.hint' | t }}</span>
           </div>
           <label>{{ 'verify.role' | t }} <input name="role" [(ngModel)]="role" required></label>
+          <label class="inline">
+            <input type="checkbox" [(ngModel)]="showRoleTitle" name="srt">
+            <span>{{ 'verify.showRoleTitle' | t }}<span class="hint" style="display:block">{{ 'ref.showRoleTitleHint' | t }}</span></span>
+          </label>
           <button type="submit" [disabled]="busy()">
             {{ (current() ? 'verify.regenerate' : 'verify.generate') | t }}
           </button>
@@ -69,8 +73,11 @@ export class VerificationComponent implements OnInit {
   /** The picked company (existing, with id) or a new name. */
   company: CompanyChoice | null = null;
   role = '';
+  /** Job seekers see the title (otherwise only the company). Changeable later in the profile. */
+  showRoleTitle = true;
 
   ngOnInit() {
+    this.api.referrerProfile().subscribe({ next: p => (this.showRoleTitle = p.showRoleTitle !== false), error: () => {} });
     this.api.currentVerification().subscribe({
       next: v => { this.current.set(v); this.company = v.companyName ? { name: v.companyName } : null; this.role = v.roleTitle; },
       error: (e: HttpErrorResponse) => { if (e.status !== 404) this.toast.err(this.i18n.error(e)); },
@@ -80,7 +87,7 @@ export class VerificationComponent implements OnInit {
   start() {
     if (!this.company || !this.role.trim()) { this.toast.err(this.i18n.t(!this.company ? 'err.COMPANY_REQUIRED' : 'common.fixForm')); return; }
     this.busy.set(true);
-    this.api.startVerification({ companyId: this.company?.id, companyName: this.company?.name, roleTitle: this.role.trim() }).subscribe({
+    this.api.startVerification({ companyId: this.company?.id, companyName: this.company?.name, roleTitle: this.role.trim(), showRoleTitle: this.showRoleTitle }).subscribe({
       next: v => { this.current.set(v); this.showForm.set(false); this.busy.set(false); },
       error: e => { this.toast.err(this.i18n.error(e)); this.busy.set(false); },
     });

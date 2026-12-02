@@ -85,6 +85,14 @@ class AccountReviewIntegrationTest {
         assertThat(card.toString()).doesNotContain("Mona").doesNotContain("mona-real");
         long offer = card.get("offerId").asLong();
 
+        // the job title can be hidden from job seekers; the company stays
+        assertThat(card.get("referrer").get("roleTitle").asText()).isEqualTo("Engineer");
+        put(ref, "/api/v1/referrer/profile", Map.of("showRoleTitle", false)).andExpect(jsonPath("$.showRoleTitle").value(false));
+        JsonNode hidden = body(get(null, "/api/v1/opportunities/" + opp + "/offers")).get(0).get("referrer");
+        assertThat(hidden.has("roleTitle")).isFalse();
+        assertThat(hidden.get("companyName").asText()).isEqualTo("Initech Review");
+        put(ref, "/api/v1/referrer/profile", Map.of("showRoleTitle", true)).andExpect(status().isOk());
+
         // ---- a job seeker: real name + photo, but can't send requests before approval
         String cand = register("cand@review.test", "CANDIDATE", "Karim Seeker", "karim-seeker");
         long candPhoto = upload(cand);

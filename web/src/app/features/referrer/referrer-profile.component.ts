@@ -86,6 +86,12 @@ import { Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/sha
                 </label>
               </div>
 
+              <label class="inline">
+                <input type="checkbox" [(ngModel)]="showRoleTitle" name="srt">
+                <span>{{ 'ref.showRoleTitle' | t: { role: profile()?.roleTitle || ('ref.roleUnknown' | t) } }}
+                  <span class="hint" style="display:block">{{ 'ref.showRoleTitleHint' | t }}</span></span>
+              </label>
+
               @if (displayMode === 'ANONYMOUS') {
                 <label>{{ 'ref.nickname' | t }}
                   <input [(ngModel)]="nickname" name="nick" maxlength="40" [placeholder]="'ref.nicknamePlaceholder' | t">
@@ -148,7 +154,7 @@ import { Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/sha
                             [fallback]="displayMode === 'ANONYMOUS' ? '?' : initial()" />
                 <div>
                   <strong>{{ displayMode === 'ANONYMOUS' ? (nickname.trim() || ('ref.nicknamePlaceholder' | t)) : (fullName || '—') }}</strong>
-                  <div class="muted small">{{ p.roleTitle || ('ref.roleUnknown' | t) }} · {{ p.companyName || '—' }}</div>
+                  <div class="muted small">@if (showRoleTitle) { {{ p.roleTitle || ('ref.roleUnknown' | t) }} · }{{ p.companyName || '—' }}</div>
                 </div>
               </div>
               @if (p.verificationStatus === 'VERIFIED') { <span><span class="badge verified">✓ {{ 'opp.verified' | t }}</span></span> }
@@ -176,6 +182,8 @@ export class ReferrerProfileComponent implements OnInit {
   fullName = '';
   nickname = '';
   displayMode: DisplayMode = 'PUBLIC';
+  /** Job seekers see the job title (otherwise only the company). */
+  showRoleTitle = true;
   payoutMode: PayoutMode = 'DIRECT';
   instapay = '';
   /** As InstaPay shows it: AHMED R**** J**** */
@@ -198,6 +206,7 @@ export class ReferrerProfileComponent implements OnInit {
     this.payoutMode = p.payoutMode;
     this.instapay = p.instapayNumber ?? '';
     this.instapayName = p.instapayName ?? '';
+    this.showRoleTitle = p.showRoleTitle !== false;
   }
 
   /** Same rule as the server: first name, then each other name as one letter and stars. */
@@ -208,7 +217,7 @@ export class ReferrerProfileComponent implements OnInit {
     this.api.updateReferrerProfile({
       fullName: this.fullName.trim(), displayMode: this.displayMode, payoutMode: this.payoutMode,
       nickname: this.nickname.trim(), instapayNumber: this.instapay.trim() || undefined,
-      instapayName: this.instapayName.trim() || undefined,
+      instapayName: this.instapayName.trim() || undefined, showRoleTitle: this.showRoleTitle,
     }).subscribe({
       next: p => { this.busy.set(false); this.apply(p); this.toast.ok(this.i18n.t('common.saved')); },
       error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); },

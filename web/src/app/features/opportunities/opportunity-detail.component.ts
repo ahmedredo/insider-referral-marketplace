@@ -87,7 +87,7 @@ import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.
                 <app-avatar [fileId]="c.referrer.photoFileId" [size]="44" [fallback]="c.referrer.anonymous ? '?' : c.referrer.displayName.charAt(0)" />
                 <div>
                   <strong>{{ c.referrer | refName }}</strong>
-                  <div class="muted small">{{ c.referrer.roleTitle }} · {{ c.referrer.companyName }}</div>
+                  <div class="muted small">@if (c.referrer.roleTitle) { {{ c.referrer.roleTitle }} · }{{ c.referrer.companyName }}</div>
                 </div>
               </div>
               <div class="row small">

@@ -37,7 +37,7 @@ public final class ProfileDtos {
                                      String roleTitle, ReferrerProfile.DisplayMode displayMode,
                                      ReferrerProfile.VerificationStatus verificationStatus,
                                      ReferrerProfile.PayoutMode payoutMode, String instapayNumber,
-                                     String instapayName, ReferrerStats stats) {}
+                                     String instapayName, boolean showRoleTitle, ReferrerStats stats) {}
 
     /** {@code fullName}: the real name, as on LinkedIn. {@code nickname}: unique, shown when anonymous. */
     public record UpdateReferrerProfile(@Size(min = 1, max = 255) String fullName, Long photoFileId,
@@ -45,7 +45,9 @@ public final class ProfileDtos {
                                         ReferrerProfile.DisplayMode displayMode,
                                         ReferrerProfile.PayoutMode payoutMode,
                                         @Pattern(regexp = "^[0-9a-zA-Z@._+-]{4,64}$") String instapayNumber,
-                                        @Size(max = 64) String instapayName) {}
+                                        @Size(max = 64) String instapayName,
+                                        /** Show the job title to job seekers (the company is always shown). */
+                                        Boolean showRoleTitle) {}
 
     public record PayoutPreview(BigDecimal price, BigDecimal directCommissionPct, BigDecimal directNet,
                                 BigDecimal platformCommissionPct, BigDecimal platformNet) {}

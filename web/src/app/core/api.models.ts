@@ -68,6 +68,8 @@ export interface ReferrerProfile {
   userId: number; fullName: string; photoFileId?: number; nickname?: string; nickPhotoFileId?: number;
   companyId?: number; companyName?: string; roleTitle?: string;
   displayMode: DisplayMode; verificationStatus: VerificationStatus; payoutMode: PayoutMode; instapayNumber?: string; instapayName?: string;
+  /** Show the job title to job seekers (the company is always shown). */
+  showRoleTitle: boolean;
   stats: ReferrerStats;
 }
 export interface PayoutPreview {

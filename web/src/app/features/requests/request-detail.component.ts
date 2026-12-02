@@ -73,7 +73,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
             <section class="card stack">
               @if (isCandidate) {
                 <strong>{{ r.referrer | refName }}</strong>
-                <span class="muted small">{{ r.referrer.roleTitle }} · {{ r.referrer.companyName }}</span>
+                <span class="muted small">@if (r.referrer.roleTitle) { {{ r.referrer.roleTitle }} · }{{ r.referrer.companyName }}</span>
                 <app-track [stats]="r.referrer.stats" />
               } @else if (r.candidate) {
                 <div class="row" style="gap:.75rem">

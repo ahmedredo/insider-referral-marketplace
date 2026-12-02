@@ -172,7 +172,7 @@ public class ProfileService {
         return new ReferrerProfileDto(p.getUserId(), p.getFullName(), p.getPhotoFileId(), p.getNickname(), p.getNickPhotoFileId(),
                 p.getCompanyId(), company,
                 p.getRoleTitle(), p.getDisplayMode(), p.getVerificationStatus(), p.getPayoutMode(),
-                p.getInstapayNumber(), p.getInstapayName(), presenter.stats(userId));
+                p.getInstapayNumber(), p.getInstapayName(), p.isShowRoleTitle(), presenter.stats(userId));
     }
 
     /** Company and role change only through re-verification (VerificationService). */
@@ -203,6 +203,7 @@ public class ProfileService {
             p.setNickPhotoFileId(body.nickPhotoFileId());
         }
         if (body.displayMode() != null) p.setDisplayMode(body.displayMode());
+        if (body.showRoleTitle() != null) p.setShowRoleTitle(body.showRoleTitle());
         if (p.getDisplayMode() == ReferrerProfile.DisplayMode.ANONYMOUS && p.getNickname() == null) {
             throw ApiException.badRequest("NICKNAME_REQUIRED", "Pick a nickname to appear anonymously");
         }

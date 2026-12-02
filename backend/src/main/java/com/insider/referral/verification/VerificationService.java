@@ -33,7 +33,8 @@ import com.insider.referral.user.UserRepository;
 @Service
 public class VerificationService {
     /** {@code companyId}: a company picked from the search; otherwise {@code companyName} (found ignoring case, or added). */
-    public record StartVerification(Long companyId, String companyName, String roleTitle) {}
+    /** showRoleTitle: whether job seekers will see the job title (optional; the company is always shown). */
+    public record StartVerification(Long companyId, String companyName, String roleTitle, Boolean showRoleTitle) {}
 
     public record VerificationDto(Long id, VerificationRequest.Status status, String otp, String platformLinkedinUrl,
                                   String linkedinUrl, String companyName, String roleTitle, Instant expiresAt,
@@ -80,6 +81,7 @@ public class VerificationService {
         rateLimiter.check("verify-otp:" + userId, 5, Duration.ofHours(1));
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         ReferrerProfile p = referrers.findById(userId).orElseThrow(() -> ApiException.notFound("Referrer profile"));
+        if (body.showRoleTitle() != null) p.setShowRoleTitle(body.showRoleTitle());
         Company company = body.companyId() != null ? companyService.get(body.companyId())
                 : companyService.findOrCreate(body.companyName(), userId);
 

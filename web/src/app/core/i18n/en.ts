@@ -177,7 +177,7 @@ export const EN: Record<string, string> = {
   'ref.profileTitle': 'Referrer profile',
   'ref.displayMode': "How job seekers see you",
   'ref.public': "Public",
-  'ref.anonymous': 'Anonymous — only company, role and track record',
+  'ref.anonymous': 'Anonymous — only your company, track record and (if you show it) job title',
   'ref.anonNote': 'The platform always knows your verified identity; anonymity is public-facing only.',
   'ref.payout': 'How you get paid',
   'ref.payoutDirect': 'Direct — candidate pays you on InstaPay ({pct}% commission)',
@@ -655,4 +655,7 @@ export const EN: Record<string, string> = {
   'opp.openNow': "{n} of {cap} spots open now",
   'opp.fullNow': "Full for now: a spot opens when one is referred",
   'offers.inProgress': "{n} / {cap} in progress now",
+  'ref.showRoleTitle': "Show my job title ({role}) to job seekers",
+  'ref.showRoleTitleHint': "Off: they see only your company. Our team still sees it to check your LinkedIn.",
+  'verify.showRoleTitle': "Show this job title to job seekers",
 };

@@ -25,6 +25,21 @@ class PublicReferrerViewTest {
     }
 
     @Test
+    void theJobTitleCanBeHidden() {
+        ReferrerProfile p = profile(ReferrerProfile.DisplayMode.PUBLIC);
+        p.setShowRoleTitle(false);
+        PublicReferrerView v = PublicReferrerView.of(p, "Acme", "https://www.linkedin.com/in/mona-secret", ReferrerStats.EMPTY);
+        assertThat(v.roleTitle()).isNull();
+        assertThat(v.companyName()).isEqualTo("Acme");                       // the company is always shown
+        assertThat(v.toString()).doesNotContain("Senior Backend Engineer");
+
+        ReferrerProfile anon = profile(ReferrerProfile.DisplayMode.ANONYMOUS);
+        anon.setShowRoleTitle(false);
+        anon.setNickname(null);
+        assertThat(PublicReferrerView.of(anon, "Acme", null, ReferrerStats.EMPTY).displayName()).isEqualTo("Anonymous referrer");
+    }
+
+    @Test
     void anonymousHidesIdentity() throws Exception {
         PublicReferrerView v = PublicReferrerView.of(profile(ReferrerProfile.DisplayMode.ANONYMOUS), "Acme",
                 "https://www.linkedin.com/in/mona-secret", ReferrerStats.EMPTY);

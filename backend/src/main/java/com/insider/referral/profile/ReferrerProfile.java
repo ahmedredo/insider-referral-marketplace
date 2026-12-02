@@ -24,6 +24,8 @@ public class ReferrerProfile {
     private Long nickPhotoFileId;
     private Long companyId;
     private String roleTitle;
+    /** Show the job title to job seekers. Off: they see only the company. */
+    private boolean showRoleTitle = true;
 
     @Enumerated(EnumType.STRING)
     private DisplayMode displayMode = DisplayMode.PUBLIC;

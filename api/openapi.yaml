@@ -1072,6 +1072,7 @@ components:
         payoutMode: { $ref: '#/components/schemas/PayoutMode' }
         instapayNumber: { type: string }
         instapayName: { type: string, example: 'AHMED R**** J****', description: 'As InstaPay shows it: first name, then each other name as its first letter and stars. Required with DIRECT payout.' }
+        showRoleTitle: { type: boolean, default: true, description: Show the job title to job seekers; off - they see only the company (admins always see it) }
         stats: { $ref: '#/components/schemas/ReferrerStats' }
     UpdateReferrerProfile:
       type: object
@@ -1082,6 +1083,7 @@ components:
         payoutMode: { $ref: '#/components/schemas/PayoutMode' }
         instapayNumber: { type: string }
         instapayName: { type: string, example: 'AHMED R**** J****', description: 'As InstaPay shows it: first name, then each other name as its first letter and stars. Required with DIRECT payout.' }
+        showRoleTitle: { type: boolean, default: true, description: Show the job title to job seekers; off - they see only the company (admins always see it) }
     PayoutPreview:
       type: object
       properties:
@@ -1123,7 +1125,7 @@ components:
       type: object
       required: [roleTitle]
       description: Give companyId (picked from the search) or companyName (matched ignoring case; added as a new, waiting company if none matches).
-      properties: { companyId: { type: integer, format: int64 }, companyName: { type: string, maxLength: 120 }, roleTitle: { type: string } }
+      properties: { companyId: { type: integer, format: int64 }, companyName: { type: string, maxLength: 120 }, roleTitle: { type: string }, showRoleTitle: { type: boolean, description: Show this job title to job seekers (optional) } }
     Verification:
       type: object
       properties:

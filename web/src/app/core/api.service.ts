@@ -65,7 +65,7 @@ export class Api {
   replaceInterests(interests: Interest[]) { return this.http.put<Interest[]>(`${B}/candidate/interests`, { interests }); }
   points() { return this.http.get<PointsBalance>(`${B}/candidate/points`); }
   referrerProfile() { return this.http.get<ReferrerProfile>(`${B}/referrer/profile`); }
-  updateReferrerProfile(body: Partial<Pick<ReferrerProfile, 'fullName' | 'photoFileId' | 'nickname' | 'nickPhotoFileId' | 'displayMode' | 'payoutMode' | 'instapayNumber' | 'instapayName'>>) {
+  updateReferrerProfile(body: Partial<Pick<ReferrerProfile, 'fullName' | 'photoFileId' | 'nickname' | 'nickPhotoFileId' | 'displayMode' | 'payoutMode' | 'instapayNumber' | 'instapayName' | 'showRoleTitle'>>) {
     return this.http.put<ReferrerProfile>(`${B}/referrer/profile`, body);
   }
   payoutPreview(price?: number) { return this.http.get<PayoutPreview>(`${B}/referrer/payout-preview`, { params: params({ price }) }); }
@@ -81,7 +81,7 @@ export class Api {
   // verification
   currentVerification() { return this.http.get<Verification>(`${B}/referrer/verification`); }
   /** companyId: a company picked from the search; otherwise companyName (matched ignoring case, or added). */
-  startVerification(body: { companyId?: number; companyName?: string; roleTitle: string }) {
+  startVerification(body: { companyId?: number; companyName?: string; roleTitle: string; showRoleTitle?: boolean }) {
     return this.http.post<Verification>(`${B}/referrer/verification`, body);
   }
 

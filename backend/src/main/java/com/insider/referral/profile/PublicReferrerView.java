@@ -30,9 +30,10 @@ public record PublicReferrerView(
     public static PublicReferrerView of(ReferrerProfile p, String companyName, String linkedinUrl, ReferrerStats stats,
                                         List<Review> reviews) {
         boolean anon = p.getDisplayMode() == ReferrerProfile.DisplayMode.ANONYMOUS;
-        String role = p.getRoleTitle() == null ? "Employee" : p.getRoleTitle();
+        // the job title only if the referrer chose to show it; the company is always shown
+        String role = !p.isShowRoleTitle() ? null : p.getRoleTitle() == null ? "Employee" : p.getRoleTitle();
         return new PublicReferrerView(
-                anon ? (p.getNickname() != null ? p.getNickname() : "Anonymous " + role) : p.getFullName(),
+                anon ? (p.getNickname() != null ? p.getNickname() : "Anonymous " + (role == null ? "referrer" : role)) : p.getFullName(),
                 anon,
                 companyName,
                 role,

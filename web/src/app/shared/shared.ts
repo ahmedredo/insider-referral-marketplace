@@ -94,6 +94,6 @@ export class ReferrerNamePipe implements PipeTransform {
     if (!r) return '';
     if (!r.anonymous) return r.displayName;
     // anonymous: their nickname ("Ginger Cat"); older profiles without one show "Anonymous · role"
-    return r.displayName && !r.displayName.startsWith('Anonymous ') ? r.displayName : `${this.i18n.t('opp.anonymous')} · ${r.roleTitle ?? ''}`;
+    return r.displayName && !r.displayName.startsWith('Anonymous ') ? r.displayName : (r.roleTitle ? `${this.i18n.t('opp.anonymous')} · ${r.roleTitle}` : this.i18n.t('opp.anonymous'));
   }
 }

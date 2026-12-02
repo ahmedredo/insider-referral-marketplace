@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, input, model, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, of, switchMap } from 'rxjs';
@@ -85,6 +85,24 @@ export class CompanyPickerComponent implements OnInit {
   cleaned = computed(() => this.lastQuery().trim().replace(/\s+/g, ' '));
   /** Offer "add" only when nothing with this exact name (ignoring case) exists. */
   showAdd = computed(() => this.cleaned().length >= 2 && !this.results().some(c => companyKey(c.name) === companyKey(this.cleaned())));
+
+  constructor() {
+    // a value set by name only (e.g. the current company, pre-filled): if it's a company we already have, use it,
+    // so it isn't shown as "new"
+    effect(() => {
+      const v = this.value();
+      if (!v || v.id) return;
+      untracked(() => {
+        if (!this.query) this.query = v.name;
+        this.api.companies(v.name).subscribe(list => {
+          const same = list.find(c => companyKey(c.name) === companyKey(v.name));
+          if (same && companyKey(this.value()?.name ?? '') === companyKey(v.name) && !this.value()?.id) {
+            this.value.set({ id: same.id, name: same.name, approved: same.approved });
+          }
+        });
+      });
+    });
+  }
 
   ngOnInit() {
     const start = this.value()?.name || this.initial();
