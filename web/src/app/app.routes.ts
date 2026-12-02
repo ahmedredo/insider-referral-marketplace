@@ -9,6 +9,7 @@ export const routes: Routes = [
   { path: 'forgot-password', loadComponent: () => import('./features/auth/account-email.components').then(m => m.ForgotPasswordComponent) },
   { path: 'reset-password', loadComponent: () => import('./features/auth/account-email.components').then(m => m.ResetPasswordComponent) },
   { path: 'verify-email', loadComponent: () => import('./features/auth/account-email.components').then(m => m.VerifyEmailComponent) },
+  { path: 'account', canActivate: [authGuard], loadComponent: () => import('./features/auth/account-setup.component').then(m => m.AccountSetupComponent) },
   { path: 'account/password', canActivate: [authGuard], loadComponent: () => import('./features/auth/account-email.components').then(m => m.ChangePasswordComponent) },
 
   { path: 'opportunities', loadComponent: () => import('./features/opportunities/opportunity-list.component').then(m => m.OpportunityListComponent) },

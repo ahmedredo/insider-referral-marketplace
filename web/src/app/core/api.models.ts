@@ -27,14 +27,22 @@ export interface Me {
   emailVerified?: boolean;
   /** false for accounts created with Google that never set a password. */
   hasPassword?: boolean;
+  /** Sign-up step 1 is the email (emailVerified); Google linked confirms it too. */
+  googleLinked?: boolean;
+  /** Sign-up step 2, independent of the email: the LinkedIn profile and its check. */
+  linkedinStatus?: LinkedinStatus;
 }
+export type LinkedinStatus = 'NOT_ADDED' | 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+/** The LinkedIn step: the profile, its status and the latest check (with the code while it waits). */
+export interface LinkedinState { linkedinUrl?: string; status: LinkedinStatus; check?: Verification; }
 export type Approval = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type AccountRejectReason = 'NAME_MISMATCH' | 'COMPANY_MISMATCH' | 'PHOTO_MISMATCH' | 'LINKEDIN_INVALID'
   | 'NICKNAME_INAPPROPRIATE' | 'NICK_PHOTO_INAPPROPRIATE' | 'FAKE_ACCOUNT' | 'OTHER';
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
   email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
-  linkedinUrl: string;
+  /** Optional: LinkedIn is its own step after sign-up. */
+  linkedinUrl?: string;
   /** Also create the other role: look for a job and refer from one account. */
   bothRoles?: boolean;
 }
@@ -84,12 +92,13 @@ export interface AdminCompany { id: number; name: string; status: 'PENDING' | 'A
 
 export interface Verification {
   id: number; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED'; otp?: string; platformLinkedinUrl: string;
-  linkedinUrl: string; companyName: string; roleTitle: string; expiresAt: string; expired: boolean; reason?: string;
+  /** companyName / roleTitle: only on a referrer's work check (a LinkedIn-only check has none). */
+  linkedinUrl: string; companyName?: string; roleTitle?: string; expiresAt: string; expired: boolean; reason?: string;
   createdAt: string;
 }
 export interface AdminVerification {
-  id: number; userId: number; fullName: string; email: string; otp: string; linkedinUrl: string; companyName: string;
-  roleTitle: string; expiresAt: string; expired: boolean; createdAt: string; newCompany?: boolean; }
+  id: number; userId: number; fullName: string; email: string; otp: string; linkedinUrl: string; companyName?: string;
+  roleTitle?: string; expiresAt: string; expired: boolean; createdAt: string; newCompany?: boolean; }
 
 export interface CreateOpportunity {
   title: string; jobLink?: string; jobExternalId?: string;
@@ -190,6 +199,8 @@ export interface AdminUser {
   approvalStatus: Approval; approvalReason?: AccountRejectReason; approvalNote?: string; approvalDecidedAt?: string;
   status: 'ACTIVE' | 'BLOCKED'; createdAt: string; blockedAt?: string; blockedReason?: string; companyName?: string;
   roleTitle?: string; verificationStatus?: VerificationStatus; displayMode?: DisplayMode; referrerStats?: ReferrerStats;
+  /** The two sign-up steps. */
+  emailVerified?: boolean; linkedinStatus?: LinkedinStatus;
 }
 export interface AdminStats {
   users: Record<string, Record<string, number>>; opportunities: Record<string, number>; requests: Record<string, number>;

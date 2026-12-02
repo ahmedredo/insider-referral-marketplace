@@ -148,6 +148,7 @@ public class ReferralRequestService {
         CandidateCv cv = pickCv(candidateId, body.cvId());
         String linkedin = body.linkedinUrl() == null || body.linkedinUrl().isBlank()
                 ? candidate.getLinkedinUrl() : Normalizers.linkedin(body.linkedinUrl());
+        if (linkedin == null) throw ApiException.badRequest("LINKEDIN_REQUIRED", "Add your LinkedIn profile first");
 
         Instant now = Instant.now(clock);
         ReferralRequest r = new ReferralRequest();

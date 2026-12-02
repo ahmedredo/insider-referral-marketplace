@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-  CapacityMode, WithdrawResult, AdminCompany, Approval, AccountRejectReason, Cv, AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
+  LinkedinState, CapacityMode, WithdrawResult, AdminCompany, Approval, AccountRejectReason, Cv, AdminVerification, AppNotification, CandidateProfile, Company, CreateOpportunity, CreateRequest, DownloadUrl,
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
@@ -47,6 +47,12 @@ export class Api {
   resetPassword(token: string, newPassword: string) { return this.http.post<void>(`${B}/auth/password/reset`, { token, newPassword }); }
   verifyEmail(token: string) { return this.http.post<void>(`${B}/auth/email/verify`, { token }); }
   resendVerification() { return this.http.post<void>(`${B}/me/email/verification`, {}); }
+  /** Link a Google account with the same address: confirms the email (sign-up step 1). */
+  linkGoogle(idToken: string) { return this.http.post<Me>(`${B}/me/google`, { idToken }); }
+  /** Sign-up step 2, LinkedIn: independent of the email step. */
+  linkedin() { return this.http.get<LinkedinState>(`${B}/me/linkedin`); }
+  setLinkedin(linkedinUrl: string) { return this.http.put<LinkedinState>(`${B}/me/linkedin`, { linkedinUrl }); }
+  startLinkedin() { return this.http.post<LinkedinState>(`${B}/me/linkedin/verification`, {}); }
   changePassword(currentPassword: string | null, newPassword: string) {
     return this.http.post<void>(`${B}/me/password`, { currentPassword, newPassword });
   }
@@ -81,7 +87,7 @@ export class Api {
   // verification
   currentVerification() { return this.http.get<Verification>(`${B}/referrer/verification`); }
   /** companyId: a company picked from the search; otherwise companyName (matched ignoring case, or added). */
-  startVerification(body: { companyId?: number; companyName?: string; roleTitle: string; showRoleTitle?: boolean }) {
+  startVerification(body: { companyId?: number; companyName?: string; roleTitle: string; showRoleTitle?: boolean; linkedinUrl?: string }) {
     return this.http.post<Verification>(`${B}/referrer/verification`, body);
   }
 

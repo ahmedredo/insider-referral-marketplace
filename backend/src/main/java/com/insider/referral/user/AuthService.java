@@ -78,7 +78,7 @@ public class AuthService {
     /**
      * Sign in with Google. A known Google account (or an existing account with the same, Google-verified
      * email, which gets linked) is signed in. A new one gets GOOGLE_SIGNUP_REQUIRED until the client sends
-     * the token again with role, name and LinkedIn; referrer verification still applies.
+     * the token again with role and name. LinkedIn is a separate step after sign-up.
      */
     @Transactional
     public TokenResponse google(GoogleAuthRequest r, String clientIp) {
@@ -92,11 +92,30 @@ public class AuthService {
             u.setEmailVerified(true);                 // Google confirmed this address
             return issueTokens(u);
         }
-        if (r.role() == null || isBlank(r.fullName()) || isBlank(r.linkedinUrl())) {
+        if (r.role() == null || isBlank(r.fullName())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "GOOGLE_SIGNUP_REQUIRED", "Finish creating your account");
         }
         return issueTokens(createUser(r.role(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(),
                 Boolean.TRUE.equals(r.bothRoles())));
+    }
+
+    /**
+     * Link Google to the signed-in account: the Google address must be the account's address (that is the
+     * email step: Google confirms it). Nothing about LinkedIn changes.
+     */
+    @Transactional
+    public MeResponse linkGoogle(Long userId, Role activeRole, String idToken) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        GoogleTokenVerifier.GoogleIdentity g = google.verify(idToken);
+        if (!Normalizers.email(g.email()).equalsIgnoreCase(u.getEmail())) {
+            throw ApiException.conflict("GOOGLE_EMAIL_MISMATCH", "Use the Google account of " + u.getEmail());
+        }
+        users.findByGoogleSub(g.subject()).filter(o -> !o.getId().equals(userId)).ifPresent(o -> {
+            throw ApiException.conflict("GOOGLE_TAKEN", "This Google account is linked to another account");
+        });
+        u.setGoogleSub(g.subject());
+        u.setEmailVerified(true);
+        return MeResponse.of(u, activeRole, rolesOf(u));
     }
 
     public GoogleConfigResponse googleConfig() {
@@ -107,14 +126,15 @@ public class AuthService {
                             String rawLinkedin, boolean bothRoles) {
         if (role == Role.ADMIN) throw ApiException.forbidden("Admins cannot self-register");
         String email = Normalizers.email(rawEmail);
-        String linkedin = Normalizers.linkedin(rawLinkedin);
+        // LinkedIn is its own step after sign-up; when given here it is only saved (not yet verified)
+        String linkedin = isBlank(rawLinkedin) ? null : Normalizers.linkedin(rawLinkedin);
 
         // Blocks stick: a blocked user's email + LinkedIn can't come back (spec 7).
-        if (blacklist.existsByEmailIgnoreCase(email) || blacklist.existsByLinkedinUrl(linkedin)) {
+        if (blacklist.existsByEmailIgnoreCase(email) || (linkedin != null && blacklist.existsByLinkedinUrl(linkedin))) {
             throw new ApiException(HttpStatus.FORBIDDEN, "BLACKLISTED", "This email or LinkedIn profile is not allowed on the platform");
         }
         if (users.existsByEmailIgnoreCase(email)) throw ApiException.conflict("EMAIL_TAKEN", "Email already registered");
-        if (users.existsByLinkedinUrl(linkedin)) throw ApiException.conflict("LINKEDIN_TAKEN", "LinkedIn profile already registered");
+        if (linkedin != null && users.existsByLinkedinUrl(linkedin)) throw ApiException.conflict("LINKEDIN_TAKEN", "LinkedIn profile already registered");
 
         Instant now = Instant.now(clock);
         User u = new User();
@@ -123,6 +143,7 @@ public class AuthService {
         u.setPasswordHash(passwordHash);
         u.setGoogleSub(googleSub);
         u.setLinkedinUrl(linkedin);
+        u.setLinkedinStatus(linkedin == null ? User.LinkedinStatus.NOT_ADDED : User.LinkedinStatus.UNVERIFIED);
         u.setEmailVerified(googleSub != null);    // Google already confirmed the address
         u.setCreatedAt(now);
         u.setApprovalStatus(autoApprove ? User.Approval.APPROVED : User.Approval.PENDING);

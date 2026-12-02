@@ -14,6 +14,11 @@ public class User {
     public enum Status { ACTIVE, BLOCKED }
     /** Admin review of the account (name, company, photo, LinkedIn). Business actions need APPROVED. */
     public enum Approval { PENDING, APPROVED, REJECTED }
+    /**
+     * The LinkedIn step of sign-up, independent of the email step: NOT_ADDED, UNVERIFIED (added, no code asked),
+     * PENDING (code sent, waiting for our team), VERIFIED or REJECTED.
+     */
+    public enum LinkedinStatus { NOT_ADDED, UNVERIFIED, PENDING, VERIFIED, REJECTED }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,6 +30,8 @@ public class User {
     private String passwordHash;
     private String googleSub;
     private String linkedinUrl;
+    @Enumerated(EnumType.STRING)
+    private LinkedinStatus linkedinStatus = LinkedinStatus.NOT_ADDED;
 
     @Enumerated(EnumType.STRING)
     private Status status = Status.ACTIVE;

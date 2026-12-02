@@ -68,7 +68,7 @@ paths:
       description: >
         Sign in with a Google ID token. A known Google account, or an account with the same Google-verified
         email (which gets linked), is signed in. A new account gets 404 GOOGLE_SIGNUP_REQUIRED; send the token
-        again with role, fullName and linkedinUrl to create it.
+        again with role and fullName to create it. LinkedIn is a separate step after sign-up (/me/linkedin).
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GoogleAuthRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
@@ -183,6 +183,41 @@ paths:
       description: currentPassword is needed unless the account has none yet (created with Google).
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [newPassword], properties: { currentPassword: { type: string }, newPassword: { type: string, minLength: 8, maxLength: 100 } } } } } }
       responses: { '204': { description: Changed }, '400': { $ref: '#/components/responses/Error' } }
+  /api/v1/me/google:
+    post:
+      tags: [auth]
+      operationId: linkGoogle
+      description: >
+        Sign-up step 1 (email): link a Google account with the same address to the signed-in account. Confirms the
+        email; LinkedIn is not affected. 409 GOOGLE_EMAIL_MISMATCH or GOOGLE_TAKEN.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [idToken], properties: { idToken: { type: string } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }, '409': { $ref: '#/components/responses/Error' } }
+  /api/v1/me/linkedin:
+    get:
+      tags: [verification]
+      operationId: linkedinStep
+      description: >
+        Sign-up step 2 (LinkedIn), independent of the email step: the profile, its status and the latest check
+        (with the code while it waits).
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LinkedinState' } } } } }
+    put:
+      tags: [verification]
+      operationId: setLinkedin
+      description: >
+        Add or change the LinkedIn profile (status becomes UNVERIFIED; a waiting code is cancelled).
+        409 LINKEDIN_LOCKED once verified, LINKEDIN_TAKEN; 400 INVALID_LINKEDIN_URL; 403 BLACKLISTED.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [linkedinUrl], properties: { linkedinUrl: { type: string } } } } } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LinkedinState' } } } }, '409': { $ref: '#/components/responses/Error' } }
+  /api/v1/me/linkedin/verification:
+    post:
+      tags: [verification]
+      operationId: startLinkedin
+      description: >
+        A 6-digit code to send from the LinkedIn profile to the platform's page; an admin confirms it in the
+        verification queue (approve: LINKEDIN_VERIFIED, reject: LINKEDIN_REJECTED). A referrer's waiting work check
+        already carries a code that proves LinkedIn too, so that one is returned. 400 LINKEDIN_REQUIRED,
+        409 LINKEDIN_ALREADY_VERIFIED.
+      responses: { '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LinkedinState' } } } } }
 
   /api/v1/candidate/profile:
     get:
@@ -329,7 +364,10 @@ paths:
     post:
       tags: [verification]
       operationId: startVerification
-      description: Generates (or regenerates) the 6-digit code to send to the platform LinkedIn account. Changing company/role re-triggers verification.
+      description: >
+        Generates (or regenerates) the 6-digit code to send to the platform LinkedIn account. Changing company/role
+        re-triggers verification. The same check verifies the account's LinkedIn profile; give linkedinUrl when the
+        account has none yet (400 LINKEDIN_REQUIRED otherwise).
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StartVerification' } } } }
       responses: { '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Verification' } } } } }
 
@@ -946,13 +984,14 @@ components:
 
     RegisterRequest:
       type: object
-      required: [email, password, role, fullName, linkedinUrl]
+      required: [email, password, role, fullName]
+      description: Sign-up step 1 (email). LinkedIn is step 2, done separately with /me/linkedin.
       properties:
         email: { type: string, format: email }
         password: { type: string, minLength: 8 }
         role: { type: string, enum: [CANDIDATE, REFERRER] }
         fullName: { type: string }
-        linkedinUrl: { type: string, example: 'https://www.linkedin.com/in/your-name' }
+        linkedinUrl: { type: string, example: 'https://www.linkedin.com/in/your-name', description: Optional; saved as UNVERIFIED }
         bothRoles: { type: boolean, description: 'Also create the other role: look for a job and refer from one account' }
     GoogleAuthRequest:
       type: object
@@ -994,6 +1033,18 @@ components:
         linkedinUrl: { type: string }
         emailVerified: { type: boolean, description: Confirmed from the emailed link (or by Google); emails go only to confirmed addresses }
         hasPassword: { type: boolean, description: false for Google accounts that never set a password }
+        googleLinked: { type: boolean, description: A Google account is linked (sign in with Google) }
+        linkedinStatus: { $ref: '#/components/schemas/LinkedinStatus' }
+    LinkedinStatus:
+      type: string
+      enum: [NOT_ADDED, UNVERIFIED, PENDING, VERIFIED, REJECTED]
+      description: Sign-up step 2, independent of the email step (emailVerified).
+    LinkedinState:
+      type: object
+      properties:
+        linkedinUrl: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/LinkedinStatus' }
+        check: { $ref: '#/components/schemas/Verification' }
     TokenResponse:
       type: object
       properties:
@@ -1125,7 +1176,7 @@ components:
       type: object
       required: [roleTitle]
       description: Give companyId (picked from the search) or companyName (matched ignoring case; added as a new, waiting company if none matches).
-      properties: { companyId: { type: integer, format: int64 }, companyName: { type: string, maxLength: 120 }, roleTitle: { type: string }, showRoleTitle: { type: boolean, description: Show this job title to job seekers (optional) } }
+      properties: { companyId: { type: integer, format: int64 }, companyName: { type: string, maxLength: 120 }, roleTitle: { type: string }, showRoleTitle: { type: boolean, description: Show this job title to job seekers (optional) }, linkedinUrl: { type: string, description: Only when the account has no LinkedIn profile yet } }
     Verification:
       type: object
       properties:
@@ -1134,8 +1185,8 @@ components:
         otp: { type: string, description: Only while PENDING }
         platformLinkedinUrl: { type: string, description: Where to send the code }
         linkedinUrl: { type: string }
-        companyName: { type: string }
-        roleTitle: { type: string }
+        companyName: { type: string, description: Absent on a LinkedIn-only check }
+        roleTitle: { type: string, description: Absent on a LinkedIn-only check }
         expiresAt: { type: string, format: date-time }
         expired: { type: boolean }
         reason: { type: string }

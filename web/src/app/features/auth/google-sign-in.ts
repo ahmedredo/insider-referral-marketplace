@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, Injectable, NgZone, ViewChild, inject, output, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Injectable, NgZone, ViewChild, inject, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
@@ -50,7 +50,7 @@ export class GoogleSignIn {
   private router = inject(Router);
   readonly pending = signal<{ idToken: string; email?: string; name?: string } | null>(null);
 
-  /** Signs in; a new Google account is sent to the register form to pick a role and add LinkedIn. */
+  /** Signs in; a new Google account is sent to the register form to pick a role (LinkedIn is a later, separate step). */
   signIn(idToken: string): Observable<TokenResponse> {
     return this.auth.google({ idToken }).pipe(tap({
       next: t => { this.pending.set(null); this.router.navigateByUrl(this.auth.homeFor(t.user)); },
@@ -76,7 +76,7 @@ export class GoogleSignIn {
   `],
   template: `
     <div class="stack" [style.display]="ready() ? null : 'none'">
-      <div class="or">{{ 'auth.or' | t }}</div>
+      @if (hint()) { <span class="muted small">{{ hint() }}</span> } @else { <div class="or">{{ 'auth.or' | t }}</div> }
       <div class="host" #host></div>
     </div>`,
 })
@@ -84,6 +84,8 @@ export class GoogleButtonComponent implements AfterViewInit {
   @ViewChild('host') host!: ElementRef<HTMLDivElement>;
   /** Emits the Google ID token after the user picks an account. */
   credential = output<string>();
+  /** Text above the button instead of the "or" divider (shown only when the button is). */
+  hint = input('');
   ready = signal(false);
 
   private api = inject(Api);

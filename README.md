@@ -43,6 +43,13 @@ docker compose up --build
 - Mailpit (dev inbox for notification emails): http://localhost:8025
 - Seeded admin: `admin@local.test` / `admin12345` (set via `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
 - Accounts have no phone number: sign up with email + password or with Google.
+- Sign-up has **two independent steps**, each with its own status (both shown on the **Account** page, `/account`):
+  1. **Email** (`emailVerified`): sign up with Gmail/Google (confirmed at once) or email + password (confirmed from the
+     emailed link). An email/password account can link Google later (`POST /me/google`, same address).
+  2. **LinkedIn** (`linkedinStatus`: NOT_ADDED → UNVERIFIED → PENDING → VERIFIED / REJECTED): added after sign-up
+     (`PUT /me/linkedin`), then a code is sent from that profile to our page and an admin confirms it
+     (`POST /me/linkedin/verification`, same queue as referrer checks). A referrer's work check verifies LinkedIn too.
+  Either step can be done first; finishing or failing one never changes the other. A verified LinkedIn is locked.
 - Every new account is reviewed by an admin (name, company and photo must match LinkedIn). Until it is approved, a job
   seeker can't send requests and a referrer can't post or accept; a rejected user sees the reason, fixes their profile and
   asks again. Approving a referrer's LinkedIn code also approves the account. Set `app.accounts.auto-approve=true` to skip

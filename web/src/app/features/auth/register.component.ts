@@ -2,7 +2,6 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { Me } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
 
@@ -14,6 +13,7 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
     <main class="container narrow">
       <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
         <h1>{{ 'auth.registerTitle' | t }}</h1>
+        <p class="muted small">{{ 'setup.registerHint' | t }}</p>
         @if (error()) { <div class="notice bad">{{ error() }}</div> }
         @if (g.pending(); as p) {
           <div class="notice">{{ 'auth.googleFinish' | t: { email: p.email ?? '' } }}
@@ -33,9 +33,6 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
           <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
           <label>{{ 'auth.password' | t }} <input type="password" formControlName="password" autocomplete="new-password" minlength="8"></label>
         }
-        <label>{{ 'auth.linkedin' | t }}
-          <input type="url" formControlName="linkedinUrl" placeholder="https://www.linkedin.com/in/your-name" dir="ltr">
-        </label>
         <button type="submit" [disabled]="busy()">{{ 'nav.register' | t }}</button>
         @if (!g.pending()) { <app-google-button (credential)="google($event)" /> }
         <p class="muted small">{{ 'auth.haveAccount' | t }} <a routerLink="/login">{{ 'nav.login' | t }}</a></p>
@@ -54,7 +51,6 @@ export class RegisterComponent {
     fullName: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
-    linkedinUrl: ['', Validators.required],
   });
 
   constructor() {
@@ -97,16 +93,15 @@ export class RegisterComponent {
     const role = v.role === 'BOTH' ? 'CANDIDATE' : v.role;
     const bothRoles = v.role === 'BOTH';
     const done = {
-      // job seekers start by adding a CV link; referrers go to their home
-      next: (t: { user: Me }) => {
+      // step 1 done: the account page shows both steps (email, LinkedIn), each with its own status
+      next: () => {
         this.g.pending.set(null);
-        this.router.navigateByUrl(this.auth.holds('CANDIDATE', t.user) ? '/candidate/profile?welcome=1' : this.auth.homeFor(t.user));
+        this.router.navigateByUrl('/account?welcome=1');
       },
       error: (e: unknown) => { this.error.set(this.i18n.error(e)); this.busy.set(false); },
     };
     if (pending) {
-      this.auth.google({ idToken: pending.idToken, role, bothRoles, fullName: v.fullName, linkedinUrl: v.linkedinUrl,
-      }).subscribe(done);
+      this.auth.google({ idToken: pending.idToken, role, bothRoles, fullName: v.fullName }).subscribe(done);
     } else {
       this.auth.register({ ...v, role, bothRoles }).subscribe(done);
     }

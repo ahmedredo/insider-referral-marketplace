@@ -46,13 +46,22 @@ import { Toast } from '../../shared/shared';
           </div>
         </div>
       }
-      @if (m.role !== 'ADMIN' && m.emailVerified === false) {
+      @if (m.role !== 'ADMIN' && !onSetupPage() && (m.emailVerified === false || (m.linkedinStatus && m.linkedinStatus !== 'VERIFIED'))) {
         <div class="banner" role="status">
           <div class="notice">
-            <span aria-hidden="true">✉️</span>
-            <div class="text"><strong>{{ 'verifyEmail.bannerTitle' | t }}</strong>
-              <p class="small">{{ 'verifyEmail.bannerText' | t: { email: m.email } }}</p></div>
-            <button class="small secondary" (click)="resend()" [disabled]="busy()">{{ 'verifyEmail.resend' | t }}</button>
+            <span aria-hidden="true">📝</span>
+            <div class="text"><strong>{{ 'setup.bannerTitle' | t }}</strong>
+              <p class="small">
+                @if (m.emailVerified === false) { <span>✉️ {{ 'setup.bannerEmail' | t: { email: m.email } }}</span> }
+                @if (m.emailVerified === false && m.linkedinStatus && m.linkedinStatus !== 'VERIFIED') { <br> }
+                @if (m.linkedinStatus && m.linkedinStatus !== 'VERIFIED') { <span>🔗 {{ 'setup.bannerLi.' + m.linkedinStatus | t }}</span> }
+              </p></div>
+            <div class="row">
+              @if (m.emailVerified === false) {
+                <button class="small secondary" (click)="resend()" [disabled]="busy()">{{ 'verifyEmail.resend' | t }}</button>
+              }
+              <a class="btn small" routerLink="/account">{{ 'setup.open' | t }}</a>
+            </div>
           </div>
         </div>
       }
@@ -68,13 +77,15 @@ export class AccountBannerComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   me = this.auth.user;
   busy = signal(false);
+  private url = signal(this.router.url);
+  onSetupPage = computed(() => this.url().split('?')[0] === '/account');
   profileLink = computed(() => (this.auth.holds('REFERRER') && !this.auth.holds('CANDIDATE') ? '/referrer/profile' : '/candidate/profile'));
 
   ngOnInit() {
     // keep the review status fresh: on start, on every page change and when a notification arrives
     merge(this.router.events.pipe(filter(e => e instanceof NavigationEnd)), this.realtime.notifications$)
       .pipe(debounceTime(300), filter(() => this.auth.loggedIn()), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refresh());
+      .subscribe(() => { this.url.set(this.router.url); this.refresh(); });
     if (this.auth.loggedIn()) this.refresh();
   }
 

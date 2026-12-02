@@ -39,6 +39,24 @@ public class VerificationController {
         return verifications.current(me.id());
     }
 
+    // ---- the LinkedIn step of sign-up: any signed-in user, whatever the email step's status
+
+    @GetMapping("/me/linkedin")
+    public LinkedinDto linkedin(@AuthenticationPrincipal AuthPrincipal me) {
+        return verifications.linkedin(me.id());
+    }
+
+    @PutMapping("/me/linkedin")
+    public LinkedinDto setLinkedin(@AuthenticationPrincipal AuthPrincipal me, @RequestBody SetLinkedin body) {
+        return verifications.setLinkedin(me.id(), body.linkedinUrl());
+    }
+
+    /** A code to send from the LinkedIn profile to ours; our team then confirms it. */
+    @PostMapping("/me/linkedin/verification")
+    public LinkedinDto startLinkedin(@AuthenticationPrincipal AuthPrincipal me) {
+        return verifications.startLinkedin(me.id());
+    }
+
     // ---- admin ----
 
     public record RejectBody(String reason) {}

@@ -47,6 +47,11 @@ import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-pick
             <app-company-picker [(value)]="company" [initial]="current()?.companyName ?? ''" />
             <span class="muted small">{{ 'company.hint' | t }}</span>
           </div>
+          @if (!auth.user()?.linkedinUrl) {
+            <label>{{ 'auth.linkedin' | t }}
+              <input name="li" type="url" [(ngModel)]="linkedinUrl" dir="ltr" placeholder="https://www.linkedin.com/in/your-name">
+            </label>
+          }
           <label>{{ 'verify.role' | t }} <input name="role" [(ngModel)]="role" required></label>
           <label class="inline">
             <input type="checkbox" [(ngModel)]="showRoleTitle" name="srt">
@@ -64,7 +69,7 @@ import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-pick
 })
 export class VerificationComponent implements OnInit {
   private api = inject(Api);
-  private auth = inject(AuthService);
+  auth = inject(AuthService);
   private toast = inject(Toast);
   i18n = inject(I18n);
   current = signal<Verification | null>(null);
@@ -73,22 +78,31 @@ export class VerificationComponent implements OnInit {
   /** The picked company (existing, with id) or a new name. */
   company: CompanyChoice | null = null;
   role = '';
+  /** Only asked when the account has no LinkedIn profile yet. */
+  linkedinUrl = '';
   /** Job seekers see the title (otherwise only the company). Changeable later in the profile. */
   showRoleTitle = true;
 
   ngOnInit() {
     this.api.referrerProfile().subscribe({ next: p => (this.showRoleTitle = p.showRoleTitle !== false), error: () => {} });
     this.api.currentVerification().subscribe({
-      next: v => { this.current.set(v); this.company = v.companyName ? { name: v.companyName } : null; this.role = v.roleTitle; },
+      next: v => { this.current.set(v); this.company = v.companyName ? { name: v.companyName } : null; this.role = v.roleTitle ?? ''; },
       error: (e: HttpErrorResponse) => { if (e.status !== 404) this.toast.err(this.i18n.error(e)); },
     });
   }
 
   start() {
     if (!this.company || !this.role.trim()) { this.toast.err(this.i18n.t(!this.company ? 'err.COMPANY_REQUIRED' : 'common.fixForm')); return; }
+    const needLi = !this.auth.user()?.linkedinUrl;
+    if (needLi && !this.linkedinUrl.trim()) { this.toast.err(this.i18n.t('err.LINKEDIN_REQUIRED')); return; }
     this.busy.set(true);
-    this.api.startVerification({ companyId: this.company?.id, companyName: this.company?.name, roleTitle: this.role.trim(), showRoleTitle: this.showRoleTitle }).subscribe({
-      next: v => { this.current.set(v); this.showForm.set(false); this.busy.set(false); },
+    this.api.startVerification({ companyId: this.company?.id, companyName: this.company?.name, roleTitle: this.role.trim(), showRoleTitle: this.showRoleTitle,
+      linkedinUrl: needLi ? this.linkedinUrl.trim() : undefined }).subscribe({
+      next: v => {
+        this.current.set(v); this.showForm.set(false); this.busy.set(false);
+        const me = this.auth.user();
+        if (me && needLi) this.auth.setUser({ ...me, linkedinUrl: v.linkedinUrl, linkedinStatus: 'PENDING' });
+      },
       error: e => { this.toast.err(this.i18n.error(e)); this.busy.set(false); },
     });
   }

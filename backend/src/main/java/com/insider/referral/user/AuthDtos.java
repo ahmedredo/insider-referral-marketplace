@@ -14,7 +14,8 @@ public final class AuthDtos {
             @NotBlank @Size(min = 8, max = 100) String password,
             @NotNull Role role,
             @NotBlank @Size(max = 255) String fullName,
-            @NotBlank String linkedinUrl,
+            /** Optional: LinkedIn is its own step after sign-up (it may be given here to save a step). */
+            String linkedinUrl,
             /** Also create the other role now: look for a job and refer, from one account. */
             Boolean bothRoles) {}
 
@@ -28,6 +29,9 @@ public final class AuthDtos {
 
     public record GoogleConfigResponse(String clientId) {}
 
+    /** Link a Google account to the signed-in account (same email address). */
+    public record LinkGoogleRequest(@NotBlank String idToken) {}
+
     /** Switch to a role; the profile for it is created on first use. */
     public record SwitchRoleRequest(@NotNull Role role) {}
 
@@ -39,13 +43,18 @@ public final class AuthDtos {
 
     /** {@code role} is the role this session acts as; {@code roles} every role the user holds. */
     /** {@code approvalStatus}: the admin review of the account; reason and note are shown when rejected. */
+    /**
+     * The two sign-up steps, each with its own status: {@code emailVerified} (+ {@code googleLinked}) and
+     * {@code linkedinStatus}. Neither waits for the other.
+     */
     public record MeResponse(Long id, Role role, java.util.List<Role> roles, String email,
                              String linkedinUrl, User.Approval approvalStatus, String approvalReason, String approvalNote,
-                             boolean emailVerified, boolean hasPassword) {
+                             boolean emailVerified, boolean hasPassword, boolean googleLinked,
+                             User.LinkedinStatus linkedinStatus) {
         public static MeResponse of(User u, Role role, java.util.List<Role> roles) {
             return new MeResponse(u.getId(), role, roles, u.getEmail(),
                     u.getLinkedinUrl(), u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote(),
-                    u.isEmailVerified(), u.getPasswordHash() != null);
+                    u.isEmailVerified(), u.getPasswordHash() != null, u.getGoogleSub() != null, u.getLinkedinStatus());
         }
     }
 

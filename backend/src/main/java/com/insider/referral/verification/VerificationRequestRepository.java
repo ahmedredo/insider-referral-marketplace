@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface VerificationRequestRepository extends JpaRepository<VerificationRequest, Long> {
     Optional<VerificationRequest> findFirstByUserIdOrderByCreatedAtDesc(Long userId);
+    /** The latest work check of a referrer (it has a company; a LinkedIn-only check has none). */
+    Optional<VerificationRequest> findFirstByUserIdAndCompanyIdIsNotNullOrderByCreatedAtDesc(Long userId);
     List<VerificationRequest> findByUserIdAndStatus(Long userId, VerificationRequest.Status status);
     long countByStatus(VerificationRequest.Status status);
 

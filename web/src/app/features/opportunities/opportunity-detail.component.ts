@@ -11,6 +11,8 @@ import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from
 
 import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.component';
 
+import { Observable, of, switchMap } from 'rxjs';
+import { LinkedinState } from '../../core/api.models';
 @Component({
   selector: 'app-opportunity-detail',
   standalone: true,
@@ -136,6 +138,12 @@ import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.
             <textarea name="msg" [(ngModel)]="message" maxlength="2000" rows="3" [placeholder]="'opp.messagePlaceholder' | t"></textarea>
             <span class="muted small">{{ 'opp.messageHint' | t }}</span>
           </label>
+          @if (!auth.user()?.linkedinUrl) {
+            <label>{{ 'auth.linkedin' | t }}
+              <input name="reqLi" type="url" [(ngModel)]="requestLinkedin" dir="ltr" placeholder="https://www.linkedin.com/in/your-name">
+              <span class="muted small">{{ 'setup.requestLiHint' | t }}</span>
+            </label>
+          }
           <div class="stack" style="gap:.4rem">
             <span style="font-weight:600;font-size:.88rem">{{ 'cv.which' | t }}</span>
             @if (dialogOpen()) { <app-cv-links mode="pick" [(selectedId)]="cvId" /> }
@@ -167,6 +175,8 @@ export class OpportunityDetailComponent implements OnInit {
   sending = signal(false);
   requestError = signal('');
   message = '';
+  /** Asked only when the account has no LinkedIn profile yet. */
+  requestLinkedin = '';
   /** The CV link chosen in the request box. */
   cvId = signal<number | null>(null);
   dialogOpen = signal(false);
@@ -258,9 +268,17 @@ export class OpportunityDetailComponent implements OnInit {
     const offer = this.selected();
     const cvId = this.cvId();
     if (!offer || !cvId) return;
+    const needLi = !this.auth.user()?.linkedinUrl;
+    if (needLi && !this.requestLinkedin.trim()) { this.requestError.set(this.i18n.t('err.LINKEDIN_REQUIRED')); return; }
     this.sending.set(true);
     this.requestError.set('');
-    this.api.createRequest({ offerId: offer.offerId, cvId, message: this.message || undefined }).subscribe({
+    // a LinkedIn link typed here is saved on the account (sign-up step 2 can then verify it)
+    const saveLi: Observable<LinkedinState | null> = needLi ? this.api.setLinkedin(this.requestLinkedin.trim()) : of(null);
+    saveLi.pipe(switchMap(l => {
+      const me = this.auth.user();
+      if (l && me) this.auth.setUser({ ...me, linkedinUrl: l.linkedinUrl, linkedinStatus: l.status });
+      return this.api.createRequest({ offerId: offer.offerId, cvId, message: this.message || undefined });
+    })).subscribe({
       next: r => {
         this.dlg.nativeElement.close();
         this.toast.ok(this.i18n.t('opp.requestSent'));

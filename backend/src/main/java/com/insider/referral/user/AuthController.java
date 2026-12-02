@@ -53,6 +53,12 @@ public class AuthController {
         return deliver(auth.google(body, req.getRemoteAddr()), req, res);
     }
 
+    /** Link a Google account (same address) to the signed-in account: confirms the email. */
+    @PostMapping("/me/google")
+    public MeResponse linkGoogle(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody LinkGoogleRequest body) {
+        return auth.linkGoogle(me.id(), me.role(), body.idToken());
+    }
+
     /** The public OAuth client id for the Google button, or null when Google sign-in is off. */
     @GetMapping("/auth/google/config")
     public GoogleConfigResponse googleConfig() {

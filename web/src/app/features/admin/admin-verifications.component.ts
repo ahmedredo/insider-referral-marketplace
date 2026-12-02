@@ -22,7 +22,7 @@ import { Toast } from '../../shared/shared';
                   @if (v.expired) { <div><span class="badge" data-tone="bad">{{ 'admin.expired' | t }}</span></div> }</td>
                 <td><strong>{{ v.fullName }}</strong><div class="muted small" dir="ltr">{{ v.email }}</div></td>
                 <td><a [href]="v.linkedinUrl" target="_blank" rel="noopener" dir="ltr">{{ v.linkedinUrl }}</a></td>
-                <td>{{ v.roleTitle }}<div class="muted small">{{ v.companyName }}
+                <td>@if (v.companyName) { {{ v.roleTitle }} } @else { <span class="badge" data-tone="info">{{ 'admin.linkedinOnly' | t }}</span> }<div class="muted small">{{ v.companyName }}
                   @if (v.newCompany) { <span class="badge" data-tone="warn" [title]="'adminCo.newInQueue' | t">{{ 'adminCo.newBadge' | t }}</span> }</div></td>
                 <td class="small muted">{{ i18n.date(v.createdAt) }}</td>
                 <td>

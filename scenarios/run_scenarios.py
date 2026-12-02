@@ -499,11 +499,41 @@ def s14(admin, ctx):
     check("the job now shows the merged skill", f"Zyx {RUN}" in get(f"/opportunities/{r.json['id']}").json["skills"])
 
 
+@scenario("15. Sign-up in two independent steps: email first, LinkedIn separately")
+def s15(admin, ctx):
+    email = f"twostep.{RUN}@scenario.test"
+    r = post("/auth/register", None, {"email": email, "password": "password123", "role": "CANDIDATE", "fullName": "Two Step"})
+    expect("sign up with an email only, no LinkedIn", r, 201)
+    t = r["accessToken"]
+    check("email step: not confirmed yet", r["user"]["emailVerified"] is False)
+    check("LinkedIn step: not added yet", r["user"]["linkedinStatus"] == "NOT_ADDED")
+
+    expect("a code needs a LinkedIn profile first", post("/me/linkedin/verification", t), 400, "LINKEDIN_REQUIRED")
+    expect("bad link refused", put("/me/linkedin", t, {"linkedinUrl": "twitter.com/me"}), 400, "INVALID_LINKEDIN_URL")
+    li = put("/me/linkedin", t, {"linkedinUrl": f"https://www.linkedin.com/in/two-step-{RUN}/"})
+    check("LinkedIn added: not verified yet", li.status == 200 and li["status"] == "UNVERIFIED", li.raw[:200])
+    li = post("/me/linkedin/verification", t)
+    check("LinkedIn code while the email is still unconfirmed", li.status == 200 and li["status"] == "PENDING"
+          and len(li["check"]["otp"]) == 6, li.raw[:200])
+    queued = [v for v in get("/admin/verifications", admin).json if v["email"] == email]
+    check("admin sees a LinkedIn-only check", queued and "companyName" not in queued[0], queued)
+    expect("admin confirms the LinkedIn profile", post(f"/admin/verifications/{queued[0]['id']}/approve", admin), 200)
+    me = get("/me", t).json
+    check("LinkedIn verified, email still unconfirmed", me["linkedinStatus"] == "VERIFIED" and me["emailVerified"] is False, me)
+    check("user is told LinkedIn is verified", has_notif(t, "LINKEDIN_VERIFIED"))
+
+    tok = dev_mail_token(email, "Confirm your email")
+    expect("email confirmed from the link", post("/auth/email/verify", None, {"token": tok}), 204)
+    me = get("/me", t).json
+    check("both steps done, each on its own", me["emailVerified"] is True and me["linkedinStatus"] == "VERIFIED", me)
+    expect("a verified LinkedIn is locked", put("/me/linkedin", t, {"linkedinUrl": f"linkedin.com/in/other-{RUN}"}), 409, "LINKEDIN_LOCKED")
+
+
 def main():
     print(f"Scenarios against {BASE}  (run {RUN})")
     admin = login(*ADMIN)
     ctx = {}
-    for s in [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14]:
+    for s in [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15]:
         s(admin, ctx)
     failed = [r for r in results if not r[2]]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")

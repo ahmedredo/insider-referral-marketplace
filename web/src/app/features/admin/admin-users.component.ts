@@ -249,8 +249,10 @@ export class AdminUsersComponent implements OnInit {
             @if (x.referrerName) { <dt>{{ 'review.referrerName' | t }}</dt><dd>{{ x.referrerName }}</dd> }
             @if (x.nickname) { <dt>{{ 'ref.nickname' | t }}</dt><dd>🎭 {{ x.nickname }}</dd> }
             @if (x.companyName) { <dt>{{ 'ref.company' | t }}</dt><dd>{{ x.roleTitle }} · {{ x.companyName }} <span class="muted small">({{ x.verificationStatus }})</span></dd> }
-            <dt>LinkedIn</dt><dd>@if (x.linkedinUrl) { <a [href]="'https://www.' + x.linkedinUrl" target="_blank" rel="noopener noreferrer" dir="ltr">{{ x.linkedinUrl }} ↗</a> }</dd>
-            <dt>{{ 'auth.email' | t }}</dt><dd dir="ltr">{{ x.email }}</dd>
+            <dt>LinkedIn</dt><dd>@if (x.linkedinUrl) { <a [href]="'https://www.' + x.linkedinUrl" target="_blank" rel="noopener noreferrer" dir="ltr">{{ x.linkedinUrl }} ↗</a> }
+              <span class="muted small">({{ 'setup.li.' + (x.linkedinStatus ?? 'NOT_ADDED') | t }})</span></dd>
+            <dt>{{ 'auth.email' | t }}</dt><dd><span dir="ltr">{{ x.email }}</span>
+              <span class="muted small">({{ (x.emailVerified ? 'setup.email.VERIFIED' : 'setup.email.UNVERIFIED') | t }})</span></dd>
             <dt>{{ 'review.roles' | t }}</dt><dd>@for (r of (x.roles ?? [x.role]); track r; let last = $last) {{{ 'mode.' + r | t }}@if (!last) { + }}</dd>
             <dt>{{ 'review.joined' | t }}</dt><dd>{{ i18n.date(x.createdAt, false) }}</dd>
             @if (x.displayMode) { <dt>{{ 'ref.displayMode' | t }}</dt><dd>{{ (x.displayMode === 'ANONYMOUS' ? 'ref.anonymous' : 'ref.public') | t }}</dd> }

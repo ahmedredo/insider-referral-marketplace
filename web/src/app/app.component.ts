@@ -146,6 +146,9 @@ import { Realtime } from './core/realtime.service';
                     <a role="menuitem" [routerLink]="['/add-role']" [queryParams]="{ to: missingRole() }" (click)="accountOpen.set(false)">
                       ＋ {{ addRoleLabel() | t }}</a>
                   }
+                  @if (auth.role() !== 'ADMIN') {
+                    <a role="menuitem" routerLink="/account" (click)="accountOpen.set(false)">{{ 'setup.menu' | t }}</a>
+                  }
                   <a role="menuitem" routerLink="/account/password" (click)="accountOpen.set(false)">
                     {{ (auth.user()?.hasPassword === false ? 'pw.setTitle' : 'pw.changeTitle') | t }}</a>
                   <button role="menuitem" class="danger-item" (click)="accountOpen.set(false); auth.logout()">{{ 'nav.logout' | t }}</button>
