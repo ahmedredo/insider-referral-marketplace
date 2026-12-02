@@ -44,7 +44,7 @@ public class SecurityConfig {
                 // only exists in the test-classpath DevServer (stand-in for signed S3 URLs); 404 in production
                 .requestMatchers("/dev-files", "/dev-mail").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/opportunities/**", "/api/v1/companies/**", "/api/v1/public/**",
-                        "/api/v1/taxonomy", "/api/v1/skills").permitAll()
+                        "/api/v1/taxonomy", "/api/v1/skills", "/api/v1/skills/**").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);

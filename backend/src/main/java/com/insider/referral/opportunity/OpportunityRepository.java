@@ -31,8 +31,9 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, Long> 
              and (:workMode is null or o.workMode = :workMode)
              and (:employmentType is null or o.employmentType = :employmentType)
              and (:location is null or lower(o.location) like lower(concat('%', cast(:location as string), '%')))
-             and (:skillId is null or exists (select 1 from Opportunity x join x.skills s where x.id = o.id and s.id = :skillId))
+             and (:bySkill = false or exists (select 1 from Opportunity x join x.skills s where x.id = o.id and s.id in :skillIds))
              and (:q is null or lower(o.title) like lower(concat('%', cast(:q as string), '%'))
+                  or (:qIsSkill = true and exists (select 1 from Opportunity x join x.skills s where x.id = o.id and s.id in :qSkillIds))
                   or exists (select 1 from Opportunity x join x.skills s where x.id = o.id
                              and s.key like lower(concat('%', cast(:q as string), '%')))
                   or exists (select 1 from com.insider.referral.taxonomy.JobSpecialization js where js.id = o.specializationId
@@ -40,7 +41,9 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, Long> 
            order by o.createdAt desc
            """)
     Page<Opportunity> search(String q, Long companyId, Long fieldId, Long specializationId, Long industryId, String seniority,
-                             String workMode, String employmentType, String location, Long skillId, Pageable page);
+                             String workMode, String employmentType, String location,
+                             boolean bySkill, java.util.Collection<Long> skillIds,
+                             boolean qIsSkill, java.util.Collection<Long> qSkillIds, Pageable page);
 
     @Query("select o.status, count(o) from Opportunity o group by o.status")
     java.util.List<Object[]> countByStatus();

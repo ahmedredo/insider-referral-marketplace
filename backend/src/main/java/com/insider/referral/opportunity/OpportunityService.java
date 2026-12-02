@@ -45,14 +45,16 @@ public class OpportunityService {
     private final Guards guards;
     private final Clock clock;
     private final com.insider.referral.taxonomy.TaxonomyService taxonomy;
+    private final com.insider.referral.taxonomy.SkillService skills;
 
     public OpportunityService(OpportunityRepository opportunities, ReferrerOfferRepository offers,
                               CompanyRepository companies, ReferrerProfileRepository referrers,
                               CandidateInterestRepository interests, ReferrerPresenter presenter,
                               ReferralRequestService requestService, NotificationService notifications,
                               SettingsService settings, AuditService audit, Guards guards, Clock clock,
-                              com.insider.referral.taxonomy.TaxonomyService taxonomy) {
+                              com.insider.referral.taxonomy.TaxonomyService taxonomy, com.insider.referral.taxonomy.SkillService skills) {
         this.taxonomy = taxonomy;
+        this.skills = skills;
         this.opportunities = opportunities;
         this.offers = offers;
         this.companies = companies;
@@ -102,7 +104,7 @@ public class OpportunityService {
         o.setFieldId(profession.field().getId());
         o.setSpecializationId(profession.specialization().getId());
         o.setIndustryId(industryId);
-        o.getSkills().addAll(taxonomy.skills(body.skills()));
+        o.getSkills().addAll(skills.forJob(body.skills(), referrerId));   // one shared list: any spelling, new ones wait for review
         o.setSeniority(blankToNull(body.seniority()));
         o.setLocation(blankToNull(body.location()));
         o.setDescription(body.description());
@@ -113,6 +115,7 @@ public class OpportunityService {
         o.setCreatedAt(Instant.now(clock));
         opportunities.saveAndFlush(o);
 
+        skills.afterJobSaved(o.getSkills());
         newOffer(o.getId(), referrerId, body.price(), body.capacity());
 
         notifyNewOpportunity(o, referrerId);
@@ -132,15 +135,23 @@ public class OpportunityService {
 
         java.util.Set<Long> skip = new java.util.HashSet<>(colleagues);
         skip.add(posterId);
-        // keywords look in the title, the description and the skills
+        // a keyword that is a skill matches that skill and its narrower ones (Spring → Spring Boot);
+        // other keywords look in the title, the description and the skills
         String text = o.getTitle() + " " + (o.getDescription() == null ? "" : o.getDescription()) + " "
                 + o.getSkills().stream().map(s -> s.getName()).collect(java.util.stream.Collectors.joining(" , "));
+        java.util.Set<Long> jobSkills = o.getSkills().stream().map(s -> s.getId()).collect(java.util.stream.Collectors.toSet());
         List<Long> candidates = interests.findMatching(o.getFieldId(), o.getSpecializationId(), o.getIndustryId(),
                         o.getCompanyId(), o.getSeniority(), o.getLocation())
-                .stream().filter(i -> i.getKeyword() == null || mentions(text, i.getKeyword()))
+                .stream().filter(i -> i.getKeyword() == null || keywordMatches(i.getKeyword(), text, jobSkills))
                 .map(i -> i.getUserId()).distinct().filter(id -> !skip.contains(id)).toList();
         notifications.notifyAll(candidates, NotificationType.NEW_OPPORTUNITY_MATCH, Map.of("opportunityId", o.getId(),
                 "title", o.getTitle(), "company", company, "link", "/opportunities/" + o.getId()));
+    }
+
+    private boolean keywordMatches(String keyword, String text, java.util.Set<Long> jobSkills) {
+        java.util.Set<Long> asSkill = skills.withNarrower(keyword);
+        if (!asSkill.isEmpty() && asSkill.stream().anyMatch(jobSkills::contains)) return true;
+        return mentions(text, keyword);
     }
 
     /** Whole word, any case: "java" matches "Java developer" but not "JavaScript". */
@@ -222,9 +233,16 @@ public class OpportunityService {
                           String seniority, String workMode, String employmentType, String location) {}
 
     public Page<OpportunityDto> search(Filters f, int page, int size) {
+        // a skill filter includes the narrower skills (Spring → Spring Boot); an unknown skill finds nothing
+        boolean bySkill = f.skill() != null && !f.skill().isBlank();
+        java.util.Set<Long> skillIds = bySkill ? skills.withNarrower(f.skill()) : java.util.Set.of();
+        // a search for a skill under any spelling ("springboot") finds its jobs too
+        java.util.Set<Long> qSkillIds = f.q() == null || f.q().isBlank() ? java.util.Set.of() : skills.withNarrower(f.q());
         return opportunities.search(blankToNull(f.q()), f.companyId(), taxonomy.fieldId(f.field()),
                 taxonomy.specializationId(f.specialization()), taxonomy.industryId(f.industry()), blankToNull(f.seniority()),
-                blankToNull(f.workMode()), blankToNull(f.employmentType()), blankToNull(f.location()), taxonomy.skillId(f.skill()),
+                blankToNull(f.workMode()), blankToNull(f.employmentType()), blankToNull(f.location()),
+                bySkill, skillIds.isEmpty() ? java.util.List.of(-1L) : skillIds,
+                !qSkillIds.isEmpty(), qSkillIds.isEmpty() ? java.util.List.of(-1L) : qSkillIds,
                 PageRequest.of(page, Math.min(size, 50))).map(this::toDto);
     }
 

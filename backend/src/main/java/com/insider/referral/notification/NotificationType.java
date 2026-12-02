@@ -31,5 +31,7 @@ public enum NotificationType {
     ADMIN_VERIFICATION_TO_REVIEW,
     ADMIN_NEW_REPORT,
     ADMIN_PAYMENT_TO_CONFIRM,
-    ADMIN_COMMISSION_TO_CONFIRM
+    ADMIN_COMMISSION_TO_CONFIRM,
+    /** Someone added a skill that isn't in the list yet. */
+    ADMIN_SKILL_TO_REVIEW
 }

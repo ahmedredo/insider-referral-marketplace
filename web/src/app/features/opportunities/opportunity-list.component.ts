@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -7,6 +8,9 @@ import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Profession, TaxonomyService } from '../../core/taxonomy.service';
 import { ProfessionPickerComponent } from '../../shared/profession-picker.component';
 import { SkeletonComponent } from '../../shared/shared';
+
+interface SkillRef { name: string; }
+interface SkillGraph { skill: SkillRef; broader: SkillRef[]; narrower: SkillRef[]; related: SkillRef[]; }
 
 /**
  * Jobs of every profession. Up front: what (title, profession, skill), profession picker, where. Everything else
@@ -75,6 +79,19 @@ import { SkeletonComponent } from '../../shared/shared';
           }
           @if (anyFilter()) { <button type="button" class="linkish" (click)="clearAll()">{{ 'tx.clearAll' | t }}</button> }
         </div>
+        @if (f.skill && skillGraph(); as g) {
+          <div class="bar small">
+            @if (g.narrower.length) {
+              <span class="muted">{{ 'skills.includes' | t: { list: names(g.narrower.slice(0, 5)) } }}@if (g.narrower.length > 5) { … }</span>
+            }
+            @if (g.related.length || g.broader.length) {
+              <span class="muted">{{ 'skills.alsoTry' | t }}</span>
+              @for (s of g.broader.concat(g.related).slice(0, 6); track s.name) {
+                <button type="button" class="skill" (click)="bySkill(s.name)">{{ s.name }}</button>
+              }
+            }
+          </div>
+        }
       </form>
 
       @if (page(); as p) {
@@ -120,6 +137,7 @@ import { SkeletonComponent } from '../../shared/shared';
 })
 export class OpportunityListComponent implements OnInit {
   private api = inject(Api);
+  private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   tx = inject(TaxonomyService);
@@ -129,6 +147,8 @@ export class OpportunityListComponent implements OnInit {
   page = signal<Page<Opportunity> | null>(null);
   companies = signal<Company[]>([]);
   showMore = signal(false);
+  /** For a skill filter: what it includes (narrower skills) and what's close to it. */
+  skillGraph = signal<SkillGraph | null>(null);
   profession: Profession | null = null;
   f: Required<Pick<OpportunityFilters, 'q' | 'industry' | 'seniority' | 'workMode' | 'employmentType' | 'location' | 'skill'>>
     & { companyId?: number } = this.empty();
@@ -154,6 +174,9 @@ export class OpportunityListComponent implements OnInit {
       this.profession = m.get('specialization') || m.get('field')
         ? { field: m.get('field'), specialization: m.get('specialization') } : null;
       if (this.moreCount() > 0) this.showMore.set(true);
+      this.skillGraph.set(null);
+      if (this.f.skill) this.http.get<SkillGraph>('/api/v1/skills/graph', { params: { name: this.f.skill } })
+        .subscribe({ next: g => this.skillGraph.set(g), error: () => this.skillGraph.set(null) });
       this.tick.update(n => n + 1);
       this.search(Number(m.get('page') ?? 0));
     });
@@ -173,6 +196,8 @@ export class OpportunityListComponent implements OnInit {
   }
 
   bySkill(s: string) { this.f.skill = s; this.apply(); }
+
+  names(list: { name: string }[]) { return list.map(x => x.name).join(', '); }
 
   clearAll() { this.f = this.empty(); this.profession = null; this.apply(); }
 

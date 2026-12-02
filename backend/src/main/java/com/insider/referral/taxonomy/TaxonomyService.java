@@ -15,14 +15,13 @@ import com.insider.referral.common.ApiException;
 
 /**
  * The job taxonomy (docs/job-taxonomy.md): profession = field → specialization, the employer's industry, and free
- * skills. The fields, specializations and industries are few and read on every list, so they're cached in memory
+ * skills (see {@link SkillService}). The fields, specializations and industries are few and read on every list, so they're cached in memory
  * (reloaded after an admin change, and every few minutes so other servers see it too).
  */
 @Service
 public class TaxonomyService {
     /** Generic levels, valid for any profession. */
     public static final List<String> SENIORITIES = List.of("INTERN", "JUNIOR", "MID", "SENIOR", "LEAD", "MANAGER", "DIRECTOR", "EXECUTIVE");
-    public static final int MAX_SKILLS = 15;
 
     /** A code with its display name, e.g. ("mechanical-engineering", "Mechanical Engineering"). */
     public record Label(String code, String name) {}
@@ -42,16 +41,14 @@ public class TaxonomyService {
     private final JobFieldRepository fieldRepo;
     private final JobSpecializationRepository specRepo;
     private final IndustryRepository industryRepo;
-    private final SkillRepository skillRepo;
     private final Clock clock;
     private volatile Snapshot cache;
 
     public TaxonomyService(JobFieldRepository fieldRepo, JobSpecializationRepository specRepo, IndustryRepository industryRepo,
-                           SkillRepository skillRepo, Clock clock) {
+                           Clock clock) {
         this.fieldRepo = fieldRepo;
         this.specRepo = specRepo;
         this.industryRepo = industryRepo;
-        this.skillRepo = skillRepo;
         this.clock = clock;
     }
 
@@ -97,46 +94,6 @@ public class TaxonomyService {
     public Label field(Long id) { JobField f = id == null ? null : snapshot().fields().get(id); return f == null ? null : new Label(f.getCode(), f.getName()); }
     public Label specialization(Long id) { JobSpecialization x = id == null ? null : snapshot().specs().get(id); return x == null ? null : new Label(x.getCode(), x.getName()); }
     public Label industry(Long id) { Industry i = id == null ? null : snapshot().industries().get(id); return i == null ? null : new Label(i.getCode(), i.getName()); }
-
-    // ------------------------------------------------------------------ skills
-
-    /** Lower-case, single-spaced: the comparison key. */
-    public static String skillKey(String s) {
-        return Normalizer.normalize(s, Normalizer.Form.NFKC).trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
-    }
-
-    /** Clean, check and de-duplicate skill names, then find or create each. Keeps the order given. */
-    @Transactional
-    public List<Skill> skills(List<String> names) {
-        if (names == null || names.isEmpty()) return List.of();
-        LinkedHashMap<String, String> wanted = new LinkedHashMap<>();
-        for (String raw : names) {
-            if (raw == null || raw.isBlank()) continue;
-            String name = raw.trim().replaceAll("\\s+", " ");
-            if (!name.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} .+#/&'()-]{0,39}")) {
-                throw ApiException.badRequest("INVALID_SKILL", "Skills use letters, numbers and . + # / & - (up to 40)");
-            }
-            wanted.putIfAbsent(skillKey(name), name);
-        }
-        if (wanted.size() > MAX_SKILLS) throw ApiException.badRequest("TOO_MANY_SKILLS", "Up to " + MAX_SKILLS + " skills");
-        List<Skill> out = new ArrayList<>();
-        wanted.forEach((key, name) -> out.add(skillRepo.findByKey(key).orElseGet(() -> {
-            Skill s = new Skill();
-            s.setKey(key);
-            s.setName(name);
-            return skillRepo.save(s);
-        })));
-        return out;
-    }
-
-    public Long skillId(String name) {
-        return name == null || name.isBlank() ? null : skillRepo.findByKey(skillKey(name)).map(Skill::getId).orElse(-1L);
-    }
-
-    public List<String> suggestSkills(String q) {
-        if (q == null || q.isBlank()) return List.of();
-        return skillRepo.suggest(skillKey(q)).stream().map(Skill::getName).toList();
-    }
 
     // ------------------------------------------------------------------ admin
 

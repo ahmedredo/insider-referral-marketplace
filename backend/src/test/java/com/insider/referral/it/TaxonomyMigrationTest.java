@@ -19,6 +19,42 @@ import org.junit.jupiter.api.Test;
  */
 class TaxonomyMigrationTest {
 
+    /** V19: skills typed before the shared list are matched to it; spellings of a curated skill are merged into it. */
+    @Test
+    void earlierSkillsJoinTheSharedList() throws Exception {
+        DataSource ds = TestDatabase.get();
+        String schema = "mig_v19_" + System.nanoTime();
+        Flyway.configure().dataSource(ds).schemas(schema).target("18").load().migrate();
+        try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+            st.execute("set search_path to " + schema);
+            st.execute("insert into users (id, role, email, linkedin_url, created_at) values (1, 'REFERRER', 'r@m.test', 'linkedin.com/in/r', now())");
+            st.execute("insert into companies (id, name, name_key) values (1, 'Old Co', 'old co')");
+            st.execute("""
+                    insert into opportunities (id, company_id, created_by, title, field_id, specialization_id)
+                    select 1, 1, 1, 'Old job', s.field_id, s.id from job_specializations s where s.code = 'backend-development'""");
+            st.execute("insert into skills (key, name) values ('springboot', 'Springboot'), ('autocad', 'autocad'), ('quarkus', 'Quarkus')");
+            st.execute("insert into opportunity_skills select 1, id from skills");
+        }
+        Flyway.configure().dataSource(ds).schemas(schema).load().migrate();
+        try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+            st.execute("set search_path to " + schema);
+            Map<String, String> onJob = new HashMap<>();
+            try (ResultSet r = st.executeQuery("select s.name, s.status from opportunity_skills os join skills s on s.id = os.skill_id where os.opportunity_id = 1")) {
+                while (r.next()) onJob.put(r.getString(1), r.getString(2));
+            }
+            assertThat(onJob).containsOnlyKeys("Spring Boot", "AutoCAD", "Quarkus");                 // curated names win
+            try (ResultSet r = st.executeQuery("select status, (select name from skills t where t.id = s.merged_into_id) from skills s where key = 'springboot'")) {
+                r.next();
+                assertThat(r.getString(1)).isEqualTo("MERGED");
+                assertThat(r.getString(2)).isEqualTo("Spring Boot");
+            }
+            try (ResultSet r = st.executeQuery("select s.name from skill_aliases a join skills s on s.id = a.skill_id where a.alias_key = 'quarkus'")) {
+                assertThat(r.next()).isTrue();                                                       // earlier skills are findable
+                assertThat(r.getString(1)).isEqualTo("Quarkus");
+            }
+        }
+    }
+
     @Test
     void oldCategoriesMapOntoTheNewProfessions() throws Exception {
         DataSource ds = TestDatabase.get();

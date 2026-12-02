@@ -345,8 +345,69 @@ paths:
       tags: [opportunities]
       operationId: suggestSkills
       security: []
-      parameters: [ { name: q, in: query, schema: { type: string } } ]
-      responses: { '200': { description: Up to 10 skill names, most used first, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
+      description: >
+        Skills from the shared list matching any spelling (springboot, k8s), up to 10, typical ones for the
+        specialization first. With no q and a specialization, the skills typical for that kind of job.
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: specialization, in: query, schema: { type: string } }
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SkillSuggestion' } } } } } }
+  /api/v1/skills/check:
+    get:
+      tags: [opportunities]
+      operationId: checkSkill
+      security: []
+      description: Before adding a skill that wasn't picked - the same skill under another spelling (match), close spellings (didYouMean, never merged automatically), or a job title (looksLikeTitle, with the skill inside it as titleHint).
+      parameters: [ { name: name, in: query, required: true, schema: { type: string } } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  match: { $ref: '#/components/schemas/SkillSuggestion' }
+                  didYouMean: { type: array, items: { $ref: '#/components/schemas/SkillSuggestion' } }
+                  looksLikeTitle: { type: boolean }
+                  titleHint: { $ref: '#/components/schemas/SkillSuggestion' }
+  /api/v1/skills/graph:
+    get:
+      tags: [opportunities]
+      operationId: skillGraph
+      security: []
+      description: A skill (any spelling) with what it is part of (broader), what it includes (narrower; a filter on it finds these too) and what is often used with it (related).
+      parameters: [ { name: name, in: query, required: true, schema: { type: string } } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  skill: { $ref: '#/components/schemas/SkillSuggestion' }
+                  broader: { type: array, items: { $ref: '#/components/schemas/SkillSuggestion' } }
+                  narrower: { type: array, items: { $ref: '#/components/schemas/SkillSuggestion' } }
+                  related: { type: array, items: { $ref: '#/components/schemas/SkillSuggestion' } }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/skills:
+    get:
+      tags: [admin]
+      operationId: adminSkills
+      description: >
+        The shared skill list (status PENDING = added by someone, waiting for review). Also - GET/PUT/DELETE
+        /admin/skills/{id}, POST /{id}/approve, POST /{id}/merge {intoId}, POST|DELETE /{id}/aliases,
+        POST|DELETE /{id}/relations {type BROADER|RELATED, otherId}, PUT|DELETE /{id}/specializations/{code} {weight 1-10}.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, PENDING, MERGED] } }
+        - { name: q, in: query, schema: { type: string } }
+      responses: { '200': { description: OK } }
+    post:
+      tags: [admin]
+      operationId: adminCreateSkill
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string }, type: { type: string, enum: [SKILL, TOOL, CERTIFICATION] } } } } } }
+      responses: { '201': { description: Created }, '409': { $ref: '#/components/responses/Error' } }
   /api/v1/admin/taxonomy:
     get:
       tags: [admin]
@@ -1088,6 +1149,13 @@ components:
         expired: { type: boolean }
         createdAt: { type: string, format: date-time }
 
+    SkillSuggestion:
+      type: object
+      properties:
+        name: { type: string, example: Spring Boot }
+        type: { type: string, enum: [SKILL, TOOL, CERTIFICATION] }
+        status: { type: string, enum: [ACTIVE, PENDING] }
+        matchedAlias: { type: string, description: The spelling that matched when it is not the name, e.g. springboot }
     Label:
       type: object
       properties: { code: { type: string }, name: { type: string } }
@@ -1115,7 +1183,7 @@ components:
         jobExternalId: { type: string, description: Recommended; used for dedup }
         specialization: { type: string, example: mechanical-engineering, description: Profession (code from GET /taxonomy) }
         industry: { type: string, example: automotive, description: Defaults to the company's industry }
-        skills: { type: array, maxItems: 15, items: { type: string, maxLength: 40 }, example: [AutoCAD, HVAC] }
+        skills: { type: array, maxItems: 15, items: { type: string, maxLength: 40 }, example: [AutoCAD, HVAC], description: 'Any spelling of a listed skill; others are added as new skills waiting for review; job titles are refused (LOOKS_LIKE_TITLE)' }
         seniority: { $ref: '#/components/schemas/Seniority' }
         location: { type: string }
         description: { type: string }

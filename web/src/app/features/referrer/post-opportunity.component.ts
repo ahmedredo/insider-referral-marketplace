@@ -57,7 +57,7 @@ import { Toast } from '../../shared/shared';
         </div>
         <div class="stack" style="gap:.35rem">
           <span class="field-label">{{ 'tx.skills' | t }} <span class="muted small">({{ 'common.optional' | t }})</span></span>
-          <app-skills-input [value]="skills()" (valueChange)="skills.set($event)" />
+          <app-skills-input [value]="skills()" (valueChange)="skills.set($event)" [specialization]="profession()?.specialization" />
           <span class="hint">{{ 'tx.skillsHint' | t }}</span>
         </div>
         <div class="row">

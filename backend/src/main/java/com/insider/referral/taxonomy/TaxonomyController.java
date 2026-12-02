@@ -14,7 +14,7 @@ import com.insider.referral.common.AuditService;
 import com.insider.referral.security.AuthPrincipal;
 import com.insider.referral.taxonomy.TaxonomyService.*;
 
-/** Job categories for pickers and filters (public), skill suggestions, and the admin's editing endpoints. */
+/** Job categories for pickers and filters (public), and the admin's editing endpoints. Skills: {@link SkillController}. */
 @RestController
 @RequestMapping("/api/v1")
 public class TaxonomyController {
@@ -33,11 +33,6 @@ public class TaxonomyController {
     @GetMapping("/taxonomy")
     public ResponseEntity<TaxonomyDto> get() {
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePublic()).body(taxonomy.taxonomy(false));
-    }
-
-    @GetMapping("/skills")
-    public List<String> skills(@RequestParam(required = false) String q) {
-        return taxonomy.suggestSkills(q);
     }
 
     // ---- admin (under /api/v1/admin: ADMIN only) ----

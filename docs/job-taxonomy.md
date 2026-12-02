@@ -83,3 +83,33 @@ candidate_interests+ field_id, specialization_id, industry_id             (role_
 The old values map onto the new model (e.g. `BACKEND` → Software & IT › Backend Development, `DATA` → Data & AI,
 `MARKETING` → Marketing & Communications). Old alerts on broad values (`DATA`, `MARKETING`, `SALES`, `FINANCE`,
 `HR`, `DESIGN`) become alerts on the whole field, so nobody loses matches.
+
+## Skills: one shared list
+
+A strict tree (industry → profession → skill category → skill) was considered and rejected: skills belong to many
+professions (SQL, Excel, AutoCAD), depth differs by field, and new skills people add can't be placed in a tree
+automatically. Instead:
+
+```
+skills                (id, key, name, type SKILL|TOOL|CERTIFICATION, status ACTIVE|PENDING|MERGED, merged_into_id, created_by)
+skill_aliases         (alias_key PK, skill_id, name)   -- every spelling, squeezed to letters/digits/+#&
+skill_relations       (from_id, to_id, type)           -- BROADER: Spring Boot → Spring Framework; RELATED: Spring Boot ~ Hibernate
+specialization_skills (specialization_id, skill_id, weight 1-10)
+```
+
+- **Same skill, any spelling:** "Spring Boot", "spring-boot" and "springboot" are one alias key. Trailing versions
+  are dropped ("Java 17" → Java). The suggestion shows the real name with the spelling that matched.
+- **Did you mean:** close spellings (an edit or two away) are offered, never merged automatically, so Java and
+  JavaScript, or C and C#, stay apart.
+- **Job titles** ("Java Developer") are refused as skills; the skill inside is suggested instead (Java).
+- **New skills** work right away on the job that uses them, wait for review (PENDING, not suggested to others), and
+  are approved automatically once three different people use them. Admins approve, merge (the duplicate's jobs and
+  spellings move over, and it keeps a pointer so nothing breaks) or delete them under Admin → Skills.
+- **Search and alerts:** a broader skill finds the narrower ones (Spring → Spring Boot jobs), not the other way
+  round. Related skills are shown as suggestions only. A search for any spelling finds the skill's jobs.
+- **Posting:** with a specialization chosen, its typical skills are offered as one-click chips.
+- **Starter content:** about 390 curated skills with aliases, relations and profession links across all fields
+  (V19). Skills typed before V19 that are another spelling of a curated skill were merged into it.
+
+Later: import a broader set from ESCO (check its license), standard job titles mapped to specializations, and skills
+on job seeker profiles for match scoring.

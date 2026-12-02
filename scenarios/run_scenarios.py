@@ -452,14 +452,58 @@ def s13(admin, ctx):
     check("click a skill to filter by it", ids(f"skill=IFRS&companyId={fin_co}") == {jobs["audit"]["id"]})
     check("search the profession name", ids(f"q=civil&companyId={eng_co}") == {jobs["civil"]["id"]})
     check("filters combine (field AND industry)", ids("field=engineering&industry=banking-and-financial-services") & mine == set())
-    check("skill suggestions", "AutoCAD" in get("/skills?q=auto").json)
+    check("skill suggestions", "AutoCAD" in [x["name"] for x in get("/skills?q=auto").json])
+
+
+@scenario("14. Shared skills: any spelling, did-you-mean, job titles, review and merge, broader skills")
+def s14(admin, ctx):
+    names = lambda r: [x["name"] for x in (r.json or [])]
+    check("'springboot' suggests Spring Boot", names(get("/skills?q=springboot"))[:1] == ["Spring Boot"])
+    check("'k8s' suggests Kubernetes", names(get("/skills?q=k8s"))[:1] == ["Kubernetes"])
+    check("typical skills for civil engineering", "AutoCAD" in names(get("/skills?specialization=civil-engineering")))
+    c = get("/skills/check?name=Spring-Boot").json
+    check("'Spring-Boot' is the existing Spring Boot", (c.get("match") or {}).get("name") == "Spring Boot", c)
+    c = get("/skills/check?name=Javascrpt").json
+    check("a typo suggests JavaScript, not Java", "JavaScript" in [x["name"] for x in c["didYouMean"]]
+          and "Java" not in [x["name"] for x in c["didYouMean"]], c)
+    c = get("/skills/check?name=Java%20Developer").json
+    check("'Java Developer' is a job title; Java is suggested", c["looksLikeTitle"] and (c.get("titleHint") or {}).get("name") == "Java", c)
+
+    ref = verified_referrer(admin, "Skill Poster", f"SkillCo{RUN}")
+    new = f"Zyx Framework {RUN}"
+    r = post("/opportunities", ref["token"], {"title": "Platform Engineer", "specialization": "backend-development", "capacity": 2,
+                                              "jobLink": f"https://jobs.test/{RUN}/skills", "skills": ["SPRINGBOOT", "postgres", new]})
+    expect("post with other spellings and one new skill", r, 201)
+    check("spellings become the shared skills", {"Spring Boot", "PostgreSQL", new} == set(r.json["skills"]), r.json["skills"])
+    expect("a job title is refused as a skill", post("/opportunities", ref["token"], {"title": "x", "specialization": "backend-development",
+           "capacity": 1, "jobLink": f"https://jobs.test/{RUN}/t", "skills": ["Java Developer"]}), 400, "LOOKS_LIKE_TITLE")
+    check("the new skill isn't suggested to others yet", new not in names(get("/skills?q=zyx")))
+    check("admin is told a new skill waits", has_notif(admin, "ADMIN_SKILL_TO_REVIEW", new))
+    co = r.json["companyId"]
+    ids = lambda q: {o["id"] for o in get(f"/opportunities?size=50&companyId={co}&" + q).json["content"]}
+    check("filter 'Spring' (broader) finds the Spring Boot job", r.json["id"] in ids("skill=Spring"))
+    check("filter 'SQL' finds the PostgreSQL job", r.json["id"] in ids("skill=SQL"))
+    check("search 'springboot' finds it", r.json["id"] in ids("q=springboot"))
+    g = get("/skills/graph?name=spring%20boot").json
+    check("Spring Boot is part of Spring Framework and related to Hibernate", [x["name"] for x in g["broader"]] == ["Spring Framework"]
+          and "Hibernate" in [x["name"] for x in g["related"]], g)
+
+    pending = get("/admin/skills?status=PENDING", admin).json
+    mine = [x for x in pending if x["name"] == new]
+    check("the new skill is in the review list", len(mine) == 1, pending[:3])
+    target = post("/admin/skills", admin, {"name": f"Zyx {RUN}", "type": "TOOL"})
+    expect("admin adds the proper skill", target, 201)
+    m = post(f"/admin/skills/{mine[0]['id']}/merge", admin, {"intoId": target.json["skill"]["id"]})
+    expect("admin merges the duplicate into it", m, 200)
+    check("the old spelling now finds the merged skill", (get(f"/skills/check?name={new.replace(' ', '%20')}").json.get("match") or {}).get("name") == f"Zyx {RUN}")
+    check("the job now shows the merged skill", f"Zyx {RUN}" in get(f"/opportunities/{r.json['id']}").json["skills"])
 
 
 def main():
     print(f"Scenarios against {BASE}  (run {RUN})")
     admin = login(*ADMIN)
     ctx = {}
-    for s in [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13]:
+    for s in [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14]:
         s(admin, ctx)
     failed = [r for r in results if not r[2]]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")

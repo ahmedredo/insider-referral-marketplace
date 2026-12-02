@@ -22,6 +22,7 @@ public final class NotificationTexts {
             Map.entry(NotificationType.ADMIN_VERIFICATION_TO_REVIEW, new Text("LinkedIn checks to review", "LinkedIn checks waiting: {count}. Latest: {name} at {company}.")),
             Map.entry(NotificationType.ADMIN_NEW_REPORT, new Text("New reports", "Open reports to look at: {count}. Latest on request #{requestId}.")),
             Map.entry(NotificationType.ADMIN_PAYMENT_TO_CONFIRM, new Text("Payments to confirm", "Payments to confirm on the platform account: {count}. Latest: {amount} EGP for request #{requestId}.")),
+            Map.entry(NotificationType.ADMIN_SKILL_TO_REVIEW, new Text("New skills to review", "New skills people added: {count}. Latest: {name}. Approve, merge into an existing one, or delete.")),
             Map.entry(NotificationType.ADMIN_COMMISSION_TO_CONFIRM, new Text("Commissions to confirm", "Commission proofs to check: {count}. Latest: {amount} EGP for request #{requestId}.")),
             Map.entry(NotificationType.ACCOUNT_REJECTED, new Text("Your account needs changes",
                     "Your account wasn't approved: {reasonLabel}. {note} Update your profile and ask for a review again.")),
