@@ -48,7 +48,7 @@ import { TaxonomyService } from '../../core/taxonomy.service';
               @if (editingId() === c.id) {
                 <form class="edit" (ngSubmit)="save(c)">
                   <input name="nm" [(ngModel)]="editName" maxlength="120" required [attr.aria-label]="'adminCo.name' | t">
-                  <button type="submit" class="small" [disabled]="!editName.trim() || busy()">{{ 'common.save' | t }}</button>
+                  <button type="submit" class="small" [disabled]="busy()">{{ 'common.save' | t }}</button>
                   <button type="button" class="small secondary" (click)="editingId.set(null)">{{ 'common.cancel' | t }}</button>
                 </form>
               } @else {
@@ -115,6 +115,7 @@ export class AdminCompaniesComponent implements OnInit {
   startEdit(c: AdminCompany) { this.editingId.set(c.id); this.editName = c.name; }
 
   save(c: AdminCompany) {
+    if (!this.editName.trim()) return;
     this.busy.set(true);
     this.api.adminRenameCompany(c.id, this.editName.trim()).subscribe({
       next: x => { this.busy.set(false); this.editingId.set(null); this.replace(x); this.toast.ok(this.i18n.t('common.saved')); },

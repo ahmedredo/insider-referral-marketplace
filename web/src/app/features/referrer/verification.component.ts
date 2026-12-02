@@ -48,7 +48,7 @@ import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-pick
             <span class="muted small">{{ 'company.hint' | t }}</span>
           </div>
           <label>{{ 'verify.role' | t }} <input name="role" [(ngModel)]="role" required></label>
-          <button type="submit" [disabled]="!company || !role.trim() || busy()">
+          <button type="submit" [disabled]="busy()">
             {{ (current() ? 'verify.regenerate' : 'verify.generate') | t }}
           </button>
           @if (current()?.status === 'APPROVED') { <span class="muted small">{{ 'verify.changeNote' | t }}</span> }
@@ -78,6 +78,7 @@ export class VerificationComponent implements OnInit {
   }
 
   start() {
+    if (!this.company || !this.role.trim()) { this.toast.err(this.i18n.t(!this.company ? 'err.COMPANY_REQUIRED' : 'common.fixForm')); return; }
     this.busy.set(true);
     this.api.startVerification({ companyId: this.company?.id, companyName: this.company?.name, roleTitle: this.role.trim() }).subscribe({
       next: v => { this.current.set(v); this.showForm.set(false); this.busy.set(false); },

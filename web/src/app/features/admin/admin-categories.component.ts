@@ -66,14 +66,14 @@ const A = '/api/v1/admin/taxonomy';
                 }
                 <form class="add" (ngSubmit)="addSpecialization(f)">
                   <input [(ngModel)]="newSpec[f.code]" [name]="'ns-' + f.code" maxlength="120" [placeholder]="'cat.newSpecialization' | t: { field: f.name }">
-                  <button type="submit" class="small" [disabled]="!(newSpec[f.code] || '').trim() || busy()">{{ 'cat.add' | t }}</button>
+                  <button type="submit" class="small" [disabled]="busy()">{{ 'cat.add' | t }}</button>
                 </form>
               </div>
             </details>
           }
           <form class="card add" (ngSubmit)="addField()">
             <input [(ngModel)]="newField" name="nf" maxlength="120" [placeholder]="'cat.newField' | t">
-            <button type="submit" [disabled]="!newField.trim() || busy()">{{ 'cat.addField' | t }}</button>
+            <button type="submit" [disabled]="busy()">{{ 'cat.addField' | t }}</button>
           </form>
         } @else {
           <section class="card items">
@@ -86,7 +86,7 @@ const A = '/api/v1/admin/taxonomy';
             }
             <form class="add" (ngSubmit)="addIndustry()">
               <input [(ngModel)]="newIndustry" name="ni" maxlength="120" [placeholder]="'cat.newIndustry' | t">
-              <button type="submit" class="small" [disabled]="!newIndustry.trim() || busy()">{{ 'cat.add' | t }}</button>
+              <button type="submit" class="small" [disabled]="busy()">{{ 'cat.add' | t }}</button>
             </form>
           </section>
         }

@@ -24,7 +24,8 @@ interface Pending { text: string; check: SkillCheck; }
   standalone: true,
   imports: [FormsModule, TranslatePipe],
   styles: [`
-    :host { display: block; position: relative; }
+    :host { display: block; }
+    .anchor { position: relative; }
     .box { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; padding: .35rem .45rem; min-height: 42px;
       border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
     .box:focus-within { border-color: var(--brand); box-shadow: var(--focus); }
@@ -48,6 +49,7 @@ interface Pending { text: string; check: SkillCheck; }
     .typical button:hover { border-color: var(--brand); }
   `],
   template: `
+    <div class="anchor">
     <div class="box" (click)="focus()">
       @for (s of value(); track s) {
         <span class="chip" [class.fresh]="fresh().includes(s)" [title]="fresh().includes(s) ? ('skills.newTip' | t) : ''">
@@ -73,6 +75,7 @@ interface Pending { text: string; check: SkillCheck; }
         }
       </ul>
     }
+    </div>
     @if (asking(); as a) {
       <div class="ask" role="alert">
         @if (a.check.looksLikeTitle) {

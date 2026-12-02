@@ -82,7 +82,7 @@ const A = '/api/v1/admin/skills';
             <select [(ngModel)]="newType" name="nt">
               @for (t of types; track t) { <option [value]="t">{{ 'skills.type.' + t | t }}</option> }
             </select>
-            <button type="submit" [disabled]="!newName.trim()">{{ 'cat.add' | t }}</button>
+            <button type="submit">{{ 'cat.add' | t }}</button>
           </form>
         </section>
 
@@ -105,10 +105,17 @@ const A = '/api/v1/admin/skills';
                   <div class="finder">
                     <input [(ngModel)]="mergeQuery" (ngModelChange)="find$.next({ q: $event, purpose: 'merge' })" name="mq" [placeholder]="'skillsAdmin.findSkill' | t">
                     @if (found().purpose === 'merge' && found().list.length) {
-                      <ul>@for (s of found().list; track s.id) { <li (mousedown)="$event.preventDefault(); merge(s)">{{ s.name }}</li> }</ul>
+                      <ul>@for (s of found().list; track s.id) { <li (mousedown)="$event.preventDefault(); chooseMerge(s)">{{ s.name }}</li> }</ul>
                     }
                   </div>
                 </div>
+                @if (mergeTarget(); as into) {
+                  <div class="notice warn inline" role="alert">
+                    <span style="flex:1">{{ 'skillsAdmin.mergeConfirm' | t: { from: d.skill.name, into: into.name } }}</span>
+                    <button type="button" class="small" (click)="merge(into)">{{ 'skillsAdmin.merge' | t }}</button>
+                    <button type="button" class="small secondary" (click)="mergeTarget.set(null)">{{ 'common.cancel' | t }}</button>
+                  </div>
+                }
               </div>
             }
 
@@ -133,7 +140,7 @@ const A = '/api/v1/admin/skills';
               </div>
               <form class="inline" (ngSubmit)="addAlias()">
                 <input [(ngModel)]="newAlias" name="na" maxlength="60" [placeholder]="'skillsAdmin.newAlias' | t">
-                <button type="submit" class="secondary small" [disabled]="!newAlias.trim()">{{ 'cat.add' | t }}</button>
+                <button type="submit" class="secondary small">{{ 'cat.add' | t }}</button>
               </form>
             </div>
 
@@ -184,9 +191,17 @@ const A = '/api/v1/admin/skills';
               </div>
             </div>
 
-            <div class="row" style="justify-content:flex-end">
-              <button class="danger small" (click)="remove()">{{ 'skillsAdmin.delete' | t }}</button>
-            </div>
+            @if (confirmDelete()) {
+              <div class="notice bad inline" role="alert">
+                <span style="flex:1">{{ 'skillsAdmin.deleteConfirm' | t: { name: d.skill.name } }}</span>
+                <button type="button" class="danger small" (click)="remove()">{{ 'skillsAdmin.delete' | t }}</button>
+                <button type="button" class="small secondary" (click)="confirmDelete.set(false)">{{ 'common.cancel' | t }}</button>
+              </div>
+            } @else {
+              <div class="row" style="justify-content:flex-end">
+                <button class="danger small" (click)="confirmDelete.set(true)">{{ 'skillsAdmin.delete' | t }}</button>
+              </div>
+            }
           </section>
         } @else {
           <section class="card muted">{{ 'skillsAdmin.pick' | t }}</section>
@@ -205,6 +220,9 @@ export class AdminSkillsComponent implements OnInit {
   detail = signal<Detail | null>(null);
   found = signal<{ purpose: 'merge' | 'relation'; list: AdminSkill[] }>({ purpose: 'merge', list: [] });
   linkProfession = signal<Profession | null>(null);
+  /** Inline "are you sure" for merge and delete. */
+  mergeTarget = signal<AdminSkill | null>(null);
+  confirmDelete = signal(false);
   find$ = new Subject<{ q: string; purpose: 'merge' | 'relation' }>();
   q = '';
   newName = '';
@@ -240,9 +258,12 @@ export class AdminSkillsComponent implements OnInit {
     this.newAlias = this.mergeQuery = this.relQuery = '';
     this.found.set({ purpose: 'merge', list: [] });
     this.linkProfession.set(null);
+    this.mergeTarget.set(null);
+    this.confirmDelete.set(false);
   }
 
   create() {
+    if (!this.newName.trim()) return;
     this.call(this.http.post<Detail>(A, { name: this.newName.trim(), type: this.newType }), d => { this.newName = ''; this.show(d); this.load(); });
   }
 
@@ -250,20 +271,25 @@ export class AdminSkillsComponent implements OnInit {
 
   act(what: 'approve') { this.call(this.http.post<Detail>(`${A}/${this.id()}/${what}`, {}), d => { this.show(d); this.load(); }); }
 
+  /** Close the search and ask to confirm. */
+  chooseMerge(into: AdminSkill) {
+    this.mergeTarget.set(into);
+    this.mergeQuery = into.name;
+    this.found.set({ purpose: 'merge', list: [] });
+  }
+
   merge(into: AdminSkill) {
-    if (!confirm(this.i18n.t('skillsAdmin.mergeConfirm', { from: this.detail()!.skill.name, into: into.name }))) return;
     this.call(this.http.post<Detail>(`${A}/${this.id()}/merge`, { intoId: into.id }), d => { this.show(d); this.load(); });
   }
 
   remove() {
-    if (!confirm(this.i18n.t('skillsAdmin.deleteConfirm', { name: this.detail()!.skill.name }))) return;
     this.http.delete(`${A}/${this.id()}`).subscribe({
       next: () => { this.detail.set(null); this.load(); this.toast.ok(this.i18n.t('common.saved')); },
       error: e => this.toast.err(this.i18n.error(e)),
     });
   }
 
-  addAlias() { this.call(this.http.post<Detail>(`${A}/${this.id()}/aliases`, { alias: this.newAlias.trim() }), d => this.show(d)); }
+  addAlias() { if (this.newAlias.trim()) this.call(this.http.post<Detail>(`${A}/${this.id()}/aliases`, { alias: this.newAlias.trim() }), d => this.show(d)); }
   removeAlias(a: string) { this.call(this.http.delete<Detail>(`${A}/${this.id()}/aliases`, { params: { alias: a } }), d => this.show(d)); }
 
   addRelation(other: AdminSkill) {
