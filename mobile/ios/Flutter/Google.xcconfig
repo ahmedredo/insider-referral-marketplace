@@ -1,0 +1,5 @@
+// Sign in with Google on iOS: the REVERSED iOS OAuth client id from Google Cloud Console
+// (e.g. com.googleusercontent.apps.1234-abcd), registered as the app's URL scheme for the sign-in callback.
+// Build with the matching --dart-define=GOOGLE_IOS_CLIENT_ID=1234-abcd.apps.googleusercontent.com.
+// The placeholder below keeps the scheme harmless while Google sign-in is off on iOS.
+GOOGLE_REVERSED_CLIENT_ID = com.insider.insiderReferral.google-unset

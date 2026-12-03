@@ -1,8 +1,11 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../api/api_error.dart';
+import '../config.dart';
 import '../preferences.dart';
 import 'session.dart';
 
@@ -23,7 +26,10 @@ final pendingGoogleProvider = StateProvider<GoogleIdentity?>((ref) => null);
 final googleClientIdProvider = FutureProvider<String?>((ref) async {
   try {
     final id = await ref.read(apiProvider).googleConfig();
-    return id == null || id.isEmpty ? null : id;
+    if (id == null || id.isEmpty) return null;
+    // iOS needs its own client id (and URL scheme); without one the Google SDK would crash, so the button stays off
+    if (Platform.isIOS && id != 'dev' && AppConfig.googleIosClientId.isEmpty) return null;
+    return id;
   } catch (_) {
     return null;
   }
@@ -46,7 +52,10 @@ class GoogleAuth {
       return _devSheet(context);
     }
     final google = GoogleSignIn.instance;
-    await (_init ??= google.initialize(serverClientId: clientId));
+    await (_init ??= google.initialize(
+      clientId: Platform.isIOS ? AppConfig.googleIosClientId : null,
+      serverClientId: clientId,
+    ));
     try {
       final account = await google.authenticate();
       final token = account.authentication.idToken;
@@ -120,6 +129,8 @@ class _DevGoogleSheetState extends ConsumerState<_DevGoogleSheet> {
               controller: _email,
               autofocus: true,
               keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              enableSuggestions: false,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(labelText: t.t('auth.dev.email'), hintText: 'sara@gmail.com'),
               textInputAction: TextInputAction.next,

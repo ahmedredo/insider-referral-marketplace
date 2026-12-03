@@ -23,6 +23,25 @@ one STOMP connection there, like the website (`lib/core/realtime.dart`): chat me
 Debug Android builds allow plain HTTP only to `10.0.2.2`, `localhost` and `127.0.0.1`
 (`android/app/src/debug/res/xml/network_security_config.xml`); release builds are HTTPS-only.
 
+### iOS
+
+Needs Xcode and CocoaPods (`brew install cocoapods`); the first `flutter run` / `flutter build ios` installs the pods.
+
+```bash
+open -a Simulator
+flutter run -d "iPhone 17 Pro"            # the simulator reaches the dev backend at http://localhost:8090
+flutter build ios --simulator --debug     # or just build: build/ios/iphonesimulator/Runner.app
+```
+
+- Plain HTTP is allowed only to local addresses (`NSAllowsLocalNetworking`: localhost, `192.168.x.x`, `*.local`), so a
+  real iPhone on the same Wi-Fi works with `--dart-define=API_BASE=http://<LAN_IP>:8080` (see `docker-compose.phone.yml`);
+  everything on the internet stays HTTPS-only. iOS asks once for local-network access.
+- Sign in with Google needs an **iOS** OAuth client id (Google Cloud Console → Credentials → iOS, bundle id
+  `com.insider.insiderReferral`): build with `--dart-define=GOOGLE_IOS_CLIENT_ID=<id>.apps.googleusercontent.com` and
+  set its reversed form in `ios/Flutter/Google.xcconfig`. Without it the Google button is hidden on iOS (the dev
+  server's simulated Google still shows). The server keeps verifying tokens for the web client id.
+- Universal links (reset-password / confirm-email): `ios/Flutter/AppLinks.xcconfig`.
+
 ## Checks
 
 ```bash

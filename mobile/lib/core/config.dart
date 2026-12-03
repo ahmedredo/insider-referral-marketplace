@@ -15,6 +15,11 @@ class AppConfig {
 
   static String get wsUrl => wsUrlFor(apiBase);
 
+  /// iOS only: the iOS OAuth client id from Google Cloud Console (`--dart-define=GOOGLE_IOS_CLIENT_ID=...`).
+  /// Its reversed form must also be set as GOOGLE_REVERSED_CLIENT_ID in ios/Flutter/Google.xcconfig (the sign-in
+  /// callback URL). Empty = real Google sign-in is off on iOS (the dev server's simulated Google still works).
+  static const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+
   /// Signed file URLs are absolute in production (S3); the dev server returns a path (/dev-files?key=…)
   /// on the API host, which the web app resolves against its own origin.
   static Uri resolveFileUrl(String url, [String? base]) => Uri.parse(base ?? apiBase).resolve(url);
