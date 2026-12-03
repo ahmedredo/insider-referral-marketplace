@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
-import '../../core/auth/apple_auth.dart';
 import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
@@ -202,10 +201,7 @@ Future<void> confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
   if (ok != true || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
   try {
-    // Apple asks apps to revoke "Sign in with Apple" too: that needs a fresh code from Apple's sheet
-    final me = ref.read(meProvider);
-    final code = me?.appleLinked == true ? await ref.read(appleAuthProvider).authorizationCodeForDeletion() : null;
-    await ref.read(sessionProvider.notifier).deleteAccount(appleAuthorizationCode: code);
+    await ref.read(sessionProvider.notifier).deleteAccount();
     await ref.read(googleAuthProvider).forget();
     messenger.showSnackBar(SnackBar(content: Text(t.t('m.deleteAccount.done'))));
   } catch (e) {

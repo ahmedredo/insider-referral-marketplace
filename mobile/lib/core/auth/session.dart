@@ -128,20 +128,15 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
   /// Google account sent without details.
   Future<void> google(String idToken, {GoogleSignUp? signUp}) => _signIn(_api.googleSignIn(idToken, signUp: signUp));
 
-  /// Sign in with Apple; the same as [google] (APPLE_SIGNUP_REQUIRED for a new account sent without details).
-  Future<void> apple(String identityToken, {GoogleSignUp? signUp}) =>
-      _signIn(_api.appleSignIn(identityToken, signUp: signUp));
-
-  /// Google or Apple, whichever [id] came from.
+  /// Whichever provider [id] came from.
   Future<void> social(SignInIdentity id, {GoogleSignUp? signUp}) => switch (id.provider) {
     SignInProvider.google => google(id.idToken, signUp: signUp),
-    SignInProvider.apple => apple(id.idToken, signUp: signUp),
   };
 
   /// Deletes the account on the server, then forgets everything here. Throws (and stays signed in) when the server
   /// refuses, e.g. ACTIVE_REFERRALS.
-  Future<void> deleteAccount({String? appleAuthorizationCode}) async {
-    await _api.deleteAccount(appleAuthorizationCode: appleAuthorizationCode);
+  Future<void> deleteAccount() async {
+    await _api.deleteAccount();
     await signOut(callServer: false);
   }
 

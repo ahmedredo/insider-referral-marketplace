@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/api_error.dart';
-import '../../core/auth/apple_auth.dart';
 import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
@@ -27,8 +26,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Object? _error;
 
   Future<void> _google() => _with((c) => ref.read(googleAuthProvider).pick(c));
-
-  Future<void> _apple() => _with((c) => ref.read(appleAuthProvider).pick(c));
 
   Future<void> _with(Future<SignInIdentity?> Function(BuildContext) pick) async {
     setState(() {
@@ -57,7 +54,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
-    final apple = ref.watch(appleConfigProvider).valueOrNull != null;
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -83,55 +79,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 32),
             if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
-            if (apple) ...[AppleButton(busy: _busy, onPressed: _apple), const SizedBox(height: 12)],
             GoogleButton(busy: _busy, onPressed: _google),
             const SizedBox(height: 12),
-            Text(t.t(apple ? 'm.auth.appleOrGoogle' : 'auth.googleOnly'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+            Text(t.t('auth.googleOnly'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
             const SizedBox(height: 32),
             TextButton(onPressed: () => context.go(Paths.register), child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}')),
           ],
         ),
       ),
-    );
-  }
-}
-
-/// "Continue with Apple" as Apple's guidelines want it: black with the Apple logo (white in dark mode), at least as
-/// big and as high on the page as the Google button.
-class AppleButton extends ConsumerWidget {
-  const AppleButton({super.key, required this.onPressed, this.busy = false});
-
-  final VoidCallback onPressed;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final fg = dark ? Colors.black : Colors.white;
-    return FilledButton(
-      onPressed: busy ? null : onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(52),
-        backgroundColor: dark ? Colors.white : Colors.black,
-        foregroundColor: fg,
-        disabledBackgroundColor: (dark ? Colors.white : Colors.black).withValues(alpha: .6),
-        disabledForegroundColor: fg,
-        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-      ),
-      child: busy
-          ? SizedBox.square(
-              dimension: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5, color: fg, semanticsLabel: t.t('m.auth.apple')),
-            )
-          : Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.apple, size: 24, color: fg),
-                const SizedBox(width: 8),
-                Flexible(child: Text(t.t('m.auth.apple'), textAlign: TextAlign.center)),
-              ],
-            ),
     );
   }
 }

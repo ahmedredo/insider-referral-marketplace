@@ -9,11 +9,10 @@ import '../config.dart';
 import '../preferences.dart';
 import 'session.dart';
 
-/// Who signs in: Google, or Apple (iPhone).
-enum SignInProvider { google, apple }
+/// Who signs in.
+enum SignInProvider { google }
 
-/// Who Google (or Apple) says the person is: the ID token for the server, plus email and name to prefill sign-up.
-/// Apple may hide the email (then it's empty here) and shares the name only the first time.
+/// Who Google says the person is: the ID token for the server, plus email and name to prefill sign-up.
 class SignInIdentity {
   const SignInIdentity({required this.idToken, required this.email, this.name, this.provider = SignInProvider.google});
 
@@ -22,7 +21,7 @@ class SignInIdentity {
   final SignInProvider provider;
 }
 
-/// A new Google / Apple account that still has to finish the sign-up form. Memory only: the ID token is short-lived
+/// A new Google account that still has to finish the sign-up form. Memory only: the ID token is short-lived
 /// and never stored.
 final pendingSignUpProvider = StateProvider<SignInIdentity?>((ref) => null);
 
@@ -83,7 +82,7 @@ class GoogleAuth {
   Future<SignInIdentity?> _devSheet(BuildContext context) => showDevSignInSheet(context, SignInProvider.google);
 }
 
-/// The test servers' simulated sign-in (Google or Apple): asks for an email and a name.
+/// The test servers' simulated sign-in: asks for an email and a name.
 Future<SignInIdentity?> showDevSignInSheet(BuildContext context, SignInProvider provider) =>
     showModalBottomSheet<SignInIdentity>(
       context: context,
@@ -94,7 +93,7 @@ Future<SignInIdentity?> showDevSignInSheet(BuildContext context, SignInProvider 
 
 final googleAuthProvider = Provider<GoogleAuth>((ref) => GoogleAuth(ref));
 
-/// Test servers only: Google / Apple is simulated, any email works (the server accepts `dev:EMAIL|NAME`).
+/// Test servers only: Google is simulated, any email works (the server accepts `dev:EMAIL|NAME`).
 class DevSignInSheet extends ConsumerStatefulWidget {
   const DevSignInSheet({super.key, this.provider = SignInProvider.google});
 
@@ -128,7 +127,6 @@ class _DevSignInSheetState extends ConsumerState<DevSignInSheet> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
-    final apple = widget.provider == SignInProvider.apple;
     return SafeArea(
       child: Padding(
         padding: EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
@@ -136,9 +134,9 @@ class _DevSignInSheetState extends ConsumerState<DevSignInSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(t.t(apple ? 'm.auth.devApple.continue' : 'auth.dev.continue'), style: Theme.of(context).textTheme.titleLarge),
+            Text(t.t('auth.dev.continue'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
-            Text(t.t(apple ? 'm.auth.devApple.note' : 'auth.dev.note'), style: Theme.of(context).textTheme.bodySmall),
+            Text(t.t('auth.dev.note'), style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
             TextField(
               controller: _email,
@@ -148,8 +146,8 @@ class _DevSignInSheetState extends ConsumerState<DevSignInSheet> {
               enableSuggestions: false,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                labelText: t.t(apple ? 'm.auth.devApple.email' : 'auth.dev.email'),
-                hintText: apple ? 'sara@icloud.com' : 'sara@gmail.com',
+                labelText: t.t('auth.dev.email'),
+                hintText: 'sara@gmail.com',
               ),
               textInputAction: TextInputAction.next,
             ),
@@ -161,7 +159,7 @@ class _DevSignInSheetState extends ConsumerState<DevSignInSheet> {
               onSubmitted: (_) => _go(),
             ),
             const SizedBox(height: 20),
-            FilledButton(onPressed: _go, child: Text(t.t(apple ? 'm.auth.devApple.continue' : 'auth.dev.continue'))),
+            FilledButton(onPressed: _go, child: Text(t.t('auth.dev.continue'))),
           ],
         ),
       ),

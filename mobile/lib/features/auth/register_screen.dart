@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../app/paths.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
-import '../../core/auth/apple_auth.dart';
 import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
@@ -16,11 +15,11 @@ import '../common/forms.dart';
 import '../common/widgets.dart';
 import '../common/company_picker.dart';
 import 'auth_fields.dart';
-import 'login_screen.dart' show AppleButton, GoogleButton;
+import 'login_screen.dart' show GoogleButton;
 
 /// Sign-up, the same three short steps as the website:
 /// 1. what you want to do — look for a job, or refer people (job search included);
-/// 2. Continue with Google, or Apple on iPhone (no username, no password);
+/// 2. Continue with Google (no username, no password);
 /// 3. one page about you. Referrers add where they work and how job seekers see them (their name, or anonymous
 ///    under a name they pick); the company code comes on the next page.
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -67,8 +66,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   bool get _referrer => _as == Role.referrer;
 
-  /// After choosing: Google / Apple first (unless they already said who you are), then the details page.
-  Future<void> _continue([SignInProvider via = SignInProvider.google]) async {
+  /// After choosing: Google first (unless they already said who you are), then the details page.
+  Future<void> _continue() async {
     if (ref.read(pendingSignUpProvider) != null) {
       setState(() => _details = true);
       return;
@@ -78,9 +77,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _error = null;
     });
     try {
-      final id = via == SignInProvider.apple
-          ? await ref.read(appleAuthProvider).pick(context)
-          : await ref.read(googleAuthProvider).pick(context);
+      final id = await ref.read(googleAuthProvider).pick(context);
       if (id == null) return;
       try {
         // an account we already know just signs in
@@ -185,9 +182,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              p.provider == SignInProvider.apple
-                  ? (p.email.isEmpty ? t.t('m.signup.apple') : t.t('m.signup.appleAs', {'email': p.email}))
-                  : t.t('signup.googleAs', {'email': p.email}),
+              t.t('signup.googleAs', {'email': p.email}),
               style: TextStyle(color: context.colors.good, fontWeight: FontWeight.w500),
             ),
           ),
@@ -203,7 +198,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final theme = Theme.of(context);
     final google = _googleBanner(t);
     final signedWithGoogle = ref.watch(pendingSignUpProvider) != null;
-    final apple = ref.watch(appleConfigProvider).valueOrNull != null;
     return StickyActionScaffold(
       appBar: _appBar(),
       body: ListView(
@@ -231,20 +225,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 20),
           if (!signedWithGoogle)
-            Text(t.t(apple ? 'm.signup.appleOrGoogleWhy' : 'signup.googleWhy'), style: theme.textTheme.bodySmall),
+            Text(t.t('signup.googleWhy'), style: theme.textTheme.bodySmall),
         ],
       ),
       bottom: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!signedWithGoogle) ...[
-            if (apple) ...[
-              Opacity(
-                opacity: _as == null ? .5 : 1,
-                child: AppleButton(busy: _busy, onPressed: _as == null ? () {} : () => _continue(SignInProvider.apple)),
-              ),
-              const SizedBox(height: 10),
-            ],
             Opacity(
               opacity: _as == null ? .5 : 1,
               child: GoogleButton(busy: _busy, onPressed: _as == null ? () {} : _continue),
