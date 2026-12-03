@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
+import '../../core/files.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -319,4 +320,32 @@ class BusyButton extends StatelessWidget {
     onPressed: busy ? null : onPressed,
     child: busy ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5, semanticsLabel: label)) : Text(label),
   );
+}
+
+/// A round picture from a stored file (through its signed URL), or [fallback] (initial / icon) without one.
+class FileAvatar extends ConsumerWidget {
+  const FileAvatar({super.key, this.fileId, this.size = 40, this.fallback, this.label});
+
+  final int? fileId;
+  final double size;
+  final Widget? fallback;
+
+  /// For screen readers.
+  final String? label;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final url = fileId == null ? null : ref.watch(fileUrlProvider(fileId!)).valueOrNull;
+    return Semantics(
+      label: label,
+      image: true,
+      child: CircleAvatar(
+        radius: size / 2,
+        backgroundColor: theme.colorScheme.primaryContainer,
+        foregroundImage: url == null ? null : NetworkImage(url.toString()),
+        child: fallback ?? Icon(Icons.person_outline, size: size / 2),
+      ),
+    );
+  }
 }

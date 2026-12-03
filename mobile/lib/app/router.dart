@@ -27,17 +27,10 @@ import '../features/common/splash_screen.dart';
 import '../features/common/widgets.dart';
 import 'paths.dart';
 import 'redirect.dart';
+import '../features/notifications/notifications_screen.dart';
 import 'shells.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
-
-GoRoute _soon(String path, String titleKey, {bool settings = false, bool tab = false}) => GoRoute(
-  path: path,
-  builder: (_, _) => ComingSoonScreen(titleKey: titleKey, showSettings: settings, inShell: tab),
-);
-
-StatefulShellBranch _tab(String path, String titleKey, {bool settings = false}) =>
-    StatefulShellBranch(routes: [_soon(path, titleKey, settings: settings, tab: true)]);
 
 StatefulShellBranch _page(String path, Widget Function(GoRouterState) build) => StatefulShellBranch(
   routes: [GoRoute(path: path, builder: (_, s) => build(s))],
@@ -115,7 +108,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           _page(Paths.requests, (s) => RequestsTab(initialTab: s.uri.queryParameters['tab'])),
           _page(Paths.referrerOffers, (_) => const VerifiedGateScaffold(child: MyOffersScreen())),
-          _tab(Paths.notifications, 'notif.title'),
+          _page(Paths.notifications, (_) => const NotificationsScreen()),
           _page(Paths.profile, (_) => const ProfileTab()),
         ],
       ),

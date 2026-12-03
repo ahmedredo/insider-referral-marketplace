@@ -16,6 +16,7 @@ import '../../core/theme/app_theme.dart';
 import '../candidate/cv_links.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
+import 'payment_card.dart';
 import 'request_providers.dart';
 
 /// Loads a request; a referrer opening a REQUESTED one moves it to UNDER_REVIEW (the candidate sees it's being looked at).
@@ -144,6 +145,27 @@ class _DetailState extends ConsumerState<_Detail> {
     });
   }
 
+  Future<void> _dispute(I18n t) async {
+    final text = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (_) => const _DisputeSheet(),
+    );
+    if (text == null) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(apiProvider).disputeInterview(r.id, description: text.isEmpty ? null : text);
+      hapticSuccess();
+      if (mounted) showToast(context, t.t('report.sent'));
+    } catch (e) {
+      if (mounted) showToast(context, t.error(e));
+    } finally {
+      await ref.read(requestDetailProvider(r.id).notifier).reload();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _confirmThen(
     I18n t, {
     required String title,
@@ -179,6 +201,13 @@ class _DetailState extends ConsumerState<_Detail> {
         ],
         _ => const [],
       };
+    }
+    // the referrer reported an interview: the job seeker confirms it (the payment comes next) or says it didn't happen
+    if (s == RequestStatus.interviewScheduled && r.interviewConfirmDeadline != null && !r.disputed) {
+      return [
+        BusyButton(label: t.t('req.confirmInterview'), busy: _busy, onPressed: () => _run((api) => api.confirmInterview(r.id))),
+        OutlinedButton(onPressed: _busy ? null : () => _dispute(t), child: Text(t.t('req.disputeInterview'))),
+      ];
     }
     if (s == RequestStatus.referred) {
       return [
@@ -255,6 +284,15 @@ class _DetailState extends ConsumerState<_Detail> {
               t.t(_isReferrer ? 'req.waitingCandidateConfirm' : 'req.confirmInterviewText', {'t': t.date(r.interviewConfirmDeadline)}),
               tone: Tone.info,
               icon: Icons.schedule,
+            ),
+          ],
+          // the payment step, once the interview is confirmed (nothing is due while the job seeker still has to confirm)
+          if (paymentStage.contains(r.status) && r.interviewConfirmDeadline == null) ...[
+            const SizedBox(height: 16),
+            PaymentCard(
+              requestId: r.id,
+              asReferrer: _isReferrer,
+              onStatusChanged: () => ref.read(requestDetailProvider(r.id).notifier).reload(),
             ),
           ],
           const SizedBox(height: 16),
@@ -620,6 +658,55 @@ class _ReferredSheetState extends ConsumerState<_ReferredSheet> {
             if (_error != null) ...[const SizedBox(height: 8), NoticeBanner(_error!)],
             const SizedBox(height: 16),
             FilledButton(onPressed: () => Navigator.pop(context, _ProofChoice(_file)), child: Text(t.t('common.confirmBtn'))),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "The interview didn't happen": an optional description for our team. Returns the text ('' = none), null = cancelled.
+class _DisputeSheet extends ConsumerStatefulWidget {
+  const _DisputeSheet();
+
+  @override
+  ConsumerState<_DisputeSheet> createState() => _DisputeSheetState();
+}
+
+class _DisputeSheetState extends ConsumerState<_DisputeSheet> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t.t('req.disputeInterview'), style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(t.t('req.disputeText'), style: theme.textTheme.bodySmall),
+            const SizedBox(height: 12),
+            TextField(controller: _text, minLines: 3, maxLines: 6, maxLength: 2000),
+            const SizedBox(height: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error, foregroundColor: theme.colorScheme.onError),
+              onPressed: () => Navigator.pop(context, _text.text.trim()),
+              child: Text(t.t('common.submit')),
+            ),
             const SizedBox(height: 8),
             OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
           ],

@@ -979,5 +979,8 @@
  "m.referring.profile": "How job seekers see you",
  "m.val.email": "Enter a valid email address",
  "m.auth.showPassword": "Show password",
- "m.auth.hidePassword": "Hide password"
+ "m.auth.hidePassword": "Hide password",
+ "m.ref.choosePhoto": "Choose",
+ "m.notif.unread": "Unread",
+ "m.notif.unreadCount": "{n} unread"
 }

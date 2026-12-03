@@ -484,6 +484,7 @@ class UpdateReferrerProfile {
   const UpdateReferrerProfile({
     this.fullName,
     this.photoFileId,
+    this.nickPhotoFileId,
     this.displayMode,
     this.payoutMode,
     this.instapayNumber,
@@ -493,7 +494,7 @@ class UpdateReferrerProfile {
   });
 
   final String? fullName, instapayNumber, instapayName, nickname;
-  final int? photoFileId;
+  final int? photoFileId, nickPhotoFileId;
   final DisplayMode? displayMode;
   final PayoutMode? payoutMode;
   final bool? showRoleTitle;
@@ -501,6 +502,7 @@ class UpdateReferrerProfile {
   Json toJson() => _compact({
     'fullName': fullName,
     'photoFileId': photoFileId,
+    'nickPhotoFileId': nickPhotoFileId,
     'displayMode': displayMode?.wire,
     'payoutMode': payoutMode?.wire,
     'instapayNumber': instapayNumber,

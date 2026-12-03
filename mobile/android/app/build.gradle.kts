@@ -28,6 +28,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // App links: the website's domain (the host in the backend's WEB_BASE_URL), so the reset-password and
+        // confirm-email links in our emails open the app. Set it with `flutter build apk -PappLinkHost=…`, an
+        // appLinkHost=… line in android/gradle.properties, or APP_LINK_HOST. See mobile/app_links/README.md.
+        manifestPlaceholders["appLinkHost"] =
+            (project.findProperty("appLinkHost") as String?) ?: System.getenv("APP_LINK_HOST") ?: "app-links.invalid"
     }
 
     buildTypes {

@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["REPLACE_WITH_TEAM_ID.com.insider.insiderReferral"],
+        "components": [
+          { "/": "/reset-password", "comment": "Choose a new password" },
+          { "/": "/verify-email", "comment": "Confirm the email address" }
+        ]
+      }
+    ]
+  }
+}

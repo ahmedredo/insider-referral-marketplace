@@ -49,6 +49,9 @@ abstract final class Paths {
   /// Screens reachable without an account.
   static const guest = {onboarding, login, register, forgotPassword, resetPassword, verifyEmail};
 
+  /// Pages the links in our emails open (app links / universal links on the website's domain).
+  static const emailLinks = {resetPassword, verifyEmail};
+
   /// Where a signed-in user is sent away from.
   static const entry = {'/', splash, onboarding, login, register, webOnly};
 

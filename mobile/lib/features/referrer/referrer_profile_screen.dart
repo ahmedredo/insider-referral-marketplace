@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
+import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
@@ -60,6 +61,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   late DisplayMode _mode = widget.p.displayMode;
   late PayoutMode _payout = widget.p.payoutMode;
   bool _busy = false;
+  bool _photoBusy = false;
   Object? _error;
 
   @override
@@ -76,6 +78,26 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       final ideas = await ref.read(apiProvider).nicknameSuggestions();
       if (mounted) setState(() => _ideas = ideas);
     } catch (_) {}
+  }
+
+  /// Picks a picture and saves it as the real photo ([nick] false) or the nickname picture.
+  Future<void> _upload({required bool nick}) async {
+    final t = ref.read(i18nProvider);
+    final file = await ref.read(filePickingProvider).pickPhoto();
+    if (file == null) return;
+    setState(() => _photoBusy = true);
+    try {
+      final api = ref.read(apiProvider);
+      final f = await uploadPhoto(api, file);
+      await api.updateReferrerProfile(nick ? UpdateReferrerProfile(nickPhotoFileId: f.id) : UpdateReferrerProfile(photoFileId: f.id));
+      hapticSuccess();
+      ref.invalidate(referrerProfileProvider);
+      if (mounted) showToast(context, t.t('ref.photoSaved'));
+    } catch (e) {
+      if (mounted) showToast(context, t.error(e));
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
   }
 
   /// Same rule as the server: the first name, then each other name as one letter and stars ("AHMED R**** J****").
@@ -140,6 +162,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       anonymous: anonymous,
       companyName: p.companyName,
       roleTitle: _showRoleTitle ? (p.roleTitle ?? t.t('ref.roleUnknown')) : null,
+      photoFileId: anonymous ? p.nickPhotoFileId : p.photoFileId,
       linkedinUrl: me?.linkedinUrl,
       verifiedProfile: p.verified,
       stats: p.stats,
@@ -170,6 +193,15 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             TextField(
               controller: _name,
               decoration: InputDecoration(labelText: t.t('auth.fullName')),
+            ),
+            const SizedBox(height: 12),
+            _PhotoRow(
+              fileId: p.photoFileId,
+              title: t.t('ref.realPhoto'),
+              hint: t.t('ref.realPhotoHint'),
+              busy: _photoBusy,
+              onPick: () => _upload(nick: false),
+              fallback: Text(_name.text.trim().isEmpty ? '?' : _name.text.trim().characters.first),
             ),
             const SizedBox(height: 24),
             _Section(t.t('ref.displayMode')),
@@ -217,6 +249,14 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   for (final s in _ideas) ActionChip(label: Text(s), onPressed: () => _nickname.text = s),
                   TextButton.icon(onPressed: _suggest, icon: const Icon(Icons.refresh, size: 18), label: Text(t.t('ref.moreSuggestions'))),
                 ],
+              ),
+              const SizedBox(height: 8),
+              _PhotoRow(
+                fileId: p.nickPhotoFileId,
+                title: t.t('ref.nickPhoto'),
+                hint: t.t('ref.nickPhotoHint'),
+                busy: _photoBusy,
+                onPick: () => _upload(nick: true),
               ),
             ],
             const SizedBox(height: 12),
@@ -353,9 +393,9 @@ class _SeenAs extends ConsumerWidget {
         padding: const EdgeInsetsDirectional.all(12),
         child: Row(
           children: [
-            CircleAvatar(
-              backgroundColor: theme.colorScheme.primaryContainer,
-              child: r.anonymous
+            FileAvatar(
+              fileId: referrerPhotoId(r),
+              fallback: r.anonymous
                   ? const Icon(Icons.person_outline)
                   : Text(label.isEmpty ? '?' : label.characters.first, style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
@@ -375,6 +415,39 @@ class _SeenAs extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A picture with a button to choose a new one.
+class _PhotoRow extends ConsumerWidget {
+  const _PhotoRow({required this.fileId, required this.title, required this.hint, required this.busy, required this.onPick, this.fallback});
+
+  final int? fileId;
+  final String title, hint;
+  final bool busy;
+  final VoidCallback onPick;
+  final Widget? fallback;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        FileAvatar(fileId: fileId, size: 56, fallback: fallback, label: title),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              Text(hint, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+        TextButton(onPressed: busy ? null : onPick, child: Text(t.t('m.ref.choosePhoto'))),
+      ],
     );
   }
 }

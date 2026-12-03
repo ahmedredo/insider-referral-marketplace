@@ -63,13 +63,11 @@ assets/i18n/    en.json is generated; edit en.mobile.json for app-only strings
   LinkedIn profile with a code. Our team then reviews the account; the banner above the tabs shows what is open.
 - Forgot / reset password, confirm email and change password have their own screens
   (`/forgot-password`, `/reset-password?token=…`, `/verify-email?token=…`, `/account/password`).
-  The links in the emails point to the website (`WEB_BASE_URL`); opening them in the app needs app links /
-  universal links set up for that domain, which is not done yet.
+  The links in the emails point to the website (`WEB_BASE_URL`). With app links / universal links set up for that
+  domain they open these screens in the app: see [app_links/README.md](app_links/README.md).
 
 ## API gaps found while building the app
 
 - **The existing opportunity's id on OPPORTUNITY_EXISTS is only in the message text** ("… id=42").
   The app (like the web) parses it to offer "Join instead"; a structured field (e.g. `fields.opportunityId`)
   would be safer.
-- **The candidate's payment step isn't in the app yet.** `GET /requests/{id}/payment` and its instructions
-  (`payTo`, `payToName`) are in `api.dart` / `models.dart`, but no screen shows them; candidates pay from the website.

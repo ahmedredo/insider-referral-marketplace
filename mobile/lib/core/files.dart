@@ -36,6 +36,9 @@ abstract interface class FilePicking {
 
   /// A photo/screenshot or a PDF (proofs, chat attachments). Photos come back compressed as JPEG.
   Future<PickedFile?> pickProof();
+
+  /// A picture only (profile and nickname pictures), compressed as JPEG.
+  Future<PickedFile?> pickPhoto();
 }
 
 class _PluginPicker implements FilePicking {
@@ -53,6 +56,13 @@ class _PluginPicker implements FilePicking {
     final bytes = await f.xFile.readAsBytes();
     if (f.name.toLowerCase().endsWith('.pdf')) return PickedFile(name: f.name, size: bytes.length, bytes: bytes);
     return compressImage(f.name, bytes);
+  }
+
+  @override
+  Future<PickedFile?> pickPhoto() async {
+    final f = await FilePicker.pickFile(type: FileType.image);
+    if (f == null) return null;
+    return compressImage(f.name, await f.xFile.readAsBytes());
   }
 }
 
@@ -88,6 +98,18 @@ Future<FileInfo> uploadProof(Api api, PickedFile f, {FilePurpose purpose = FileP
 }
 
 final filePickingProvider = Provider<FilePicking>((ref) => _PluginPicker());
+
+/// Uploads a picture as PHOTO (same size limit as proofs on the server). Throws [ApiError].
+Future<FileInfo> uploadPhoto(Api api, PickedFile f) async {
+  if (f.size > proofMaxBytes) throw const ApiError(code: 'FILE_TOO_LARGE');
+  return api.uploadFile(FilePurpose.photo, f.toMultipart(contentType: _mimeOf(f.name)));
+}
+
+/// The signed URL of a stored file (valid a few minutes; refetched with the page).
+final fileUrlProvider = FutureProvider.autoDispose.family<Uri, int>((ref, fileId) async {
+  final url = await ref.watch(apiProvider).fileDownloadUrl(fileId);
+  return AppConfig.resolveFileUrl(url.url);
+});
 
 /// Opens a stored file (proof, attachment…) through its 5-minute signed URL in the system viewer.
 Future<void> openStoredFile(WidgetRef ref, int fileId) async {

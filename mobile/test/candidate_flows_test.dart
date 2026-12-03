@@ -67,6 +67,9 @@ class FakePicker implements FilePicking {
 
   @override
   Future<PickedFile?> pickProof() async => next;
+
+  @override
+  Future<PickedFile?> pickPhoto() async => next;
 }
 
 /// A small fake backend for the candidate side.

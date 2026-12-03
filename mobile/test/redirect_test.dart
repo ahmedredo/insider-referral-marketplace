@@ -21,6 +21,18 @@ void main() {
     expect(r.pending, isNull);
   });
 
+  test('an email link that opened the app during start-up is kept, signed in or not', () {
+    final r = AppRedirect();
+    expect(go(r, const SessionLoading(), '/reset-password?token=abc'), Paths.splash);
+    expect(go(r, const SignedOut(), Paths.splash), '/reset-password?token=abc', reason: 'no sign-in needed');
+    expect(go(r, const SignedOut(), '/reset-password?token=abc'), isNull);
+    expect(r.pending, isNull);
+
+    expect(go(r, const SessionLoading(), '/verify-email?token=xyz'), Paths.splash);
+    expect(go(r, signedIn(), Paths.splash), '/verify-email?token=xyz');
+    expect(go(r, signedIn(), '/verify-email?token=xyz'), isNull);
+  });
+
   test('signed out: onboarding first time, login afterwards; deep link survives sign-in', () {
     final r = AppRedirect();
     expect(go(r, const SignedOut(), '/opportunities/7', seen: false), Paths.onboarding);

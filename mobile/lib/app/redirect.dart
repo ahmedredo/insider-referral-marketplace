@@ -17,6 +17,12 @@ class AppRedirect {
 
       case SignedOut():
         if (Paths.guest.contains(loc) || loc == Paths.settings) return null;
+        // an email link opened the app while it was starting: it needs no sign-in, so open it now
+        final link = pending;
+        if (link != null && Paths.emailLinks.contains(Uri.parse(link).path)) {
+          pending = null;
+          return link;
+        }
         _remember(uri);
         return onboardingSeen ? Paths.login : Paths.onboarding;
 
@@ -46,7 +52,8 @@ class AppRedirect {
   }
 
   void _remember(Uri uri) {
-    if (!Paths.entry.contains(uri.path) && !Paths.guest.contains(uri.path) && uri.path != Paths.settings) {
+    final keep = Paths.emailLinks.contains(uri.path) || !Paths.guest.contains(uri.path);
+    if (!Paths.entry.contains(uri.path) && keep && uri.path != Paths.settings) {
       pending = uri.toString();
     }
   }

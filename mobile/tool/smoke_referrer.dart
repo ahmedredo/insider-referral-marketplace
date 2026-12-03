@@ -3,6 +3,7 @@
 //
 //   cd mobile && dart run tool/smoke_referrer.dart [http://localhost:8090]
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:insider_referral/core/api/api.dart';
@@ -174,8 +175,40 @@ Future<void> main(List<String> args) async {
   final preview = await a.payoutPreview(price: 300);
   s.check(preview.directNet > 0 && preview.platformNet > 0 && preview.directNet <= 300, 'payout preview');
 
-  // commissions (none yet)
+  // nickname picture: what anonymous job-seeker cards show
+  final pic = await a.uploadFile(FilePurpose.photo, MultipartFile.fromBytes(_png, filename: 'cat.png', contentType: DioMediaType.parse('image/png')));
+  final withPic = await a.updateReferrerProfile(UpdateReferrerProfile(nickPhotoFileId: pic.id));
+  s.check(withPic.nickPhotoFileId == pic.id, 'nickname picture saved');
+  s.check((await c1.listOffers(opp2.id)).single.referrer.photoFileId == pic.id, 'anonymous card shows the nickname picture');
+  s.check((await c1.fileDownloadUrl(pic.id)).url.isNotEmpty, 'job seekers can open it (signed URL)');
+
+  // payment: the job seeker confirms the interview, pays, the referrer confirms
   s.check((await a.myCommissions()).isEmpty, 'no commissions yet');
+  await s.expectStatus(() => c1.getPayment(r1.id), 404, 'no payment before the interview is confirmed');
+  s.check((await c1.confirmInterview(r1.id)).interviewConfirmDeadline == null, 'job seeker confirms the interview');
+  final due = await c1.getPayment(r1.id);
+  s.check(due.status == PaymentStatus.due && due.amount == 300, 'payment due, at the accepted price');
+  s.check(due.instructions != null, 'the job seeker gets payment instructions');
+  stdout.writeln('      pay to: ${due.mode.wire} ${due.instructions?.payTo != null ? 'number set' : 'no number'}'
+      '${due.instructions?.payToName != null ? ', name set' : ''}');
+  final seen = await a.getPayment(r1.id);
+  s.check(seen.referrerNet != null && seen.referrerNet! < 300, 'the referrer sees the net after commission');
+  await a.remindCandidate(r1.id);
+  s.check(true, 'referrer can remind');
+  final shot = await c1.uploadFile(FilePurpose.proof, MultipartFile.fromBytes(_png, filename: 'pay.png', contentType: DioMediaType.parse('image/png')));
+  s.check((await c1.markPaid(r1.id, shot.id)).status == PaymentStatus.markedPaid, 'screenshot sent -> MARKED_PAID');
+  if (due.mode == PayoutMode.direct) {
+    s.check((await a.confirmPaymentReceived(r1.id)).status == PaymentStatus.confirmed, 'referrer confirms -> CONFIRMED');
+    s.check((await a.myCommissions()).isNotEmpty, 'a commission is now due to the platform');
+  }
+
+  // notifications
+  final inbox = await c1.listNotifications();
+  s.check(inbox.isNotEmpty && await c1.unreadCount() > 0, 'the job seeker has unread notifications');
+  s.check(inbox.any((n) => n.link?.startsWith('/requests/') ?? false), 'some link to a request');
+  await c1.markNotificationRead(inbox.first.id);
+  await c1.markAllNotificationsRead();
+  s.check(await c1.unreadCount() == 0, 'mark all read -> 0 unread');
 
   s.done();
 }

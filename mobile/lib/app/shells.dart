@@ -7,6 +7,7 @@ import '../core/auth/session.dart';
 import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/account_banner.dart';
+import '../features/notifications/notifications_screen.dart';
 
 /// One app for everyone — like the website, nothing to switch. The branches are always:
 /// 0 Jobs · 1 Requests · 2 My posts · 3 Alerts · 4 Profile. "My posts" is only shown to people who refer;
@@ -17,6 +18,7 @@ class AppShell extends ConsumerWidget {
   final StatefulNavigationShell shell;
 
   static const posts = 2;
+  static const alerts = 3;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,10 +30,14 @@ class AppShell extends ConsumerWidget {
       (0, Icons.work_outline, Icons.work, t.t('m.nav.jobs')),
       (1, Icons.inbox_outlined, Icons.inbox, t.t('m.nav.requests')),
       if (refers) (posts, Icons.post_add_outlined, Icons.post_add, t.t('m.nav.myPosts')),
-      (3, Icons.notifications_outlined, Icons.notifications, t.t('nav.notifications')),
+      (alerts, Icons.notifications_outlined, Icons.notifications, t.t('nav.notifications')),
       (4, Icons.person_outline, Icons.person, t.t('nav.profile')),
     ];
     final selected = all.indexWhere((d) => d.$1 == shell.currentIndex);
+    final unread = me == null ? 0 : ref.watch(unreadCountProvider).valueOrNull ?? 0;
+    Widget icon(int branch, IconData data) => branch == alerts && unread > 0
+        ? Badge(label: Text(unread > 99 ? '99+' : '$unread'), child: Icon(data, semanticLabel: t.t('m.notif.unreadCount', {'n': unread})))
+        : Icon(data);
     return Scaffold(
       // the account review and the open sign-up steps show above every tab, like the website's banner
       body: Column(
@@ -52,9 +58,14 @@ class AppShell extends ConsumerWidget {
           // tapping the current tab again goes back to its first page
           onDestinationSelected: (i) {
             final branch = all[i].$1;
+            // fresh list and badge every time the alerts tab is opened
+            if (branch == alerts) ref.invalidate(notificationsProvider);
+            ref.invalidate(unreadCountProvider);
             shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
           },
-          destinations: [for (final d in all) NavigationDestination(icon: Icon(d.$2), selectedIcon: Icon(d.$3), label: d.$4)],
+          destinations: [
+            for (final d in all) NavigationDestination(icon: icon(d.$1, d.$2), selectedIcon: icon(d.$1, d.$3), label: d.$4),
+          ],
         ),
       ),
     );

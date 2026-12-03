@@ -17,6 +17,9 @@ class FakePicker implements FilePicking {
 
   @override
   Future<PickedFile?> pickProof() async => next;
+
+  @override
+  Future<PickedFile?> pickPhoto() async => next;
 }
 
 Map<String, Object?> req(int id, String status, {String? deadline, String side = 'REFERRER'}) => {
@@ -69,6 +72,12 @@ class Backend {
   bool exists = false;
   bool overdue = true;
 
+  /// Interview-confirmation deadlines by request id (the referrer reported an interview).
+  final deadlines = <int, String>{};
+
+  /// Payments by request id (GET /requests/{id}/payment is 404 without one).
+  final payments = <int, Map<String, Object?>>{};
+
   late final adapter = FakeAdapter(
     withRefresh(role: 'REFERRER', (o) async {
       final p = o.path.replaceFirst('/api/v1', '');
@@ -78,9 +87,20 @@ class Backend {
       if (m != null) {
         final id = int.parse(m[1]!);
         final action = m[2] ?? '';
+        if (action.startsWith('/payment')) {
+          final pay = payments[id];
+          if (pay == null) return (404, {'code': 'NOT_FOUND', 'message': 'Payment'});
+          switch (action) {
+            case '/payment/mark-paid':
+              pay['status'] = 'MARKED_PAID';
+            case '/payment/confirm':
+              pay['status'] = 'CONFIRMED';
+          }
+          return (200, pay);
+        }
         switch ((o.method, action)) {
           case ('GET', ''):
-            return (200, req(id, statuses[id]!, side: side));
+            return (200, req(id, statuses[id]!, side: side, deadline: deadlines[id]));
           case ('GET', '/history'):
             return (
               200,
@@ -98,8 +118,12 @@ class Backend {
             statuses[id] = 'REFERRED';
           case ('POST', '/interview'):
             statuses[id] = 'INTERVIEW_SCHEDULED';
+          case ('POST', '/interview/confirm'):
+            deadlines.remove(id);
+          case ('POST', '/interview/dispute'):
+            return (201, {'id': 3, 'reason': 'INTERVIEW_DISPUTE', 'status': 'OPEN', 'createdAt': '2026-11-02T10:00:00Z'});
         }
-        return (200, req(id, statuses[id]!));
+        return (200, req(id, statuses[id]!, side: side, deadline: deadlines[id]));
       }
       if (p == '/requests') {
         listQueries.add(o.queryParameters['status']);
@@ -293,6 +317,111 @@ void main() {
     expect(b.calls, contains('POST /requests/4/interview'));
   });
 
+  testWidgets('job seeker confirms the interview the referrer reported; then the payment shows', (tester) async {
+    final b = Backend()
+      ..side = 'CANDIDATE'
+      ..statuses[4] = 'INTERVIEW_SCHEDULED'
+      ..deadlines[4] = '2026-12-10T10:00:00Z'
+      ..payments[4] = {'id': 1, 'requestId': 4, 'mode': 'DIRECT', 'status': 'DUE', 'amount': 300};
+    final c = await pumpApp(tester, adapter: FakeAdapter(withRefresh(b.adapter.handler)), store: signedInStore());
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('pay.title')), findsNothing, reason: 'nothing is due before the job seeker confirms');
+    expect(find.widgetWithText(OutlinedButton, en.t('req.disputeInterview')), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, en.t('req.confirmInterview')));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /requests/4/interview/confirm'));
+    expect(find.text(en.t('pay.title')), findsOneWidget);
+  });
+
+  testWidgets('job seeker says the interview did not happen: optional details, sent to our team', (tester) async {
+    final b = Backend()
+      ..side = 'CANDIDATE'
+      ..statuses[4] = 'INTERVIEW_SCHEDULED'
+      ..deadlines[4] = '2026-12-10T10:00:00Z';
+    final c = await pumpApp(tester, adapter: FakeAdapter(withRefresh(b.adapter.handler)), store: signedInStore());
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(OutlinedButton, en.t('req.disputeInterview')));
+    await tester.pumpAndSettle();
+    await tester.enterText(inSheet(find.byType(TextField)), 'HR never called');
+    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('common.submit'))));
+    await tester.pumpAndSettle();
+    expect(b.bodies['POST /requests/4/interview/dispute'], {'description': 'HR never called'});
+    expect(find.text(en.t('report.sent')), findsOneWidget);
+  });
+
+  testWidgets('payment, job seeker: where to pay, the InstaPay name, then the screenshot', (tester) async {
+    final b = Backend()
+      ..side = 'CANDIDATE'
+      ..statuses[4] = 'INTERVIEW_SCHEDULED'
+      ..payments[4] = {
+        'id': 1,
+        'requestId': 4,
+        'mode': 'DIRECT',
+        'status': 'DUE',
+        'amount': 300,
+        'instructions': {'method': 'INSTAPAY', 'payTo': '01011112222', 'payToName': 'MONA R****'},
+      };
+    final picker = FakePicker()..next = const PickedFile(name: 'transfer.jpg', size: 2048, bytes: [255, 216, 255, 0]);
+    final c = await pumpApp(
+      tester,
+      adapter: FakeAdapter(withRefresh(b.adapter.handler)),
+      store: signedInStore(),
+      overrides: [filePickingProvider.overrideWithValue(picker)],
+    );
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('pay.payReferrer')), findsOneWidget);
+    expect(find.text('01011112222'), findsOneWidget);
+    expect(find.textContaining('MONA R****'), findsOneWidget);
+    expect(find.text(en.t('pay.checkName')), findsOneWidget);
+    expect(find.text(en.t('pay.confirmReceived')), findsNothing, reason: 'that is the referrer\'s button');
+
+    await tester.ensureVisible(find.text(en.t('pay.uploadScreenshot')));
+    await tester.tap(find.text(en.t('pay.uploadScreenshot')));
+    await tester.pumpAndSettle();
+    expect(b.uploads.single.files.single.value.contentType.toString(), 'image/jpeg');
+    expect(b.bodies['POST /requests/4/payment/mark-paid'], {'fileId': 70});
+    expect(find.text(en.t('pay.waitingConfirm')), findsOneWidget);
+    expect(find.text('01011112222'), findsNothing, reason: 'nothing more to pay');
+  });
+
+  testWidgets('payment, referrer: the net after commission; confirm what the job seeker sent', (tester) async {
+    final b = Backend()
+      ..statuses[4] = 'INTERVIEW_SCHEDULED'
+      ..payments[4] = {
+        'id': 1,
+        'requestId': 4,
+        'mode': 'DIRECT',
+        'status': 'MARKED_PAID',
+        'amount': 300,
+        'commissionPct': 20,
+        'commissionAmount': 60,
+        'referrerNet': 240,
+      };
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(role: 'REFERRER'));
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.money(240)), findsOneWidget);
+    expect(find.text(en.t('pay.candidateMarked')), findsOneWidget);
+    expect(find.text(en.t('pay.remind')), findsNothing, reason: 'already marked as paid');
+
+    await tester.ensureVisible(find.widgetWithText(FilledButton, en.t('pay.confirmReceived')));
+    await tester.tap(find.widgetWithText(FilledButton, en.t('pay.confirmReceived')));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text(en.t('pay.confirmQuestion'))), findsOneWidget);
+    expect(b.calls, isNot(contains('POST /requests/4/payment/confirm')), reason: 'asks first');
+    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('pay.confirmReceived'))));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /requests/4/payment/confirm'));
+    expect(find.text(en.t('pay.commissionCreated')), findsOneWidget);
+  });
+
   testWidgets('my offers: capacity bar, CLEAR explains refunds first', (tester) async {
     final b = Backend();
     final c = await pumpApp(
@@ -395,6 +524,29 @@ void main() {
     expect(sent['displayMode'], 'PUBLIC');
     expect(sent['instapayName'], 'MONA R****');
     expect(sent['showRoleTitle'], isFalse);
+  });
+
+  testWidgets('profile: choose a nickname picture (uploaded as PHOTO, saved as the nickname picture)', (tester) async {
+    final b = Backend();
+    final picker = FakePicker()..next = const PickedFile(name: 'cat.jpg', size: 2048, bytes: [255, 216, 255, 0]);
+    final c = await pumpApp(
+      tester,
+      adapter: b.adapter,
+      store: signedInStore(role: 'REFERRER'),
+      overrides: [filePickingProvider.overrideWithValue(picker)],
+    );
+    c.read(routerProvider).go('/referrer/profile');
+    await tester.pumpAndSettle();
+
+    final row = find.ancestor(of: find.text(en.t('ref.nickPhoto')), matching: find.byType(Row)).first;
+    await tester.ensureVisible(row);
+    await tester.tap(find.descendant(of: row, matching: find.text(en.t('m.ref.choosePhoto'))));
+    await tester.pumpAndSettle();
+
+    expect(b.uploads.single.files.single.value.contentType.toString(), 'image/jpeg');
+    expect(b.calls.firstWhere((x) => x.startsWith('POST /files')), 'POST /files');
+    expect(b.bodies['PUT /referrer/profile'], {'nickPhotoFileId': 70}, reason: 'only the picture changes');
+    expect(find.text(en.t('ref.photoSaved')), findsOneWidget);
   });
 
   testWidgets('commissions: overdue banner; proof upload', (tester) async {
