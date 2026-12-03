@@ -12,6 +12,7 @@ import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
+import '../../core/realtime.dart';
 import '../../core/theme/app_theme.dart';
 import '../candidate/cv_links.dart';
 import '../chat/chat_screen.dart' show chatWritable;
@@ -26,6 +27,20 @@ class RequestDetailController extends AutoDisposeFamilyAsyncNotifier<RequestView
   @override
   Future<RequestView> build(int id) async {
     final api = ref.watch(apiProvider);
+    // live: the referrer's first message opens the chat here without a pull-to-refresh; after a dropped
+    // connection, fetch what changed meanwhile
+    final rt = ref.watch(realtimeProvider);
+    final subs = [
+      rt.chat.where((m) => m.requestId == id).listen((_) {
+        if (state.valueOrNull?.chatStarted == false) reload();
+      }),
+      rt.reconnected.listen((_) => reload()),
+    ];
+    ref.onDispose(() {
+      for (final s in subs) {
+        s.cancel();
+      }
+    });
     final r = await api.getRequest(id);
     // one account can be on both sides: the request says which side I am on
     if (r.viewedAsReferrer && r.status == RequestStatus.requested) {

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api/models.dart';
@@ -17,11 +17,29 @@ export 'stomp.dart';
 /// chat messages (new, edited, deleted), read receipts, "typing…" and notifications.
 /// Connects while signed in and reconnects with backoff; after a reconnect [reconnected] fires so screens can
 /// fetch what they missed. Screens also refresh on their own now and then, so nothing depends on it.
+///
+/// Phones drop idle sockets without telling the app (screen off, app in the background, Wi-Fi / mobile data
+/// switch). So the server sends a heart-beat every 10s, a socket that stays silent for [staleAfter] is replaced,
+/// and coming back to the app ([checkNow]) reconnects at once instead of waiting for the backoff.
 class Realtime {
-  Realtime({required Future<String?> Function(bool fresh) token, Future<WebSocket> Function(String url)? connect, bool enabled = true})
-    : _token = token,
-      _connect = connect ?? WebSocket.connect,
-      _enabled = enabled;
+  Realtime({
+    required Future<String?> Function(bool fresh) token,
+    Future<WebSocket> Function(String url)? connect,
+    bool enabled = true,
+    this.staleAfter = const Duration(seconds: 25),
+    this.checkEvery = const Duration(seconds: 5),
+    DateTime Function()? now,
+  }) : _token = token,
+       _connect = connect ?? WebSocket.connect,
+       _enabled = enabled,
+       _now = now ?? DateTime.now;
+
+  /// No frame (not even a heart-beat) for this long means the socket is dead: 2.5 missed beats.
+  final Duration staleAfter;
+
+  /// How often a connected socket is checked for silence.
+  final Duration checkEvery;
+  final DateTime Function() _now;
 
   final Future<String?> Function(bool fresh) _token;
   final Future<WebSocket> Function(String url) _connect;
@@ -50,8 +68,9 @@ class Realtime {
 
   WebSocket? _ws;
   StreamSubscription<dynamic>? _sub;
-  Timer? _timer;
-  bool _wanted = false, _connected = false, _everConnected = false, _disposed = false;
+  Timer? _timer, _watchdog;
+  DateTime _lastSeen = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _wanted = false, _connected = false, _everConnected = false, _disposed = false, _opening = false;
   int _retry = 0;
 
   bool get connected => _connected;
@@ -64,13 +83,33 @@ class Realtime {
 
   void stop() {
     _wanted = false;
-    _connected = false;
     _everConnected = false;
     _retry = 0;
     _timer?.cancel();
+    _drop();
+  }
+
+  /// The app came back to the foreground (or the network returned): a socket that died meanwhile is replaced
+  /// right away. Nothing happens while the connection is alive or still being opened.
+  void checkNow() {
+    if (!_wanted || _disposed || _opening) return;
+    if (_ws != null && !_connected) return; // still connecting
+    if (_connected && _now().difference(_lastSeen) <= staleAfter) return; // alive
+    _timer?.cancel();
+    _drop();
+    _open();
+  }
+
+  /// Forget the current socket without waiting for its close handshake (a dead socket may never answer).
+  void _drop() {
+    _watchdog?.cancel();
+    _watchdog = null;
+    _connected = false;
     _sub?.cancel();
-    _ws?.close();
+    _sub = null;
+    final ws = _ws;
     _ws = null;
+    ws?.close().ignore();
   }
 
   void dispose() {
@@ -91,24 +130,32 @@ class Realtime {
   }
 
   Future<void> _open() async {
+    if (_opening || _ws != null) return;
+    _opening = true;
     try {
       // the first connect uses the current token; reconnects get a fresh one (the old one may have expired)
       final token = await _token(_everConnected || _retry > 0);
       if (token == null || !_wanted) return;
       final ws = await _connect(AppConfig.wsUrl);
-      if (!_wanted) {
+      if (!_wanted || _ws != null) {
         await ws.close();
         return;
       }
       _ws = ws;
+      _lastSeen = _now();
       _sub = ws.listen((data) => _onData(ws, '$data'), onDone: () => _onClose(ws), onError: (_) => _onClose(ws), cancelOnError: true);
-      ws.add(stompFrame('CONNECT', {'accept-version': '1.2', 'host': Uri.parse(AppConfig.wsUrl).host, 'heart-beat': '0,0', 'Authorization': 'Bearer $token'}));
+      // ask the server for a heart-beat every 10s (we send none: a backgrounded app can't keep a timer going)
+      ws.add(stompFrame('CONNECT', {'accept-version': '1.2', 'host': Uri.parse(AppConfig.wsUrl).host, 'heart-beat': '0,10000', 'Authorization': 'Bearer $token'}));
     } catch (_) {
       _scheduleRetry();
+    } finally {
+      _opening = false;
     }
   }
 
   void _onData(WebSocket ws, String data) {
+    if (!identical(_ws, ws)) return;
+    _lastSeen = _now();
     for (final raw in data.split('\u0000')) {
       final f = parseStompFrame(raw);
       if (f == null) continue;
@@ -123,6 +170,8 @@ class Realtime {
           ws.add(stompFrame('SUBSCRIBE', {'id': id, 'destination': dest}));
         }
         _connected = true;
+        _watchdog?.cancel();
+        _watchdog = Timer.periodic(checkEvery, (_) => _checkAlive(ws));
         if (_everConnected) _reconnected.add(null);
         _everConnected = true;
       } else if (f.command == 'MESSAGE') {
@@ -150,9 +199,16 @@ class Realtime {
 
   void _onClose(WebSocket ws) {
     if (!identical(_ws, ws)) return;
-    _connected = false;
-    _ws = null;
+    _drop();
     _scheduleRetry();
+  }
+
+  /// Silent for too long: the socket is dead even though nobody closed it. Replace it.
+  void _checkAlive(WebSocket ws) {
+    if (!identical(_ws, ws) || !_connected) return;
+    if (_now().difference(_lastSeen) <= staleAfter) return;
+    _drop();
+    _open();
   }
 
   void _scheduleRetry() {
@@ -190,6 +246,11 @@ final realtimeProvider = Provider<Realtime>((ref) {
       }
     },
   );
+  // back in the app: reconnect at once if the phone dropped the socket while it was in the background
+  if (rt._enabled) {
+    final lifecycle = AppLifecycleListener(onResume: rt.checkNow);
+    ref.onDispose(lifecycle.dispose);
+  }
   ref.listen(meProvider.select((m) => m?.id), (_, id) {
     rt.stop();
     if (id != null) rt.start();

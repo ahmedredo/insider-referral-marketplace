@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,10 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
+import com.insider.referral.chat.ChatService;
 
 import com.insider.referral.security.AuthPrincipal;
 import com.insider.referral.security.JwtService;
@@ -72,6 +77,22 @@ class StompAccessInterceptorTest {
         }
         assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/user/queue/chat", null, null), null))
                 .isInstanceOf(AccessDeniedException.class);   // not connected
+    }
+
+    @Test
+    void onlyAdminsFollowTheAdminChatFeed() {
+        var admin = new UsernamePasswordAuthenticationToken("1", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        var seeker = new UsernamePasswordAuthenticationToken("7", null, List.of(new SimpleGrantedAuthority("ROLE_CANDIDATE")));
+        interceptor.preSend(frame(StompCommand.SUBSCRIBE, ChatService.ADMIN_CHAT_TOPIC, admin, null), null);
+        for (Principal p : new Principal[] {seeker, me}) {
+            assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, ChatService.ADMIN_CHAT_TOPIC, p, null), null))
+                    .isInstanceOf(AccessDeniedException.class);
+        }
+        // exactly that destination: no patterns, even for admins
+        for (String bad : new String[] {"/topic/admin/**", "/topic/admin/*", "/topic/**", "/queue/**"}) {
+            assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, bad, admin, null), null))
+                    .as(bad).isInstanceOf(AccessDeniedException.class);
+        }
     }
 
     @Test
