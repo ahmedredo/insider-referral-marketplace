@@ -1,7 +1,14 @@
 # iPhone layer (branch `iphone`)
 
-`main` is the source of truth for the app on every platform, Sign in with Apple included.
-This branch adds iPhone-only extras on top of it, kept apart so `main` can be merged in at any time:
+`main` is the source of truth for the app on every platform. This branch adds everything iPhone-only on top of it,
+kept apart so `main` can be merged in at any time.
+
+Only on this branch (removed from `main` in ecf09d2): Sign in with Apple in the app (`core/auth/apple_auth.dart`,
+`AppleSignInPlugin` in `ios/Runner/AppDelegate.swift`, the entitlement), and the App Store setup (privacy manifest,
+Release `API_BASE` check, `ITSAppUsesNonExemptEncryption`, iPhone-only device family; see `mobile/README.md`).
+The server's Apple sign-in support stays on `main`, since one server serves every app.
+
+The extras:
 
 | Where | What |
 |---|---|
