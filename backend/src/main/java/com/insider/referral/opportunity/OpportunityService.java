@@ -75,15 +75,16 @@ public class OpportunityService {
     public OpportunityDto create(Long referrerId, CreateOpportunity body) {
         ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
         String jobLink = blankToNull(body.jobLink());
-        String jobId = blankToNull(body.jobExternalId());
         boolean internal = Boolean.TRUE.equals(body.internal());
-        // the job link is optional for every post (internal roles usually have none)
+        // a public role needs its job link (it is also how duplicates are found); internal roles have none
+        if (!internal && jobLink == null) throw ApiException.badRequest("JOB_LINK_REQUIRED", "Add the job link, or mark the role as internal");
+        if (internal) jobLink = null;
         if (body.applicationDeadline() != null && body.applicationDeadline().isBefore(today())) {
             throw ApiException.badRequest("DEADLINE_IN_PAST", "The deadline can't be in the past");
         }
 
-        if (jobLink != null || jobId != null) {
-            opportunities.findOpenDuplicate(me.getCompanyId(), jobLink, jobId).ifPresent(existing -> {
+        if (jobLink != null) {
+            opportunities.findOpenDuplicate(me.getCompanyId(), jobLink).ifPresent(existing -> {
                 throw new ApiException(HttpStatus.CONFLICT, "OPPORTUNITY_EXISTS",
                         "This opportunity already exists — join it as a referrer instead. id=" + existing.getId());
             });
@@ -100,7 +101,6 @@ public class OpportunityService {
         o.setCreatedBy(referrerId);
         o.setTitle(body.title().trim());
         o.setJobLink(jobLink);
-        o.setJobExternalId(jobId);
         o.setFieldId(profession.field().getId());
         o.setSpecializationId(profession.specialization().getId());
         o.setIndustryId(industryId);
@@ -367,7 +367,7 @@ public class OpportunityService {
 
     private OpportunityDto toDto(Opportunity o) {
         return new OpportunityDto(o.getId(), o.getCompanyId(), companyName(o.getCompanyId()), o.getTitle(), o.getJobLink(),
-                o.getJobExternalId(), taxonomy.field(o.getFieldId()), taxonomy.specialization(o.getSpecializationId()),
+                taxonomy.field(o.getFieldId()), taxonomy.specialization(o.getSpecializationId()),
                 taxonomy.industry(o.getIndustryId()),
                 o.getSkills().stream().map(s -> s.getName()).sorted(String.CASE_INSENSITIVE_ORDER).toList(),
                 o.getSeniority(), o.getLocation(), o.getDescription(),

@@ -286,7 +286,6 @@ def s7(admin, ctx):
     expect("referrer uploads the commission transfer", post(f"/referrer/commissions/{com[0]['id']}/proof", t["token"], {"fileId": upload(t["token"])}), 200)
     check("admin is told to confirm the commission", has_notif(admin, "ADMIN_COMMISSION_TO_CONFIRM"))
     expect("admin confirms the commission", post(f"/admin/commissions/{com[0]['id']}/confirm", admin), 200)
-    expect("job seeker rates the referrer", post(f"/requests/{req}/rating", c["token"], {"stars": 5, "comment": "Fast and honest"}), 201)
 
 
 @scenario("8. Via platform: rejection with feedback, then pay the platform, admin confirms and pays out")

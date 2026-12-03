@@ -42,7 +42,6 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
   final _scroll = ScrollController();
   final _title = TextEditingController();
   final _link = TextEditingController();
-  final _jobId = TextEditingController();
   final _location = TextEditingController();
   final _description = TextEditingController();
   final _price = TextEditingController(text: '200');
@@ -82,7 +81,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _link, _jobId, _location, _description, _price, _capacity]) {
+    for (final c in [_title, _link, _location, _description, _price, _capacity]) {
       c.dispose();
     }
     _scroll.dispose();
@@ -107,7 +106,6 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
             CreateOpportunity(
               title: _title.text.trim(),
               jobLink: _internal ? null : _blank(_link), // internal roles have no job link (field hidden)
-              jobExternalId: _blank(_jobId),
               internal: _internal,
               specialization: _profession.specialization!,
               industry: _industry,
@@ -127,7 +125,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
       ref
         ..invalidate(myOffersProvider)
         ..invalidate(opportunityFeedProvider);
-      for (final c in [_title, _link, _jobId, _location, _description]) {
+      for (final c in [_title, _link, _location, _description]) {
         c.clear();
       }
       setState(() {
@@ -207,35 +205,30 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               onChanged: (v) => setState(() => _internal = v),
               title: Text(t.t('post.internal')),
             ),
-            const SizedBox(height: 8),
-            TitleWithInfo(t.t('m.post.dedupTitle'), info: t.t('post.dedupHint'), style: theme.textTheme.titleSmall),
-            // the job link is optional; internal roles don't have one, so the field is hidden for them
+            // a public role needs its job link; internal roles don't have one, so the field is hidden for them
             if (!_internal) ...[
+              const SizedBox(height: 8),
               TextFormField(
                 controller: _link,
                 keyboardType: TextInputType.url,
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
-                  labelText: '${t.t('post.jobLink')} (${t.t('common.optional')})',
+                  labelText: t.t('post.jobLink'),
                   hintText: 'https://',
+                  helperText: t.t('post.dedupHint'),
+                  helperMaxLines: 2,
                   errorText: fieldError(_error, 'jobLink', t),
                 ),
                 validator: (v) {
                   final s = (v ?? '').trim();
-                  if (s.isEmpty) return null;
+                  if (s.isEmpty) return t.t('m.val.required');
                   return RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
                 },
                 textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 12),
             ],
-            TextFormField(
-              controller: _jobId,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(labelText: '${t.t('post.jobId')} (${t.t('common.optional')})'),
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 4),
             InkWell(
               onTap: () async {
                 final v = await pickProfession(context, ref, allowField: false, selected: _profession);
@@ -250,8 +243,6 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               child: InputDecorator(
                 decoration: InputDecoration(
                   labelText: t.t('tx.profession'),
-                  helperText: t.t('tx.professionHint'),
-                  helperMaxLines: 2,
                   errorText: _professionMissing ? t.t('tx.professionRequired') : null,
                   suffixIcon: const Icon(Icons.arrow_drop_down),
                 ),
@@ -264,7 +255,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
             ),
             const SizedBox(height: 12),
             picker(
-              t.t('tx.industry'),
+              '${t.t('tx.industry')} (${t.t('common.optional')})',
               _industry == null ? t.t('tx.chooseIndustry') : (tx?.industryName(_industry) ?? _industry!),
               () async {
                 final v = await pickIndustry(context, ref, selected: _industry, anyLabel: t.t('tx.chooseIndustry'));

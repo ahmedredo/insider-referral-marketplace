@@ -19,7 +19,6 @@ public class Opportunity {
     private Long createdBy;
     private String title;
     private String jobLink;
-    private String jobExternalId;
     /** Profession: the specialization, and its field (kept here so "all Engineering" is one indexed filter). */
     private Long fieldId;
     private Long specializationId;

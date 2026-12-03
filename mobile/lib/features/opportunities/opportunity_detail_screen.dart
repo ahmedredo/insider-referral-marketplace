@@ -134,7 +134,7 @@ class _JobCard extends ConsumerWidget {
             OpportunityBadges(o, showStatus: true),
             if (o.skills.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text(t.t('tx.skills'), style: theme.textTheme.titleSmall),
+              Text(t.t('post.requirements'), style: theme.textTheme.titleSmall),
               const SizedBox(height: 4),
               // a skill opens the jobs that ask for it
               Wrap(
@@ -163,10 +163,6 @@ class _JobCard extends ConsumerWidget {
                   Expanded(child: Text(o.location!)),
                 ],
               ),
-            ],
-            if ((o.jobExternalId ?? '').isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Ltr('#${o.jobExternalId}', style: theme.textTheme.bodySmall),
             ],
             if ((o.description ?? '').isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -258,25 +254,6 @@ class ReferrerOfferCard extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(t.t('opp.track', {'referred': t.number(stats.referralsSent), 'interviews': t.number(stats.reachedInterview)})),
-            const SizedBox(height: 2),
-            Semantics(
-              label: stats.averageRating == null
-                  ? t.t('opp.noRating')
-                  : t.t('m.opp.ratingA11y', {'stars': stats.averageRating!.toStringAsFixed(1), 'n': stats.ratingCount}),
-              excludeSemantics: true,
-              child: Row(
-                children: [
-                  Icon(Icons.star_rounded, size: 18, color: stats.averageRating == null ? theme.disabledColor : context.colors.star),
-                  const SizedBox(width: 4),
-                  Text(
-                    stats.averageRating == null
-                        ? t.t('opp.noRating')
-                        : '${t.number(double.parse(stats.averageRating!.toStringAsFixed(1)))} (${t.number(stats.ratingCount)})',
-                  ),
-                ],
-              ),
-            ),
-            for (final rv in r.recentReviews.take(2)) ...[const SizedBox(height: 8), _Review(rv)],
             if (stats.avgResponseMinutes != null) ...[
               const SizedBox(height: 8),
               Text(t.t('opp.responseTime', {'t': responseTime(stats.avgResponseMinutes!, t)}), style: theme.textTheme.bodySmall),
@@ -309,35 +286,6 @@ class ReferrerOfferCard extends ConsumerWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Review extends ConsumerWidget {
-  const _Review(this.rv);
-
-  final Review rv;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        border: BorderDirectional(start: BorderSide(color: theme.colorScheme.outlineVariant, width: 3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            label: t.t('m.opp.starsA11y', {'n': rv.stars}),
-            excludeSemantics: true,
-            child: Text('★' * rv.stars.clamp(0, 5), style: TextStyle(color: context.colors.star)),
-          ),
-          if ((rv.comment ?? '').isNotEmpty) Text(rv.comment!, textDirection: textDirOf(rv.comment!), style: theme.textTheme.bodySmall),
-        ],
       ),
     );
   }

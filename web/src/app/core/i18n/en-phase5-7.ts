@@ -77,11 +77,6 @@ export const EN_5_7: Record<string, string> = {
   'report.status.ACTION_TAKEN': 'Action taken',
   'report.byRole': 'Reported by the {role}',
 
-  'rate.titleReferrer': 'Rate your referrer',
-  'rate.titleCandidate': 'Rate the candidate',
-  'rate.thanks': 'Thanks for your rating.',
-  'rate.comment': 'A few words (optional)',
-  'rate.adminOnly': 'Only the platform team sees this rating.',
 
   'comm.title': 'Commissions',
   'comm.text': 'With direct payouts, the candidate pays you and you send the platform its share. Upload the transfer proof here.',

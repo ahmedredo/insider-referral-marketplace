@@ -43,8 +43,6 @@
  "m.opp.anyLocation": "Any location",
  "m.opp.clearFilters": "Clear filters",
  "m.opp.noReferrers": "No employees are offering referrals for this opportunity yet.",
- "m.opp.ratingA11y": "Rated {stars} out of 5, {n} ratings",
- "m.opp.starsA11y": "{n} out of 5 stars",
  "m.dur.minutes": "{n} min",
  "m.dur.hours": "{n} h",
  "m.dur.days": "{n} days",
@@ -83,7 +81,6 @@
  "m.val.url": "The link must start with https://",
  "m.post.capacityShort": "Candidates",
  "m.post.joinInstead": "Join it instead of posting",
- "m.post.dedupTitle": "Job link or ID",
  "m.post.submit": "Post opportunity",
  "m.post.joinText": "This opportunity is at your company. Set your price and how many candidates you will accept.",
  "m.offers.empty": "No offers yet. Post an opportunity at your company.",
@@ -139,7 +136,6 @@
  "m.chat.placeholder": "Write a message…",
  "m.chat.deleteQuestion": "The other person will see that a message was deleted.",
  "m.cand.photoHint": "Shown on your requests",
- "m.rate.stars": "{n} of 5 stars",
  "m.auth.apple": "Continue with Apple",
  "m.auth.appleOrGoogle": "No password needed.",
  "m.auth.devApple.continue": "Continue with Apple (dev)",
@@ -174,7 +170,6 @@
  "m.theme.auto": "Auto",
  "m.stats.referred": "Referred",
  "m.stats.interviews": "Interviews",
- "m.stats.rating": "Rating",
  "m.payout.direct": "Direct · {pct}%",
  "m.payout.platform": "Via us · {pct}%",
  "m.payout.net": "On {price} EGP you get {net} EGP",
@@ -185,7 +180,6 @@
  "cand.realNameHint": "As on LinkedIn",
  "ref.realNameHint": "As on LinkedIn, even when anonymous",
  "post.internalHint": "Not posted publicly? No link needed.",
- "tx.professionHint": "Not listed? Pick “Other”.",
  "tx.skillsHint": "Up to 15",
  "company.hint": "Must match your LinkedIn",
  "verify.changeNote": "Changing these starts a new check.",
@@ -197,5 +191,6 @@
  "signup.googleWhy": "No password to remember.",
  "auth.googleOnly": "No password needed.",
  "capacity.TOTAL.hint": "Closes after {n} accepted.",
- "capacity.AT_A_TIME.hint": "A spot opens each time you refer someone."
+ "capacity.AT_A_TIME.hint": "A spot opens each time you refer someone.",
+ "post.requirementsHint": "Skills the candidate needs · up to 15"
 }

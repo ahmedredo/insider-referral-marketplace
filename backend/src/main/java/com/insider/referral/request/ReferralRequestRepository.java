@@ -92,10 +92,4 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
             where r.referrer_id = :referrerId
             """, nativeQuery = true)
     ReferrerStatsRow referrerStats(Long referrerId);
-
-    @Query(value = "select avg(stars) from ratings where to_user = :userId", nativeQuery = true)
-    Double averageRating(Long userId);
-
-    @Query(value = "select count(*) from ratings where to_user = :userId", nativeQuery = true)
-    long ratingCount(Long userId);
 }

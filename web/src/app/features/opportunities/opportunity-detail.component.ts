@@ -35,7 +35,6 @@ import { LinkedinState } from '../../core/api.models';
             @if (o.seniority) { <span class="badge" data-tone="muted">{{ 'seniority.' + o.seniority | t }}</span> }
             @if (o.location) { <span class="muted">{{ o.location }}</span> }
             @if (o.jobLink) { <a [href]="o.jobLink" target="_blank" rel="noopener">{{ 'opp.jobLink' | t }} ↗</a> }
-            @if (o.jobExternalId) { <span class="muted">#{{ o.jobExternalId }}</span> }
           </div>
           <div class="row small">
             @if (o.internal) { <span class="badge" data-tone="info">{{ 'opp.internal' | t }}</span> }
@@ -54,7 +53,7 @@ import { LinkedinState } from '../../core/api.models';
           }
           @if (o.skills.length) {
             <div class="row small" style="gap:.35rem">
-              <span class="muted">{{ 'tx.skills' | t }}:</span>
+              <span class="muted">{{ 'post.requirements' | t }}:</span>
               @for (s of o.skills; track s) {
                 <a class="badge" data-tone="muted" [routerLink]="['/opportunities']" [queryParams]="{ skill: s }">{{ s }}</a>
               }
@@ -97,11 +96,6 @@ import { LinkedinState } from '../../core/api.models';
                 @if (c.referrer.linkedinUrl) { <a [href]="c.referrer.linkedinUrl" target="_blank" rel="noopener">LinkedIn ↗</a> }
               </div>
               <app-track [stats]="c.referrer.stats" />
-              @for (rv of (c.referrer.recentReviews ?? []).slice(0, 2); track $index) {
-                <blockquote class="small user-text" style="margin:0;padding-inline-start:.6rem;border-inline-start:3px solid var(--line)">
-                  <span class="stars">{{ '★'.repeat(rv.stars) }}</span> “{{ rv.comment }}”
-                </blockquote>
-              }
               @if (c.referrer.stats.avgResponseMinutes != null) {
                 <span class="muted small">{{ 'opp.responseTime' | t: { t: duration(c.referrer.stats.avgResponseMinutes) } }}</span>
               }

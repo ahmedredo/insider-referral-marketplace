@@ -35,22 +35,18 @@ import { Toast } from '../../shared/shared';
         <label>{{ 'post.jobTitle' | t }} <input formControlName="title"></label>
         <label class="inline"><input type="checkbox" formControlName="internal" (change)="syncLink()"> {{ 'post.internal' | t }}</label>
         <span class="muted small">{{ 'post.internalHint' | t }}</span>
-        <div class="row">
-          @if (!form.controls.internal.value) {
-            <label style="flex:2">{{ 'post.jobLink' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
-              <input formControlName="jobLink" type="url" dir="ltr" placeholder="https://"></label>
-          }
-          <label style="flex:1">{{ 'post.jobId' | t }} <input formControlName="jobExternalId" dir="ltr"></label>
-        </div>
-        <span class="muted small">{{ 'post.dedupHint' | t }}</span>
+        @if (!form.controls.internal.value) {
+          <label>{{ 'post.jobLink' | t }}
+            <input formControlName="jobLink" type="url" dir="ltr" placeholder="https://"></label>
+          <span class="muted small">{{ 'post.dedupHint' | t }}</span>
+        }
         <div class="row">
           <div class="stack" style="flex:2;gap:.35rem;min-width:240px">
             <span class="field-label">{{ 'tx.profession' | t }}</span>
             <app-profession-picker [value]="profession()" (valueChange)="profession.set($event)" [allowField]="false"
                                    placeholder="tx.professionPlaceholder" />
-            <span class="hint">{{ 'tx.professionHint' | t }}</span>
           </div>
-          <label style="flex:1;min-width:200px">{{ 'tx.industry' | t }}
+          <label style="flex:1;min-width:200px">{{ 'tx.industry' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
             <select formControlName="industry">
               <option value="">{{ 'tx.chooseIndustry' | t }}</option>
               @for (i of tx.industries(); track i.code) { <option [value]="i.code">{{ i.name }}</option> }
@@ -58,9 +54,9 @@ import { Toast } from '../../shared/shared';
           </label>
         </div>
         <div class="stack" style="gap:.35rem">
-          <span class="field-label">{{ 'tx.skills' | t }} <span class="muted small">({{ 'common.optional' | t }})</span></span>
+          <span class="field-label">{{ 'post.requirements' | t }} <span class="muted small">({{ 'common.optional' | t }})</span></span>
           <app-skills-input [value]="skills()" (valueChange)="skills.set($event)" [specialization]="profession()?.specialization" />
-          <span class="hint">{{ 'tx.skillsHint' | t }}</span>
+          <span class="hint">{{ 'post.requirementsHint' | t }}</span>
         </div>
         <div class="row">
           <label>{{ 'post.seniority' | t }}
@@ -120,9 +116,8 @@ export class PostOpportunityComponent implements OnInit {
   form = inject(FormBuilder).nonNullable.group({
     title: ['', Validators.required],
     internal: [false],
-    jobLink: ['', [Validators.pattern(/^https?:\/\/.+/)]],
-    jobExternalId: [''],
-    industry: ['', Validators.required],
+    jobLink: ['', [Validators.required, Validators.pattern(/^https?:\/\/.+/)]],
+    industry: [''],
     seniority: [''],
     location: [''],
     description: [''],
@@ -146,7 +141,7 @@ export class PostOpportunityComponent implements OnInit {
     this.loadPreview();
   }
 
-  /** Internal roles hide the job link; a disabled control doesn't block the form with a half-typed link. */
+  /** Public roles need their job link; internal roles hide it (a disabled control isn't validated). */
   syncLink() {
     const link = this.form.controls.jobLink;
     if (this.form.controls.internal.value) link.disable(); else link.enable();
@@ -170,7 +165,7 @@ export class PostOpportunityComponent implements OnInit {
       title: v.title, specialization: this.profession()!.specialization!, industry: v.industry || undefined, skills: this.skills(),
       capacity: v.capacity, capacityMode: v.capacityMode, price: v.price || undefined,
       // internal roles have no job link (the field is hidden)
-      jobLink: (!v.internal && v.jobLink) || undefined, jobExternalId: v.jobExternalId || undefined, seniority: v.seniority || undefined,
+      jobLink: (!v.internal && v.jobLink) || undefined, seniority: v.seniority || undefined,
       location: v.location || undefined, description: v.description || undefined,
       internal: v.internal, employmentType: v.employmentType || undefined, workMode: v.workMode || undefined,
       applicationDeadline: v.applicationDeadline || undefined,

@@ -254,18 +254,9 @@ Future<void> main(List<String> args) async {
   await c1.markAllNotificationsRead();
   s.check(await c1.unreadCount() == 0, 'mark all read -> 0 unread');
 
-  // report a problem and the rating, once it ended
+  // report a problem
   final report = await c1.createReport(r1.id, ReportReason.other, 'Smoke test report, please ignore');
   s.check(report.status == ReportStatus.open, 'job seeker reports a problem');
-  final ended = (await c1.getRequest(r1.id)).status;
-  if (ended == RequestStatus.completed || ended == RequestStatus.notSelected) {
-    await s.expectStatus(() => c1.myRating(r1.id), 404, 'no rating yet');
-    s.check((await c1.rate(r1.id, 5, comment: 'Quick and kind')).stars == 5, 'job seeker rates the referrer');
-    s.check((await c1.myRating(r1.id)).stars == 5, 'the rating is saved');
-    s.check((await a.rate(r1.id, 4)).stars == 4, 'referrer rates the job seeker');
-  } else {
-    stdout.writeln('      (request is ${ended.wire}: rating needs COMPLETED or NOT_SELECTED, skipped)');
-  }
 
   s.done();
 }

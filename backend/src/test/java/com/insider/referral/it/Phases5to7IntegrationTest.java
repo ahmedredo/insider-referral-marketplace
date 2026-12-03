@@ -35,7 +35,7 @@ import com.insider.referral.payment.PaymentService;
 /**
  * Phases 5-7 end-to-end over HTTP on real PostgreSQL: chat + masking + attachments, proofs,
  * Direct and Via-platform payments, commission dues (and the accept block when overdue),
- * reports + admin resolution, blocking (blacklist, refunds, login refused) and ratings.
+ * reports + admin resolution, blocking (blacklist, refunds, login refused).
  */
 @SpringBootTest(properties = {"app.accounts.auto-approve=true",
         "app.admin.username=admin_test.local",
@@ -56,7 +56,7 @@ class Phases5to7IntegrationTest {
     record User(String token, String username, String linkedin) {}
 
     @Test
-    void chatPaymentsReportsBlockingRatings() throws Exception {
+    void chatPaymentsReportsBlocking() throws Exception {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
         String admin = login("admin_test.local", "admin-pass-123");
 
@@ -157,17 +157,6 @@ class Phases5to7IntegrationTest {
         get(cand.token, "/api/v1/files/" + commissionProof + "/download-url").andExpect(status().isForbidden());
         post(direct.token, "/api/v1/requests/" + req2 + "/accept", Map.of()).andExpect(jsonPath("$.status").value("ACCEPTED"));
         put(admin, "/api/v1/admin/settings", Map.of("payment.commissionOverdueDays", "7")).andExpect(status().isOk());
-
-        // ------------------------------------------------ ratings
-        post(cand.token, "/api/v1/requests/" + req + "/rating", Map.of("stars", 5, "comment", "Honest review, fast"))
-                .andExpect(status().isCreated());
-        post(cand.token, "/api/v1/requests/" + req + "/rating", Map.of("stars", 4))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ALREADY_RATED"));
-        JsonNode cards = body(get(null, "/api/v1/opportunities/" + opp + "/offers"));
-        boolean rated = false;
-        for (JsonNode c : cards) if (c.get("referrer").get("stats").path("averageRating").asDouble() == 5.0) rated = true;
-        assertThat(rated).isTrue();
-        assertThat(cards.toString()).contains("Honest review, fast");                      // public review on the card
 
         // Admin message into the request chat: visible to both parties as the platform, even after completion.
         post(admin, "/api/v1/requests/" + req + "/chat", Map.of("body", "Platform here: all good, closing the case."))

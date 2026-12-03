@@ -334,7 +334,7 @@ class Api {
 
   Future<Payment> _payment(Future<Response<dynamic>> r) => _call(r, (d) => Payment.fromJson(_j(d)));
 
-  // ---- reports & ratings
+  // ---- reports
   Future<Report> createReport(int requestId, ReportReason reason, String description, {List<int> attachmentFileIds = const []}) => _call(
     _dio.post(
       '$_b/requests/$requestId/reports',
@@ -344,9 +344,6 @@ class Api {
   );
   Future<Report> disputeInterview(int requestId, {String? description}) =>
       _call(_dio.post('$_b/requests/$requestId/interview/dispute', data: _q({'description': description})), (d) => Report.fromJson(_j(d)));
-  Future<Rating> myRating(int requestId) => _call(_dio.get('$_b/requests/$requestId/rating'), (d) => Rating.fromJson(_j(d)));
-  Future<Rating> rate(int requestId, int stars, {String? comment}) =>
-      _call(_dio.post('$_b/requests/$requestId/rating', data: _q({'stars': stars, 'comment': comment})), (d) => Rating.fromJson(_j(d)));
 }
 
 /// Request option: never answer a 401 on this call with a token refresh.

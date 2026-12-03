@@ -1,10 +1,9 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, ViewChild, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { Api } from '../../core/api.service';
-import { HistoryEntry, Rating, RejectionReason, ReportReason, RequestStatus, RequestView } from '../../core/api.models';
+import { HistoryEntry, RejectionReason, ReportReason, RequestStatus, RequestView } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { ReferrerNamePipe, StatusBadgeComponent, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
@@ -25,8 +24,6 @@ import { AvatarComponent } from '../../shared/avatar.component';
   styles: [`
     .layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
     @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
-    .stars button { font-size: 1.6rem; background: none; border: 0; padding: 0 .1rem; color: var(--line-strong); }
-    .stars button.on { color: var(--star); }
   `],
   template: `
     <main class="container stack">
@@ -120,24 +117,6 @@ import { AvatarComponent } from '../../shared/avatar.component';
 
             @if (showPayment()) {
               <app-payment-panel [requestId]="r.id" [role]="role!" (changed)="reload()" />
-            }
-
-            @if (canRate()) {
-              <section class="card stack">
-                <h3>{{ (isCandidate ? 'rate.titleReferrer' : 'rate.titleCandidate') | t }}</h3>
-                @if (myRating(); as mr) {
-                  <div class="stars">@for (s of [1,2,3,4,5]; track s) { <button type="button" [class.on]="s <= mr.stars" disabled>★</button> }</div>
-                  @if (mr.comment) { <p class="user-text">{{ mr.comment }}</p> }
-                  <span class="muted small">{{ 'rate.thanks' | t }}</span>
-                } @else {
-                  <div class="stars">
-                    @for (s of [1,2,3,4,5]; track s) { <button type="button" [class.on]="s <= stars()" (click)="stars.set(s)">★</button> }
-                  </div>
-                  <textarea [(ngModel)]="ratingComment" name="rc" maxlength="2000" [placeholder]="'rate.comment' | t"></textarea>
-                  @if (!isCandidate) { <span class="muted small">{{ 'rate.adminOnly' | t }}</span> }
-                  <div><button (click)="rate()" [disabled]="stars() === 0">{{ 'common.submit' | t }}</button></div>
-                }
-              </section>
             }
 
             <section class="card stack">
@@ -273,9 +252,6 @@ export class RequestDetailComponent implements OnInit {
   reportReason: ReportReason = 'FAKE_PROFILE';
   reportText = '';
   disputeText = '';
-  myRating = signal<Rating | null>(null);
-  stars = signal(0);
-  ratingComment = '';
   private referralFile: File | null = null;
   private reportFiles: File[] = [];
 
@@ -286,7 +262,6 @@ export class RequestDetailComponent implements OnInit {
     const r = this.req();
     return !!r && PAYMENT_STAGE.includes(r.status) && !r.interviewConfirmDeadline;
   });
-  canRate = computed(() => !this.isAdmin && ['COMPLETED', 'NOT_SELECTED'].includes(this.req()?.status ?? ''));
 
   closedReason = computed(() => {
     const r = this.req();
@@ -314,9 +289,6 @@ export class RequestDetailComponent implements OnInit {
   private apply(r: RequestView) {
     this.req.set(r);
     if (!this.reportReasons.includes(this.reportReason)) this.reportReason = this.reportReasons[0];
-    if (this.canRate() && !this.myRating()) {
-      this.api.myRating(r.id).subscribe({ next: x => this.myRating.set(x), error: (_: HttpErrorResponse) => {} });
-    }
   }
 
   loadHistory() { this.api.history(Number(this.id())).subscribe(h => this.history.set(h)); }
@@ -387,15 +359,6 @@ export class RequestDetailComponent implements OnInit {
         error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); },
       });
     }).catch(e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); });
-  }
-
-  rate() {
-    const r = this.req();
-    if (!r) return;
-    this.api.rate(r.id, this.stars(), this.ratingComment.trim() || undefined).subscribe({
-      next: x => { this.myRating.set(x); this.toast.ok(this.i18n.t('rate.thanks')); },
-      error: e => this.toast.err(this.i18n.error(e)),
-    });
   }
 
   openFile(fileId: number) {

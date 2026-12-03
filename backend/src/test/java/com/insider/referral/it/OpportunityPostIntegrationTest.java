@@ -125,11 +125,13 @@ class OpportunityPostIntegrationTest {
         post(fan, "/api/v1/requests", Map.of("offerId", offer))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DEADLINE_PASSED"));
 
-        // the job link is optional for public roles too
-        JsonNode noLink = body(post(elsewhere, "/api/v1/opportunities",
-                Map.of("title", "Backend Engineer", "specialization", "software-engineering", "capacity", 1)).andExpect(status().isCreated()));
-        assertThat(noLink.get("internal").asBoolean()).isFalse();
-        assertThat(noLink.hasNonNull("jobLink")).isFalse();
+        // a public role needs its job link; an internal one doesn't (and keeps none)
+        post(elsewhere, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "specialization", "software-engineering", "capacity", 1))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("JOB_LINK_REQUIRED"));
+        JsonNode internalPost = body(post(elsewhere, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "specialization",
+                "software-engineering", "capacity", 1, "internal", true, "jobLink", "https://jobs.example.com/x")).andExpect(status().isCreated()));
+        assertThat(internalPost.get("internal").asBoolean()).isTrue();
+        assertThat(internalPost.hasNonNull("jobLink")).isFalse();
     }
 
     // ------------------------------------------------------------------ helpers
