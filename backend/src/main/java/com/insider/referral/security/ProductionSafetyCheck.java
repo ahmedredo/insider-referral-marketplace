@@ -6,14 +6,23 @@ import org.springframework.stereotype.Component;
 /**
  * Refuses to start a production setup (HTTPS cookies on) that still uses the development JWT secret
  * from application.yml: anyone who read the public repository could sign their own admin tokens.
+ * Also refuses simulated Google sign-in (GOOGLE_TEST_MODE) there: anyone could sign in as anyone.
  */
 @Component
 public class ProductionSafetyCheck {
     static final String DEV_SECRET_PREFIX = "dev-only-secret";
 
     public ProductionSafetyCheck(@Value("${app.cookie.secure:false}") boolean secureCookies,
-                                 @Value("${app.jwt.secret}") String jwtSecret) {
+                                 @Value("${app.jwt.secret}") String jwtSecret,
+                                 @Value("${app.google.test-mode:false}") boolean googleTestMode,
+                                 @Value("${app.verification.test-auto-approve:false}") boolean verificationAutoApprove) {
         check(secureCookies, jwtSecret);
+        if (secureCookies && googleTestMode) {
+            throw new IllegalStateException("GOOGLE_TEST_MODE simulates Google sign-in: never turn it on in production");
+        }
+        if (secureCookies && verificationAutoApprove) {
+            throw new IllegalStateException("VERIFICATION_TEST_AUTO_APPROVE skips the LinkedIn and work checks: never turn it on in production");
+        }
     }
 
     static void check(boolean secureCookies, String jwtSecret) {

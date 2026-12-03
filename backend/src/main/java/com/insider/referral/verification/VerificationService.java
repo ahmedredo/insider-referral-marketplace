@@ -66,6 +66,9 @@ public class VerificationService {
     private final AuditService audit;
     private final RateLimiter rateLimiter;
     private final Clock clock;
+    /** Local-network testing only (VERIFICATION_TEST_AUTO_APPROVE): LinkedIn and work checks approve themselves. */
+    private boolean testAutoApprove;
+    private String adminUsername = "admin";
 
     public VerificationService(VerificationRequestRepository repo, ReferrerProfileRepository referrers,
                                UserRepository users, CompanyService companyService, CompanyRepository companies,
@@ -85,6 +88,24 @@ public class VerificationService {
         this.audit = audit;
         this.rateLimiter = rateLimiter;
         this.clock = clock;
+    }
+
+    /**
+     * Test mode for trying the apps on a local network: every LinkedIn and work check is approved the moment it
+     * starts, as the seeded admin, through the normal approve path. Never in production (see ProductionSafetyCheck).
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void testAutoApprove(@org.springframework.beans.factory.annotation.Value("${app.verification.test-auto-approve:false}") boolean on,
+                         @org.springframework.beans.factory.annotation.Value("${app.admin.username:admin}") String adminUsername) {
+        this.testAutoApprove = on;
+        this.adminUsername = adminUsername;
+        if (on) System.out.println("[test] LinkedIn and work checks are AUTO-APPROVED (VERIFICATION_TEST_AUTO_APPROVE)");
+    }
+
+    private void autoApproveForTesting(VerificationRequest v) {
+        if (!testAutoApprove || v.getStatus() != VerificationRequest.Status.PENDING) return;
+        repo.flush();
+        approve(users.findByUsername(adminUsername).map(User::getId).orElse(null), v.getId());
     }
 
     /** Starts (or regenerates) verification. Also used to change company/role: that requires re-verification. */
@@ -124,6 +145,7 @@ public class VerificationService {
         p.setCompanyId(company.getId());
         p.setRoleTitle(v.getRoleTitle());
         p.setVerificationStatus(ReferrerProfile.VerificationStatus.PENDING_VERIFICATION);
+        autoApproveForTesting(v);
         return toDto(v);
     }
 
@@ -208,6 +230,7 @@ public class VerificationService {
         u.setLinkedinStatus(User.LinkedinStatus.PENDING);
         notifications.notifyAdmins(NotificationType.ADMIN_VERIFICATION_TO_REVIEW, Map.of("name", displayName(userId, u),
                 "company", "LinkedIn only", "newCompany", false, "link", "/admin/verifications"));
+        autoApproveForTesting(v);
         return linkedin(userId);
     }
 

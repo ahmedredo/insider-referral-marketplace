@@ -1,0 +1,16 @@
+# Test the mobile app on a real phone on the same Wi-Fi (local network only, never production).
+# Use together with docker-compose.yml, with LAN_IP = this computer's address on the network:
+#   $env:LAN_IP = "192.168.100.2"; docker compose -f docker-compose.yml -f docker-compose.phone.yml up -d --build
+# Then build the app with: flutter build apk --debug --dart-define=API_BASE=http://<LAN_IP>:8080
+services:
+  app:
+    environment:
+      # Google is simulated: the app asks for any email and name instead of opening Google
+      GOOGLE_TEST_MODE: "true"
+      # new accounts are approved right away (no admin review while testing)
+      APP_ACCOUNTS_AUTO_APPROVE: "true"
+      # LinkedIn and company checks approve themselves too (no admin needed)
+      VERIFICATION_TEST_AUTO_APPROVE: "true"
+      # photos and files load on the phone from this computer
+      S3_PUBLIC_ENDPOINT: http://${LAN_IP:?set LAN_IP to this computer's network address}:9000
+      CORS_ORIGINS: http://localhost:4200,http://${LAN_IP}:4200

@@ -18,4 +18,19 @@ class ProductionSafetyCheckTest {
         assertThatCode(() -> ProductionSafetyCheck.check(false, DEV)).doesNotThrowAnyException();
         assertThatCode(() -> ProductionSafetyCheck.check(true, "a-real-random-secret-of-enough-length-0123456789")).doesNotThrowAnyException();
     }
+
+    @Test
+    void productionRefusesSimulatedGoogle() {
+        String real = "a-real-random-secret-of-enough-length-0123456789";
+        assertThatThrownBy(() -> new ProductionSafetyCheck(true, real, true, false)).isInstanceOf(IllegalStateException.class);
+        assertThatCode(() -> new ProductionSafetyCheck(false, DEV, true, false)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void productionRefusesAutoApprovedChecks() {
+        String real = "a-real-random-secret-of-enough-length-0123456789";
+        assertThatThrownBy(() -> new ProductionSafetyCheck(true, real, false, true)).isInstanceOf(IllegalStateException.class);
+        assertThatCode(() -> new ProductionSafetyCheck(true, real, false, false)).doesNotThrowAnyException();
+        assertThatCode(() -> new ProductionSafetyCheck(false, DEV, true, true)).doesNotThrowAnyException();
+    }
 }

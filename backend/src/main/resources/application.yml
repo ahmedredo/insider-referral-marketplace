@@ -71,6 +71,9 @@ app:
       passcode: ${WS_RELAY_PASSCODE:guest}
   google:
     client-id: ${GOOGLE_CLIENT_ID:}                 # OAuth web client id; empty = Google sign-in off
+    test-mode: ${GOOGLE_TEST_MODE:false}             # local-network testing only: simulated Google (any email)
+  verification:
+    test-auto-approve: ${VERIFICATION_TEST_AUTO_APPROVE:false}  # local-network testing only: LinkedIn and work checks approve themselves
   push:
     provider: ${PUSH_PROVIDER:log}                   # log | fcm
     fcm:
