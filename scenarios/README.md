@@ -20,7 +20,7 @@ any failure.
 | 4 | Posting a job | Same job not duplicated; colleagues told; poster not; alerts: technology (whole word), company, role, "role AND company"; a colleague joins with their own price; anonymous referrer shows the nickname only |
 | 5 | Asking for a referral | CV links must be https; not before approval; chosen CV + message reach the referrer; a point is charged; one active request per job; no InstaPay before payment |
 | 6 | Chat | Phone numbers and emails hidden; both sides notified |
-| 7 | Direct payment | Accept, referred (screenshot), interview, payment due with InstaPay number + name, paid with screenshot, confirmed, 20% commission, proof, admin confirms, rating |
+| 7 | Direct payment | Accept, referred (screenshot), interview, payment due with InstaPay number + name, paid with screenshot, confirmed, 20% commission, proof, admin confirms |
 | 8 | Via platform | Rejection needs feedback and the job seeker sees it; pay the platform; admin confirms and pays out (300 − 25% = 225); request completed |
 | 9 | Reports and blocking | Not before accept; admin and the reported person notified; block cuts access, login and sign-up; unblock and notify |
 | 10 | Two roles | One login holds both roles and switches; unverified referrer can't post; admin can't switch |

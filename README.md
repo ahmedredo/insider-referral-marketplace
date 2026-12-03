@@ -129,7 +129,7 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 | `ReferralRequestServiceTest` | one-active-request rule, re-request rules, points charge/refund, capacity, CLEAR, expiry, interview confirmation, rejection feedback, ownership |
 | `PublicReferrerViewTest` | anonymous referrers never expose name / photo / LinkedIn / user id |
 | `ReferralLifecycleIntegrationTest` | HTTP end-to-end: sign-up, LinkedIn verification by admin, dedup, anonymity, full lifecycle, CLEAR refund, authorization |
-| `Phases5to7IntegrationTest` | HTTP end-to-end: chat (masking, attachments, access), proofs, Direct + Via-platform payments, commission dues and the overdue accept-block, interview dispute resolved by admin, report → block (blacklist, cancellations, refunds, login refused), unblock, ratings, admin stats |
+| `Phases5to7IntegrationTest` | HTTP end-to-end: chat (masking, attachments, access), proofs, Direct + Via-platform payments, commission dues and the overdue accept-block, interview dispute resolved by admin, report → block (blacklist, cancellations, refunds, login refused), unblock, admin stats |
 | `ContactMaskerTest` | phones (incl. Arabic digits), emails (incl. "at/dot"), WhatsApp / Telegram / LinkedIn links masked; normal text untouched |
 | `AuthHardeningIntegrationTest` | refresh cookie (HttpOnly, rotation, reuse rejected, logout), mobile token in body, failed logins counted across rollbacks |
 | `NotificationTextsTest` | every notification has text, placeholders are filled, emails escape user text |
@@ -147,7 +147,7 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 | 4 Points + daily reset, state machine, rejection, CLEAR, expiry jobs, history + timeline | ✅ | ✅ | ⏳ |
 | 5 Chat (WebSocket, masking, attachments), proofs | ✅ | ✅ | ⏳ |
 | 6 Payments (Direct / Via platform), commission dues, reminders | ✅ | ✅ | ⏳ |
-| 7 Reports, blocking, ratings, admin users + stats | ✅ | ✅ | ⏳ |
+| 7 Reports, blocking, admin users + stats | ✅ | ✅ | ⏳ |
 | 8 Landing page | — | ✅ (basic) | — |
 
 ## Phases 5–7 in short
@@ -171,8 +171,6 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 - **Blocking**: login refused immediately, tokens revoked, LinkedIn (and Google email, if any) blacklisted. A blocked referrer's
   offers close (pending candidates refunded); a blocked candidate's pending requests become `CANCELLED`
   (new terminal status, no refund). Unblock removes the blacklist entries.
-- **Ratings**: after COMPLETED / NOT_SELECTED; candidate→referrer feeds the public track record,
-  referrer→candidate is admin-only.
 - **Admin**: payments / payouts / commissions queues, reports, user search + block/unblock, blacklist, stats
   (users, opportunities, requests by status, GMV, revenue collected, commission outstanding).
 
