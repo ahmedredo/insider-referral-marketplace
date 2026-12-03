@@ -22,15 +22,22 @@ class ProductionSafetyCheckTest {
     @Test
     void productionRefusesSimulatedGoogle() {
         String real = "a-real-random-secret-of-enough-length-0123456789";
-        assertThatThrownBy(() -> new ProductionSafetyCheck(true, real, true, false)).isInstanceOf(IllegalStateException.class);
-        assertThatCode(() -> new ProductionSafetyCheck(false, DEV, true, false)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> new ProductionSafetyCheck(true, real, true, false, false)).isInstanceOf(IllegalStateException.class);
+        assertThatCode(() -> new ProductionSafetyCheck(false, DEV, true, false, false)).doesNotThrowAnyException();
     }
 
     @Test
     void productionRefusesAutoApprovedChecks() {
         String real = "a-real-random-secret-of-enough-length-0123456789";
-        assertThatThrownBy(() -> new ProductionSafetyCheck(true, real, false, true)).isInstanceOf(IllegalStateException.class);
-        assertThatCode(() -> new ProductionSafetyCheck(true, real, false, false)).doesNotThrowAnyException();
-        assertThatCode(() -> new ProductionSafetyCheck(false, DEV, true, true)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> new ProductionSafetyCheck(true, real, false, true, false)).isInstanceOf(IllegalStateException.class);
+        assertThatCode(() -> new ProductionSafetyCheck(true, real, false, false, false)).doesNotThrowAnyException();
+        assertThatCode(() -> new ProductionSafetyCheck(false, DEV, true, true, false)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void productionRefusesSimulatedApple() {
+        String real = "a-real-random-secret-of-enough-length-0123456789";
+        assertThatThrownBy(() -> new ProductionSafetyCheck(true, real, false, false, true)).isInstanceOf(IllegalStateException.class);
+        assertThatCode(() -> new ProductionSafetyCheck(false, DEV, false, false, true)).doesNotThrowAnyException();
     }
 }

@@ -148,6 +148,7 @@ public class UserAdminService {
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         if (u.getRole() == Role.ADMIN) throw ApiException.forbidden("Admins can't be blocked here");
         if (u.getStatus() == User.Status.BLOCKED) return toDto(u, true);
+        if (u.getStatus() == User.Status.DELETED) throw ApiException.conflict("ACCOUNT_DELETED", "This account was deleted");
         Instant now = Instant.now(clock);
         u.setStatus(User.Status.BLOCKED);
         u.setBlockedAt(now);

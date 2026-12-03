@@ -7,6 +7,8 @@ services:
     environment:
       # Google is simulated: the app asks for any email and name instead of opening Google
       GOOGLE_TEST_MODE: "true"
+      # Sign in with Apple is simulated the same way (iPhone)
+      APPLE_TEST_MODE: "true"
       # new accounts are approved right away (no admin review while testing)
       APP_ACCOUNTS_AUTO_APPROVE: "true"
       # LinkedIn and company checks approve themselves too (no admin needed)

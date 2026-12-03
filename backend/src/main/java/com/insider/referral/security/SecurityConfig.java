@@ -39,6 +39,7 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
                         "/api/v1/auth/google", "/api/v1/auth/google/config",
+                        "/api/v1/auth/apple", "/api/v1/auth/apple/config",
                         "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset", "/api/v1/auth/email/verify").permitAll()
                 .requestMatchers("/actuator/health", "/ws/**").permitAll()
                 // only exists in the test-classpath DevServer (stand-in for signed S3 URLs); 404 in production

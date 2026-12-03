@@ -24,14 +24,16 @@ public class AuthController {
 
     private final AuthService auth;
     private final AccountEmailService accountEmails;
+    private final AccountDeletionService accountDeletion;
     private final boolean secureCookie;
     private final java.time.Duration refreshTtl;
 
-    public AuthController(AuthService auth, AccountEmailService accountEmails,
+    public AuthController(AuthService auth, AccountEmailService accountEmails, AccountDeletionService accountDeletion,
                           @org.springframework.beans.factory.annotation.Value("${app.cookie.secure:false}") boolean secureCookie,
                           @org.springframework.beans.factory.annotation.Value("${app.jwt.refresh-ttl}") java.time.Duration refreshTtl) {
         this.auth = auth;
         this.accountEmails = accountEmails;
+        this.accountDeletion = accountDeletion;
         this.secureCookie = secureCookie;
         this.refreshTtl = refreshTtl;
     }
@@ -57,6 +59,29 @@ public class AuthController {
     @PostMapping("/me/google")
     public MeResponse linkGoogle(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody LinkGoogleRequest body) {
         return auth.linkGoogle(me.id(), me.role(), body.idToken());
+    }
+
+    /** Sign in (or finish signing up) with an Apple identity token: the same body and flow as Google. */
+    @PostMapping("/auth/apple")
+    public TokenResponse apple(@Valid @RequestBody GoogleAuthRequest body, HttpServletRequest req, HttpServletResponse res) {
+        return deliver(auth.apple(body, req.getRemoteAddr()), req, res);
+    }
+
+    /** Whether the "Sign in with Apple" button is shown. */
+    @GetMapping("/auth/apple/config")
+    public AppleConfigResponse appleConfig() {
+        return auth.appleConfig();
+    }
+
+    /**
+     * Delete the signed-in account (and sign out everywhere). 409 ACTIVE_REFERRALS while a referral is under way.
+     */
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAccount(@AuthenticationPrincipal AuthPrincipal me, @Valid @RequestBody(required = false) DeleteAccountRequest body,
+                              HttpServletResponse res) {
+        accountDeletion.delete(me.id(), body == null ? null : body.appleAuthorizationCode());
+        res.addHeader("Set-Cookie", cookie("", java.time.Duration.ZERO));
     }
 
     /** The public OAuth client id for the Google button, or null when Google sign-in is off. */

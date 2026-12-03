@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmailIgnoreCase(String email);
     Optional<User> findByGoogleSub(String googleSub);
+    Optional<User> findByAppleSub(String appleSub);
     /** {@code username} must already be lowercase ({@link Normalizers#username}). */
     Optional<User> findByUsername(String username);
     boolean existsByUsername(String username);

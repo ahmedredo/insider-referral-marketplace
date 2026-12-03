@@ -9,4 +9,7 @@ public interface StorageService {
 
     /** Short-lived signed GET URL (spec 13: CVs are never publicly addressable). */
     String presignedGetUrl(String key, Duration ttl);
+
+    /** Remove an object (account deletion). Missing objects are fine. */
+    default void delete(String key) {}
 }

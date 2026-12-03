@@ -11,7 +11,8 @@ import lombok.Setter;
 @Table(name = "users")
 @Getter @Setter @NoArgsConstructor
 public class User {
-    public enum Status { ACTIVE, BLOCKED }
+    /** DELETED: the person deleted their account; personal data is gone and nobody can sign in to it. */
+    public enum Status { ACTIVE, BLOCKED, DELETED }
     /** Admin review of the account (name, company, photo, LinkedIn). Business actions need APPROVED. */
     public enum Approval { PENDING, APPROVED, REJECTED }
     /**
@@ -33,6 +34,7 @@ public class User {
     private String email;
     private String passwordHash;
     private String googleSub;
+    private String appleSub;
     private String linkedinUrl;
     @Enumerated(EnumType.STRING)
     private LinkedinStatus linkedinStatus = LinkedinStatus.NOT_ADDED;
@@ -44,6 +46,7 @@ public class User {
     private String locale = "en";
     private Instant createdAt;
     private Instant blockedAt;
+    private Instant deletedAt;
 
     @Enumerated(EnumType.STRING)
     private Approval approvalStatus = Approval.PENDING;

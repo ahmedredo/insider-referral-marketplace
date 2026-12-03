@@ -45,6 +45,22 @@ class Api {
   Future<TokenResponse> googleSignIn(String idToken, {GoogleSignUp? signUp}) =>
       _call(_dio.post('$_b/auth/google', data: {'idToken': idToken, ...?signUp?.toJson()}), (d) => TokenResponse.fromJson(_j(d)));
 
+  /// Sign in with Apple: the same flow as [googleSignIn] (APPLE_SIGNUP_REQUIRED for a new account), with Apple's
+  /// identity token.
+  Future<TokenResponse> appleSignIn(String identityToken, {GoogleSignUp? signUp}) =>
+      _call(_dio.post('$_b/auth/apple', data: {'idToken': identityToken, ...?signUp?.toJson()}), (d) => TokenResponse.fromJson(_j(d)));
+
+  /// Whether Sign in with Apple is on; simulated on test servers (any email).
+  Future<({bool enabled, bool simulated})> appleConfig() => _call(
+    _dio.get('$_b/auth/apple/config'),
+    (d) => (enabled: (d as Json)['enabled'] == true, simulated: d['simulated'] == true),
+  );
+
+  /// Deletes the signed-in account for good (409 ACTIVE_REFERRALS while a referral is under way).
+  /// [appleAuthorizationCode]: a fresh code from Apple's sheet, so the server can revoke the Apple tokens too.
+  Future<void> deleteAccount({String? appleAuthorizationCode}) =>
+      _void(_dio.delete('$_b/me', data: {'appleAuthorizationCode': ?appleAuthorizationCode}));
+
   /// A few unused nicknames like "Ginger Cat" (referrers).
   Future<List<String>> nicknameSuggestions() =>
       _call(_dio.get('$_b/referrer/nickname-suggestions'), (d) => [for (final s in d as List) '$s']);

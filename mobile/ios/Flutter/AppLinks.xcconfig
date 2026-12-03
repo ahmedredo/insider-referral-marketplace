@@ -1,9 +1,12 @@
-// Universal links: the website's domain (the host in the backend's WEB_BASE_URL), so the reset-password and
-// confirm-email links in our emails open the app. See mobile/app_links/README.md.
+// Which entitlements the app is signed with.
 //
-// To turn them on: set APP_LINK_HOST, enable "Associated Domains" for the App ID on developer.apple.com,
-// and switch APP_LINK_ENTITLEMENTS to Runner/Runner.entitlements. Until then nothing is signed with it,
-// so device builds keep working with the current provisioning profiles.
+// Runner/Runner.entitlements: Sign in with Apple (enable "Sign in with Apple" for the App ID on
+// developer.apple.com; Xcode's automatic signing does it for you).
+//
+// Universal links: the website's domain (the host in the backend's WEB_BASE_URL), so the reset-password and
+// confirm-email links in our emails open the app. See mobile/app_links/README.md. To turn them on: set
+// APP_LINK_HOST, enable "Associated Domains" for the App ID, and switch RUNNER_ENTITLEMENTS to
+// Runner/RunnerAppLinks.entitlements (Sign in with Apple + associated domains).
 APP_LINK_HOST = app-links.invalid
-APP_LINK_ENTITLEMENTS =
-// APP_LINK_ENTITLEMENTS = Runner/Runner.entitlements
+RUNNER_ENTITLEMENTS = Runner/Runner.entitlements
+// RUNNER_ENTITLEMENTS = Runner/RunnerAppLinks.entitlements

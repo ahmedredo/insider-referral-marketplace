@@ -31,7 +31,7 @@ void main() {
   });
 
   testWidgets('login: Continue with Google signs a known account in; no username or password', (tester) async {
-    final google = FakeGoogle(const GoogleIdentity(idToken: 'tok-sara', email: 'sara@gmail.com', name: 'Sara Ali'));
+    final google = FakeGoogle(const SignInIdentity(idToken: 'tok-sara', email: 'sara@gmail.com', name: 'Sara Ali'));
     Map<dynamic, dynamic>? sent;
     final adapter = FakeAdapter((o) async {
       if (o.path.endsWith('/auth/google')) {
@@ -54,7 +54,7 @@ void main() {
   });
 
   testWidgets('login with a new Google account goes to sign-up, already signed in with Google', (tester) async {
-    final google = FakeGoogle(const GoogleIdentity(idToken: 'tok-new', email: 'new@gmail.com', name: 'New Person'));
+    final google = FakeGoogle(const SignInIdentity(idToken: 'tok-new', email: 'new@gmail.com', name: 'New Person'));
     final adapter = FakeAdapter((o) async {
       if (o.path.endsWith('/auth/google')) return (404, {'code': 'GOOGLE_SIGNUP_REQUIRED', 'message': 'Finish'});
       return (404, null);
@@ -67,7 +67,7 @@ void main() {
   });
 
   testWidgets('sign up to look for a job: choose, Google, about you -> CV links on the profile', (tester) async {
-    final google = FakeGoogle(const GoogleIdentity(idToken: 'tok-new', email: 'mona@gmail.com', name: 'Mona Ali'));
+    final google = FakeGoogle(const SignInIdentity(idToken: 'tok-new', email: 'mona@gmail.com', name: 'Mona Ali'));
     final sent = <Map<dynamic, dynamic>>[];
     final adapter = FakeAdapter((o) async {
       if (o.path.endsWith('/auth/google')) {
@@ -107,7 +107,7 @@ void main() {
   });
 
   testWidgets('sign up to refer: company, role and an anonymous name on one page; the code comes next', (tester) async {
-    final google = FakeGoogle(const GoogleIdentity(idToken: 'tok-ref', email: 'omar@gmail.com', name: 'Omar Hassan'));
+    final google = FakeGoogle(const SignInIdentity(idToken: 'tok-ref', email: 'omar@gmail.com', name: 'Omar Hassan'));
     final sent = <Map<dynamic, dynamic>>[];
     final adapter = FakeAdapter((o) async {
       if (o.path.endsWith('/auth/google')) {
@@ -209,14 +209,14 @@ void main() {
 class FakeGoogle implements GoogleAuth {
   FakeGoogle(this.id);
 
-  final GoogleIdentity? id;
+  final SignInIdentity? id;
   int picks = 0;
 
   @override
   Ref get ref => throw UnimplementedError();
 
   @override
-  Future<GoogleIdentity?> pick(BuildContext context) async {
+  Future<SignInIdentity?> pick(BuildContext context) async {
     picks++;
     return id;
   }

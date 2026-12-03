@@ -147,6 +147,7 @@ export const EN_5_7: Record<string, string> = {
   'opp.status.DELETED': 'Deleted',
 
   'reason.USER_BLOCKED': 'Closed after an account was blocked.',
+  'reason.ACCOUNT_DELETED': 'Closed because the job seeker deleted their account.',
   'reason.INTERVIEW_DISPUTED': 'The candidate disputed the interview claim',
   'reason.INTERVIEW_CONFIRMED_BY_ADMIN': 'Interview confirmed by the platform',
   'reason.CLOSED_BY_ADMIN': 'Closed by the platform',

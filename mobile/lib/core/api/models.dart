@@ -114,6 +114,7 @@ class Me {
     this.emailVerified = true,
     this.hasPassword = true,
     this.googleLinked = false,
+    this.appleLinked = false,
     this.linkedinStatus = LinkedinStatus.notAdded,
   });
 
@@ -145,6 +146,9 @@ class Me {
   final bool hasPassword;
   final bool googleLinked;
 
+  /// Signs in with Apple (deleting the account then revokes the Apple sign-in too).
+  final bool appleLinked;
+
   /// Sign-up step 2.
   final LinkedinStatus linkedinStatus;
 
@@ -167,6 +171,7 @@ class Me {
     emailVerified: j['emailVerified'] != false,
     hasPassword: j['hasPassword'] != false,
     googleLinked: j['googleLinked'] == true,
+    appleLinked: j['appleLinked'] == true,
     linkedinStatus: _enum(LinkedinStatus.values, j['linkedinStatus'], LinkedinStatus.notAdded),
   );
 
@@ -183,6 +188,7 @@ class Me {
     'emailVerified': emailVerified,
     'hasPassword': hasPassword,
     'googleLinked': googleLinked,
+    'appleLinked': appleLinked,
     'linkedinStatus': linkedinStatus.wire,
   });
 

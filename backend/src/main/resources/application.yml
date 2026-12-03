@@ -72,6 +72,14 @@ app:
   google:
     client-id: ${GOOGLE_CLIENT_ID:}                 # OAuth web client id; empty = Google sign-in off
     test-mode: ${GOOGLE_TEST_MODE:false}             # local-network testing only: simulated Google (any email)
+  apple:
+    client-ids: ${APPLE_CLIENT_IDS:}                 # Sign in with Apple audiences, comma separated, the iOS bundle id first
+                                                     # (com.insider.insiderReferral); empty = Sign in with Apple off
+    test-mode: ${APPLE_TEST_MODE:false}              # local-network testing only: simulated Apple (any email)
+    # Optional, to revoke Apple tokens when an account is deleted: the Sign in with Apple key (.p8) from the developer account
+    team-id: ${APPLE_TEAM_ID:}
+    key-id: ${APPLE_KEY_ID:}
+    private-key: ${APPLE_PRIVATE_KEY:}
   verification:
     test-auto-approve: ${VERIFICATION_TEST_AUTO_APPROVE:false}  # local-network testing only: LinkedIn and work checks approve themselves
   push:

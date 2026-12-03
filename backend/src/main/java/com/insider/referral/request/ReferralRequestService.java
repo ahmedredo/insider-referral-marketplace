@@ -476,6 +476,16 @@ public class ReferralRequestService {
     /** Candidate blocked: their pre-referral requests are cancelled (no refund), freeing referrer capacity. */
     @Transactional
     public int cancelForBlockedCandidate(Long candidateId, Long adminId) {
+        return cancelOpenForCandidate(candidateId, Actor.admin(adminId), "USER_BLOCKED");
+    }
+
+    /** Candidate deleted their account: the same as blocked, done by the system. */
+    @Transactional
+    public int cancelForDeletedCandidate(Long candidateId) {
+        return cancelOpenForCandidate(candidateId, Actor.SYSTEM, "ACCOUNT_DELETED");
+    }
+
+    private int cancelOpenForCandidate(Long candidateId, Actor actor, String reason) {
         List<ReferralRequest> list = requests.findByCandidateIdAndStatusIn(candidateId, RequestStatus.PRE_REFERRAL);
         for (ReferralRequest r : list) {
             if (r.getStatus() == RequestStatus.ACCEPTED) {
@@ -483,7 +493,7 @@ public class ReferralRequestService {
                 offer.setAcceptedCount(Math.max(0, offer.getAcceptedCount() - 1));
                 offer.syncCapacityStatus();
             }
-            apply(r, RequestEvent.CANCEL, Actor.admin(adminId), "USER_BLOCKED", null);
+            apply(r, RequestEvent.CANCEL, actor, reason, null);
         }
         return list.size();
     }

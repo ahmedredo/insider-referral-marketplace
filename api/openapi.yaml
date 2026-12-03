@@ -85,6 +85,31 @@ paths:
         '200':
           description: The OAuth client id for the Google button, or null when Google sign-in is off.
           content: { application/json: { schema: { type: object, properties: { clientId: { type: string, nullable: true } } } } }
+  /api/v1/auth/apple:
+    post:
+      tags: [auth]
+      operationId: appleSignIn
+      security: []
+      description: >
+        Sign in with Apple (iOS). Same body and flow as googleSignIn, with the Apple identity token as idToken:
+        404 APPLE_SIGNUP_REQUIRED for a new account until role and fullName are sent (Apple puts no name in the token;
+        the app sends the one Apple gave it the first time). The email may be a private relay address.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GoogleAuthRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/apple/config:
+    get:
+      tags: [auth]
+      operationId: appleConfig
+      security: []
+      responses:
+        '200':
+          description: Whether the Sign in with Apple button is shown; simulated = test server (the app asks for an email).
+          content: { application/json: { schema: { type: object, properties: { enabled: { type: boolean }, simulated: { type: boolean } } } } }
   /api/v1/auth/switch-role:
     post:
       tags: [auth]
@@ -147,6 +172,20 @@ paths:
       operationId: me
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+    delete:
+      tags: [auth]
+      operationId: deleteAccount
+      description: >
+        Delete the signed-in account. Open offers are withdrawn and requests not yet referred are cancelled; the
+        email, names, photos, LinkedIn, CV links, job alerts, notifications and sessions are erased. Refused with
+        409 ACTIVE_REFERRALS while a referral is under way (referred, interview, paid). For an account that signs in
+        with Apple, send a fresh appleAuthorizationCode so the Apple tokens are revoked too.
+      requestBody:
+        required: false
+        content: { application/json: { schema: { type: object, properties: { appleAuthorizationCode: { type: string } } } } }
+      responses:
+        '204': { description: Deleted and signed out everywhere }
+        '409': { $ref: '#/components/responses/Error' }
 
   /api/v1/auth/password/forgot:
     post:
@@ -1040,11 +1079,12 @@ components:
         role: { $ref: '#/components/schemas/Role' }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' }, description: Every role the account holds }
         username: { type: string }
-        email: { type: string, description: Only for Google accounts }
+        email: { type: string, description: Only for Google and Apple accounts }
         linkedinUrl: { type: string }
         emailVerified: { type: boolean, description: Confirmed from the emailed link (or by Google); emails go only to confirmed addresses }
         hasPassword: { type: boolean, description: false for Google accounts that never set a password }
         googleLinked: { type: boolean, description: A Google account is linked (sign in with Google) }
+        appleLinked: { type: boolean, description: An Apple ID is linked (Sign in with Apple) }
         linkedinStatus: { $ref: '#/components/schemas/LinkedinStatus' }
     LinkedinStatus:
       type: string
@@ -1209,7 +1249,7 @@ components:
         userId: { type: integer, format: int64 }
         fullName: { type: string }
         username: { type: string }
-        email: { type: string, description: Only for Google accounts }
+        email: { type: string, description: Only for Google and Apple accounts }
         otp: { type: string }
         linkedinUrl: { type: string }
         companyName: { type: string }
@@ -1517,9 +1557,9 @@ components:
         role: { $ref: '#/components/schemas/Role' }
         fullName: { type: string }
         username: { type: string }
-        email: { type: string, description: Only for Google accounts }
+        email: { type: string, description: Only for Google and Apple accounts }
         linkedinUrl: { type: string }
-        status: { type: string, enum: [ACTIVE, BLOCKED] }
+        status: { type: string, enum: [ACTIVE, BLOCKED, DELETED] }
         createdAt: { type: string, format: date-time }
         blockedAt: { type: string, format: date-time }
         blockedReason: { type: string }

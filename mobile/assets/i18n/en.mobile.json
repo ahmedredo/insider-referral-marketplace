@@ -139,5 +139,19 @@
  "m.chat.placeholder": "Write a message…",
  "m.chat.deleteQuestion": "The other person will see that a message was deleted.",
  "m.cand.photoHint": "Referrers see it on your requests.",
- "m.rate.stars": "{n} of 5 stars"
+ "m.rate.stars": "{n} of 5 stars",
+ "m.auth.apple": "Continue with Apple",
+ "m.auth.appleOrGoogle": "Sign in with your Apple or Google account. No password needed.",
+ "m.auth.devApple.continue": "Continue with Apple (dev)",
+ "m.auth.devApple.note": "Local testing: Apple is simulated, any email works.",
+ "m.auth.devApple.email": "Apple ID email",
+ "m.signup.apple": "Signed in with Apple",
+ "m.signup.appleAs": "Signed in with Apple as {email}",
+ "m.signup.appleOrGoogleWhy": "Continue with your Apple or Google account. We use it to sign you in, so there's no password to remember.",
+ "m.deleteAccount.action": "Delete account",
+ "m.deleteAccount.title": "Delete your account?",
+ "m.deleteAccount.text": "This can't be undone. Your profile, name, photos, email, LinkedIn, CV links, job alerts and notifications are erased, your open offers are withdrawn and requests that weren't referred yet are cancelled. You're signed out on every device.",
+ "m.deleteAccount.inProgress": "Referrals that are already under way (referred, interview or payment) have to be finished or closed first.",
+ "m.deleteAccount.confirm": "Delete my account",
+ "m.deleteAccount.done": "Your account was deleted."
 }

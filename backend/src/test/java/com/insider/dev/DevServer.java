@@ -36,6 +36,7 @@ import com.insider.referral.profile.CandidateProfileRepository;
 import com.insider.referral.profile.ReferrerProfileRepository;
 import com.insider.referral.settings.SettingsService;
 import com.insider.referral.user.BlacklistRepository;
+import com.insider.referral.user.AppleTokenVerifier;
 import com.insider.referral.user.GoogleTokenVerifier;
 import com.insider.referral.user.UserRepository;
 import com.insider.referral.verification.VerificationRequestRepository;
@@ -80,6 +81,16 @@ public class DevServer {
                 public String presignedGetUrl(String key, Duration ttl) {
                     return "/dev-files?key=" + URLEncoder.encode(key, StandardCharsets.UTF_8);
                 }
+
+                @Override
+                public void delete(String key) {
+                    try {
+                        Path p = ROOT.resolve(key).normalize();
+                        if (p.startsWith(ROOT)) Files.deleteIfExists(p);
+                    } catch (IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
             };
         }
 
@@ -96,6 +107,15 @@ public class DevServer {
             if (clientId != null && !clientId.isBlank()) return new GoogleTokenVerifier.Default(clientId);
             System.out.println("[dev] Google sign-in is SIMULATED: the apps ask for an email (set GOOGLE_CLIENT_ID for real Google)");
             return new DevGoogleVerifier();
+        }
+
+        /** Sign in with Apple locally: the real one when APPLE_CLIENT_IDS is set, otherwise simulated (any email). */
+        @Bean
+        @Primary
+        AppleTokenVerifier devApple(@Value("${app.apple.client-ids:}") String clientIds) {
+            boolean simulated = clientIds == null || clientIds.isBlank();
+            if (simulated) System.out.println("[dev] Sign in with Apple is SIMULATED: the apps ask for an email (set APPLE_CLIENT_IDS for real Apple)");
+            return new AppleTokenVerifier.Default(clientIds, simulated);
         }
 
         /** Skips LinkedIn verification locally. Off with env DEV_AUTOVERIFY=false. */

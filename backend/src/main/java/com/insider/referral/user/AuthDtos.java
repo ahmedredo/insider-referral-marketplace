@@ -41,6 +41,18 @@ public final class AuthDtos {
 
     public record GoogleConfigResponse(String clientId) {}
 
+    /**
+     * Sign in with Apple is offered when {@code enabled}. {@code simulated}: a test server without Apple keys
+     * (the apps ask for an email instead of opening Apple's sheet).
+     */
+    public record AppleConfigResponse(boolean enabled, boolean simulated) {}
+
+    /**
+     * Delete the signed-in account. {@code appleAuthorizationCode}: for an account that signs in with Apple, a fresh
+     * code from Apple's sheet, so the server can revoke the app's Apple tokens (optional; ignored otherwise).
+     */
+    public record DeleteAccountRequest(@Size(max = 2048) String appleAuthorizationCode) {}
+
     /** Link a Google account to the signed-in account (same email address). */
     public record LinkGoogleRequest(@NotBlank String idToken) {}
 
@@ -57,17 +69,18 @@ public final class AuthDtos {
      * {@code role} is the role this session acts as; {@code roles} every role the user holds.
      * {@code username} is how admins sign in and how accounts are shown; {@code email} comes from Google.
      * {@code approvalStatus}: the admin review of the account; reason and note are shown when rejected.
-     * The two sign-up steps, each with its own status: {@code emailVerified} (+ {@code googleLinked}) and
+     * The two sign-up steps, each with its own status: {@code emailVerified} (+ {@code googleLinked} / {@code appleLinked}) and
      * {@code linkedinStatus}. Neither waits for the other.
      */
     public record MeResponse(Long id, Role role, java.util.List<Role> roles, String username, String email,
                              String linkedinUrl, User.Approval approvalStatus, String approvalReason, String approvalNote,
                              boolean emailVerified, boolean hasPassword, boolean googleLinked,
-                             User.LinkedinStatus linkedinStatus) {
+                             User.LinkedinStatus linkedinStatus, boolean appleLinked) {
         public static MeResponse of(User u, Role role, java.util.List<Role> roles) {
             return new MeResponse(u.getId(), role, roles, u.getUsername(), u.getEmail(),
                     u.getLinkedinUrl(), u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote(),
-                    u.isEmailVerified(), u.getPasswordHash() != null, u.getGoogleSub() != null, u.getLinkedinStatus());
+                    u.isEmailVerified(), u.getPasswordHash() != null, u.getGoogleSub() != null, u.getLinkedinStatus(),
+                    u.getAppleSub() != null);
         }
     }
 

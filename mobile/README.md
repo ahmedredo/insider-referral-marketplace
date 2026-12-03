@@ -40,7 +40,27 @@ flutter build ios --simulator --debug     # or just build: build/ios/iphonesimul
   `com.insider.insiderReferral`): build with `--dart-define=GOOGLE_IOS_CLIENT_ID=<id>.apps.googleusercontent.com` and
   set its reversed form in `ios/Flutter/Google.xcconfig`. Without it the Google button is hidden on iOS (the dev
   server's simulated Google still shows). The server keeps verifying tokens for the web client id.
+- **Sign in with Apple** (App Store rule 4.8: required because Google sign-in is offered) shows on iPhone when the
+  server has `APPLE_CLIENT_IDS` (the bundle id `com.insider.insiderReferral`). It uses Apple's own sheet through a small
+  native bridge in `ios/Runner/AppDelegate.swift` (no extra package). The dev server simulates it like Google (any
+  email). Turn on the "Sign in with Apple" capability for the App ID; `ios/Runner/Runner.entitlements` already asks for it.
 - Universal links (reset-password / confirm-email): `ios/Flutter/AppLinks.xcconfig`.
+
+### App Store release
+
+```bash
+flutter build ipa --dart-define=API_BASE=https://api.example.com --dart-define=GOOGLE_IOS_CLIENT_ID=<id>.apps.googleusercontent.com
+```
+
+- A Release build stops unless `API_BASE` is HTTPS (`ios/scripts/check_release_config.sh`): the default points at the
+  local dev backend.
+- Already in the project: Sign in with Apple, account deletion (Settings → Delete account, `DELETE /me`), the privacy
+  manifest (`ios/Runner/PrivacyInfo.xcprivacy`: keep it matching the App Privacy answers in App Store Connect),
+  `ITSAppUsesNonExemptEncryption = NO` (HTTPS only), the app icon, iPhone only (iPads run the iPhone app).
+- Still yours to do in App Store Connect: signing team, privacy policy URL, screenshots, and a **demo account for the
+  reviewer** (sign-in is Google / Apple only, so give them an approved test account, or note how to sign up).
+- Optional, recommended by Apple: set `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (a Sign in with Apple
+  key) on the server so deleting an account also revokes its Apple sign-in.
 
 ## Checks
 
@@ -78,8 +98,10 @@ assets/i18n/    en.json is generated; edit en.mobile.json for app-only strings
 
 ## Accounts (same as the website)
 
-- Sign in with email + password, or "Continue with Google" when the server has a Google client id
-  (`GET /auth/google/config`; the button is hidden otherwise).
+- Sign in with "Continue with Google" when the server has a Google client id (`GET /auth/google/config`; the
+  button is hidden otherwise), and on iPhone "Continue with Apple" (`GET /auth/apple/config`, `POST /auth/apple`).
+- Delete the account: Settings → Delete account (`DELETE /me`). Refused while a referral is under way
+  (ACTIVE_REFERRALS); otherwise open offers and unreferred requests close and personal data is erased.
 - Sign-up has two separate steps after the form, done in any order: confirm the email, and add + verify the
   LinkedIn profile with a code. Our team then reviews the account; the banner above the tabs shows what is open.
 - Forgot / reset password, confirm email and change password have their own screens

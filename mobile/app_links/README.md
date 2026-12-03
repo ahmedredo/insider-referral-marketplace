@@ -39,7 +39,7 @@ adb shell am start -a android.intent.action.VIEW -d "https://<domain>/reset-pass
 1. On developer.apple.com, turn on **Associated Domains** for the App ID `com.insider.insiderReferral`
    (and refresh the provisioning profiles).
 2. In `ios/Flutter/AppLinks.xcconfig`, set `APP_LINK_HOST = <domain>` and switch
-   `APP_LINK_ENTITLEMENTS` to `Runner/Runner.entitlements`.
+   `RUNNER_ENTITLEMENTS` to `Runner/RunnerAppLinks.entitlements` (Sign in with Apple + associated domains).
 
 It is off until then, so device builds keep working with today's profiles.
 

@@ -38,6 +38,7 @@ public class AuthService {
     private final SettingsService settings;
     private final RateLimiter rateLimiter;
     private final GoogleTokenVerifier google;
+    private final AppleTokenVerifier apple;
     private final ProfileService profiles;
     private final VerificationService verification;
     private final Clock clock;
@@ -52,7 +53,7 @@ public class AuthService {
     public AuthService(UserRepository users, BlacklistRepository blacklist, RefreshTokenRepository refreshTokens,
                        CandidateProfileRepository candidates,
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt,
-                       SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google,
+                       SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, AppleTokenVerifier apple,
                        ProfileService profiles, VerificationService verification, Clock clock,
                        @Value("${app.jwt.refresh-ttl}") Duration refreshTtl,
                        @Value("${app.rate-limit.register-per-ip-per-hour:20}") int registerPerIpPerHour,
@@ -70,6 +71,7 @@ public class AuthService {
         this.settings = settings;
         this.rateLimiter = rateLimiter;
         this.google = google;
+        this.apple = apple;
         this.profiles = profiles;
         this.verification = verification;
         this.clock = clock;
@@ -97,20 +99,49 @@ public class AuthService {
     public TokenResponse google(GoogleAuthRequest r, String clientIp) {
         rateLimiter.check("google-ip:" + clientIp, 50, Duration.ofMinutes(15));
         GoogleTokenVerifier.GoogleIdentity g = google.verify(r.idToken());
-        var existing = users.findByGoogleSub(g.subject()).or(() -> users.findByEmailIgnoreCase(Normalizers.email(g.email())));
+        return socialSignIn(Provider.GOOGLE, g.subject(), g.email(), r);
+    }
+
+    /**
+     * Sign in with Apple: the same as Google (same body, same sign-up completion, APPLE_SIGNUP_REQUIRED for a new
+     * account). Apple sends no name in the token, so the app passes the one Apple gave it as {@code fullName}.
+     * An existing account with the same (Apple-verified) email gets Apple linked.
+     */
+    @Transactional
+    public TokenResponse apple(GoogleAuthRequest r, String clientIp) {
+        rateLimiter.check("apple-ip:" + clientIp, 50, Duration.ofMinutes(15));
+        AppleTokenVerifier.AppleIdentity a = apple.verify(r.idToken());
+        return socialSignIn(Provider.APPLE, a.subject(), a.email(), r);
+    }
+
+    public AppleConfigResponse appleConfig() {
+        return new AppleConfigResponse(apple.enabled(), apple.simulated());
+    }
+
+    private enum Provider { GOOGLE, APPLE }
+
+    private TokenResponse socialSignIn(Provider provider, String subject, String email, GoogleAuthRequest r) {
+        boolean isApple = provider == Provider.APPLE;
+        var existing = (isApple ? users.findByAppleSub(subject) : users.findByGoogleSub(subject))
+                .or(() -> users.findByEmailIgnoreCase(Normalizers.email(email)));
         if (existing.isPresent()) {
             User u = existing.get();
             requireActive(u);
-            if (u.getGoogleSub() == null) u.setGoogleSub(g.subject());
-            u.setEmailVerified(true);                 // Google confirmed this address
+            if (isApple && u.getAppleSub() == null) u.setAppleSub(subject);
+            if (!isApple && u.getGoogleSub() == null) u.setGoogleSub(subject);
+            u.setEmailVerified(true);                 // Google / Apple confirmed this address
             return issueTokens(u);
         }
         if (r.role() == null || isBlank(r.fullName())) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "GOOGLE_SIGNUP_REQUIRED", "Finish creating your account");
+            throw new ApiException(HttpStatus.NOT_FOUND, provider + "_SIGNUP_REQUIRED", "Finish creating your account");
         }
-        String username = isBlank(r.username()) ? usernameFromEmail(g.email()) : r.username();
-        User u = createUser(r.role(), username, g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(),
+        String username = isBlank(r.username()) ? usernameFromEmail(email) : r.username();
+        User u = createUser(r.role(), username, email, null, isApple ? null : subject, r.fullName(), r.linkedinUrl(),
                 Boolean.TRUE.equals(r.bothRoles()));
+        if (isApple) {
+            u.setAppleSub(subject);
+            u.setEmailVerified(true);                 // Apple already confirmed the address
+        }
         if (r.role() == Role.REFERRER) {
             // all in this one transaction: a taken nickname or a bad company leaves no half-made account
             if (Boolean.TRUE.equals(r.anonymous())) profiles.startAnonymous(u.getId(), r.nickname());
@@ -323,6 +354,9 @@ public class AuthService {
     private void requireActive(User u) {
         if (u.getStatus() == User.Status.BLOCKED) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED", "This account has been blocked");
+        }
+        if (u.getStatus() == User.Status.DELETED) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "ACCOUNT_DELETED", "This account was deleted");
         }
     }
 
