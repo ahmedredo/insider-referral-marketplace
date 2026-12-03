@@ -1,0 +1,21 @@
+package com.insider.referral.security;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.Test;
+
+class ProductionSafetyCheckTest {
+    private static final String DEV = "dev-only-secret-change-me-dev-only-secret-change-me";
+
+    @Test
+    void productionRefusesTheDevSecret() {
+        assertThatThrownBy(() -> ProductionSafetyCheck.check(true, DEV)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void devAndRealSecretsStart() {
+        assertThatCode(() -> ProductionSafetyCheck.check(false, DEV)).doesNotThrowAnyException();
+        assertThatCode(() -> ProductionSafetyCheck.check(true, "a-real-random-secret-of-enough-length-0123456789")).doesNotThrowAnyException();
+    }
+}

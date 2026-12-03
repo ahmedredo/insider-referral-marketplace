@@ -39,7 +39,7 @@ public class AuthController {
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     public TokenResponse register(@Valid @RequestBody RegisterRequest body, HttpServletRequest req, HttpServletResponse res) {
-        return deliver(auth.register(body), req, res);
+        return deliver(auth.register(body, req.getRemoteAddr()), req, res);
     }
 
     @PostMapping("/auth/login")

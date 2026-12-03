@@ -90,12 +90,14 @@ public class FileService {
 
     /**
      * CVs are visible only to their owner, the referrer the candidate sent them to, and admins (spec 13).
+     * Profile pictures only where the app shows them (not every PHOTO: ids are sequential, and an anonymous
+     * referrer's real photo must stay private).
      */
     public DownloadUrl downloadUrl(Long fileId, AuthPrincipal me) {
         StoredFile f = files.findById(fileId).orElseThrow(() -> ApiException.notFound("File"));
         boolean allowed = me.isAdmin()
                 || f.getOwnerId().equals(me.id())
-                || f.getPurpose() == StoredFile.Purpose.PHOTO
+                || (f.getPurpose() == StoredFile.Purpose.PHOTO && requests.isVisiblePhoto(fileId, me.id()))
                 // chat attachments and proofs: both parties of that request
                 || requests.isSharedWithParty(fileId, me.id());
         if (!allowed) throw ApiException.forbidden("No access to this file");

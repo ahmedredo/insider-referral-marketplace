@@ -27,6 +27,19 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
             """, nativeQuery = true)
     boolean isSharedWithParty(Long fileId, Long userId);
 
+    /**
+     * A profile picture the user may see because the app shows it to them: any referrer's nickname picture,
+     * the real photo of a referrer who shows their identity (PUBLIC), or the photo of a candidate who sent them a request.
+     * An anonymous referrer's real photo is never on this list (spec 3.3, 13).
+     */
+    @Query(value = """
+            select exists (select 1 from referrer_profiles p where p.nick_photo_file_id = :fileId)
+                or exists (select 1 from referrer_profiles p where p.photo_file_id = :fileId and p.display_mode = 'PUBLIC')
+                or exists (select 1 from candidate_profiles c join referral_requests r on r.candidate_id = c.user_id
+                           where c.photo_file_id = :fileId and r.referrer_id = :userId)
+            """, nativeQuery = true)
+    boolean isVisiblePhoto(Long fileId, Long userId);
+
     List<ReferralRequest> findByCandidateIdAndStatusIn(Long candidateId, Collection<RequestStatus> statuses);
 
     @Query("select r.status, count(r) from ReferralRequest r group by r.status")

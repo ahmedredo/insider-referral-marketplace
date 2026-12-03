@@ -38,6 +38,7 @@ public class AuthService {
     private final GoogleTokenVerifier google;
     private final Clock clock;
     private final Duration refreshTtl;
+    private final int registerPerIpPerHour;
     private final com.insider.referral.notification.NotificationService notifications;
     private final AccountEmailService accountEmails;
     /** Development / tests: new accounts are approved right away instead of waiting for an admin. */
@@ -49,6 +50,7 @@ public class AuthService {
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt,
                        SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, Clock clock,
                        @Value("${app.jwt.refresh-ttl}") Duration refreshTtl,
+                       @Value("${app.rate-limit.register-per-ip-per-hour:20}") int registerPerIpPerHour,
                        com.insider.referral.notification.NotificationService notifications,
                        AccountEmailService accountEmails) {
         this.notifications = notifications;
@@ -65,10 +67,13 @@ public class AuthService {
         this.google = google;
         this.clock = clock;
         this.refreshTtl = refreshTtl;
+        this.registerPerIpPerHour = registerPerIpPerHour;
     }
 
     @Transactional
-    public TokenResponse register(RegisterRequest r) {
+    public TokenResponse register(RegisterRequest r, String clientIp) {
+        // stops scripted mass sign-ups (spam accounts, email bombing through the verification mail)
+        rateLimiter.check("register-ip:" + clientIp, registerPerIpPerHour, Duration.ofHours(1));
         User u = createUser(r.role(), r.email(), encoder.encode(r.password()), null, r.fullName(),
                 r.linkedinUrl(), Boolean.TRUE.equals(r.bothRoles()));
         accountEmails.sendVerification(u);

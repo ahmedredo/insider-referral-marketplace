@@ -4,22 +4,14 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.messaging.Message;
-import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
-import org.springframework.messaging.simp.stomp.StompCommand;
-import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
-import org.springframework.messaging.support.ChannelInterceptor;
-import org.springframework.messaging.support.MessageHeaderAccessor;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
-import com.insider.referral.security.AuthPrincipal;
 import com.insider.referral.security.JwtService;
+import com.insider.referral.user.UserRepository;
 
 /**
  * STOMP over WebSocket at /ws. Clients send "Authorization: Bearer <jwt>" in the CONNECT frame
@@ -29,6 +21,7 @@ import com.insider.referral.security.JwtService;
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final JwtService jwt;
+    private final UserRepository users;
     private final List<String> origins;
 
     private final String relayHost;
@@ -36,12 +29,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final String relayLogin;
     private final String relayPasscode;
 
-    public WebSocketConfig(JwtService jwt, @Value("${app.cors.origins:http://localhost:4200}") List<String> origins,
+    public WebSocketConfig(JwtService jwt, UserRepository users, @Value("${app.cors.origins:http://localhost:4200}") List<String> origins,
                            @Value("${app.ws.relay.host:}") String relayHost,
                            @Value("${app.ws.relay.port:61613}") int relayPort,
                            @Value("${app.ws.relay.login:guest}") String relayLogin,
                            @Value("${app.ws.relay.passcode:guest}") String relayPasscode) {
         this.jwt = jwt;
+        this.users = users;
         this.origins = origins;
         this.relayHost = relayHost;
         this.relayPort = relayPort;
@@ -74,22 +68,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new ChannelInterceptor() {
-            @Override
-            public Message<?> preSend(Message<?> message, MessageChannel channel) {
-                StompHeaderAccessor acc = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-                if (acc != null && StompCommand.CONNECT.equals(acc.getCommand())) {
-                    String header = acc.getFirstNativeHeader("Authorization");
-                    if (header == null || !header.startsWith("Bearer ")) {
-                        throw new IllegalArgumentException("Missing token");
-                    }
-                    AuthPrincipal p = jwt.parse(header.substring(7));
-                    var auth = new UsernamePasswordAuthenticationToken(String.valueOf(p.id()), null,
-                            p.roles().stream().map(r -> new SimpleGrantedAuthority("ROLE_" + r.name())).toList());
-                    acc.setUser(auth); // principal name = user id -> /user/{id}/queue/...
-                }
-                return message;
-            }
-        });
+        registration.interceptors(new StompAccessInterceptor(jwt, users));
     }
 }

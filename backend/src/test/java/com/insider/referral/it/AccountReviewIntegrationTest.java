@@ -70,6 +70,8 @@ class AccountReviewIntegrationTest {
         put(ref, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "payoutMode", "PLATFORM",
                 "nickname", "Ginger Cat", "nickPhotoFileId", nickPhoto))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("Ginger Cat"));
+        long realPhoto = upload(ref);   // the real photo stays on the profile, hidden while anonymous
+        put(ref, "/api/v1/referrer/profile", Map.of("photoFileId", realPhoto)).andExpect(status().isOk());
 
         String ref2 = register("ref2@review.test", "REFERRER", "Other Person", "other-person");
         put(ref2, "/api/v1/referrer/profile", Map.of("nickname", "ginger  CAT"))
@@ -139,6 +141,19 @@ class AccountReviewIntegrationTest {
         // the employee sees the job seeker's real name and photo
         get(ref, "/api/v1/requests/" + req).andExpect(jsonPath("$.candidate.fullName").value("Karim S. Mahmoud"))
                 .andExpect(jsonPath("$.candidate.photoFileId").value(candPhoto));
+
+        // ---- profile pictures only where the app shows them (photo ids are sequential: no guessing others')
+        String photo = "/api/v1/files/%d/download-url";
+        get(ref, photo.formatted(candPhoto)).andExpect(status().isOk());              // the employee the request went to
+        get(ref2, photo.formatted(candPhoto)).andExpect(status().isForbidden());      // anyone else: no
+        get(cand, photo.formatted(nickPhoto)).andExpect(status().isOk());             // the nickname picture is public
+        get(cand, photo.formatted(realPhoto)).andExpect(status().isForbidden());      // an anonymous referrer's real face is not
+        get(ref, photo.formatted(realPhoto)).andExpect(status().isOk());              // the owner
+        get(admin, photo.formatted(realPhoto)).andExpect(status().isOk());            // the admin
+        put(ref, "/api/v1/referrer/profile", Map.of("displayMode", "PUBLIC")).andExpect(status().isOk());
+        get(cand, photo.formatted(realPhoto)).andExpect(status().isOk());             // shown once the referrer goes public
+        put(ref, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS")).andExpect(status().isOk());
+        get(cand, photo.formatted(realPhoto)).andExpect(status().isForbidden());
 
         // a person can't review themselves via these endpoints, and admins aren't reviewed
         post(cand, "/api/v1/admin/users/" + candId + "/approve", Map.of()).andExpect(status().isForbidden());

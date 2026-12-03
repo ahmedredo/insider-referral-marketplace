@@ -1,5 +1,9 @@
 server:
   port: ${PORT:8080}
+  # Behind Caddy -> nginx: take the client address from X-Forwarded-For, but only when the request comes
+  # from a private/loopback address (Tomcat's trusted internal proxies), so the per-IP rate limits see real
+  # clients instead of one shared proxy address. Clients can't spoof it when connecting directly.
+  forward-headers-strategy: native
 
 spring:
   application:
@@ -58,6 +62,7 @@ app:
     secure: ${COOKIE_SECURE:false}                   # true in production (HTTPS)
   rate-limit:
     store: ${RATE_LIMIT_STORE:db}                    # db (shared across instances) | memory
+    register-per-ip-per-hour: ${REGISTER_PER_IP_PER_HOUR:20}   # new accounts from one address per hour
   ws:
     relay:
       host: ${WS_RELAY_HOST:}                        # set to a RabbitMQ (STOMP) host when running several instances
