@@ -64,7 +64,7 @@ void main() {
 
     expect(find.descendant(of: find.byType(Badge), matching: find.text('2')), findsWidgets, reason: 'two unread');
 
-    await tester.tap(find.text(en.t('nav.notifications')));
+    await tester.tap(find.text(en.t('m.nav.alerts')));
     await tester.pumpAndSettle();
     expect(find.text(en.t('notif.NEW_REQUEST', {'title': 'Backend 1', 'link': '/requests/1'})), findsOneWidget);
     expect(find.text(en.t('notif.VERIFICATION_APPROVED')), findsOneWidget);

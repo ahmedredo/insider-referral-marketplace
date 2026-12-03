@@ -103,6 +103,7 @@
  "m.auth.google": "Continue with Google",
  "m.nav.jobs": "Jobs",
  "m.nav.myPosts": "My posts",
+ "m.nav.alerts": "Alerts",
  "m.req.toReview": "To review",
  "m.req.myApplications": "My applications",
  "m.gate.verify": "Confirm your company to review requests and post jobs. You can look for jobs in the meantime.",

@@ -116,15 +116,21 @@ class RequestCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(r.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  ),
-                  const SizedBox(width: 8),
-                  StatusChip(r.status),
-                ],
+              // the status never takes more than half the card (very large phone fonts shrink it to fit)
+              LayoutBuilder(
+                builder: (context, size) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(r.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: size.maxWidth / 2),
+                      child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.topEnd, child: StatusChip(r.status)),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -133,11 +139,15 @@ class RequestCard extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(t.money(r.price), style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                  const Spacer(),
-                  if (r.expiresAt != null && r.status.isActive)
-                    Text(t.t('req.expires', {'t': t.date(r.expiresAt)}), style: theme.textTheme.bodySmall),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: r.expiresAt != null && r.status.isActive
+                        ? Text(t.t('req.expires', {'t': t.date(r.expiresAt)}), style: theme.textTheme.bodySmall, textAlign: TextAlign.end)
+                        : const SizedBox.shrink(),
+                  ),
                 ],
               ),
             ],

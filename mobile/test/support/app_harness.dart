@@ -30,10 +30,11 @@ Future<ProviderContainer> pumpApp(
   Map<String, Object> prefs = const {},
   bool settle = true,
   List<Override> overrides = const [],
+  Size size = const Size(412, 1600),
 }) async {
   // a tall phone-width screen, so whole pages and sheets are built without scrolling
   tester.view
-    ..physicalSize = const Size(412, 1600)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({'onboardingSeen': onboardingSeen, ...prefs});
@@ -52,7 +53,12 @@ Future<ProviderContainer> pumpApp(
   );
   addTearDown(c.dispose);
   await c.read(sessionProvider.notifier).restore();
-  await tester.pumpWidget(UncontrolledProviderScope(container: c, child: const App()));
+  await tester.pumpWidget(
+    DisposeWithTree(
+      container: c,
+      child: UncontrolledProviderScope(container: c, child: const App()),
+    ),
+  );
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -60,6 +66,29 @@ Future<ProviderContainer> pumpApp(
     await tester.pump(const Duration(milliseconds: 50));
   }
   return c;
+}
+
+/// Disposes [container] when the test's widget tree is torn down, so provider timers (the 30-second chat
+/// refresh) stop before flutter_test checks for pending timers. addTearDown runs too late for that check.
+class DisposeWithTree extends StatefulWidget {
+  const DisposeWithTree({super.key, required this.container, required this.child});
+
+  final ProviderContainer container;
+  final Widget child;
+
+  @override
+  State<DisposeWithTree> createState() => _DisposeWithTreeState();
+}
+
+class _DisposeWithTreeState extends State<DisposeWithTree> {
+  @override
+  Widget build(BuildContext context) => widget.child;
+
+  @override
+  void dispose() {
+    super.dispose();
+    widget.container.dispose();
+  }
 }
 
 /// A store that restores into a signed-in user.

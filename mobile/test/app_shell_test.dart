@@ -13,6 +13,7 @@ import 'package:insider_referral/core/preferences.dart';
 import 'package:insider_referral/features/opportunities/opportunity_detail_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/app_harness.dart' show DisposeWithTree;
 import 'support/fakes.dart';
 
 class _FixedSession extends SessionController {
@@ -43,7 +44,12 @@ Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {Stri
     ],
   );
   addTearDown(c.dispose);
-  await tester.pumpWidget(UncontrolledProviderScope(container: c, child: const App()));
+  await tester.pumpWidget(
+    DisposeWithTree(
+      container: c,
+      child: UncontrolledProviderScope(container: c, child: const App()),
+    ),
+  );
   await tester.pumpAndSettle();
   if (goTo != null) {
     c.read(routerProvider).go(goTo);
@@ -55,8 +61,10 @@ Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {Stri
 SignedIn _user(String role, {VerificationStatus? status}) => SignedIn(Me.fromJson(meJson(role: role)), referrerStatus: status);
 
 /// A referrer account: job search is included.
-SignedIn _both({VerificationStatus? status}) =>
-    SignedIn(Me.fromJson(meJson(role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'])), referrerStatus: status);
+SignedIn _both({VerificationStatus? status}) => SignedIn(
+  Me.fromJson(meJson(role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'])),
+  referrerStatus: status,
+);
 
 TextDirection _dir(WidgetTester tester) => Directionality.of(tester.element(find.byType(NavigationBar)));
 
@@ -84,11 +92,7 @@ void main() {
   });
 
   testWidgets('push deep link /opportunities/7 opens the full-screen page, not the tab', (tester) async {
-    await _pump(
-      tester,
-      _user('REFERRER', status: VerificationStatus.verified),
-      goTo: '/opportunities/7',
-    );
+    await _pump(tester, _user('REFERRER', status: VerificationStatus.verified), goTo: '/opportunities/7');
     expect(tester.widget<OpportunityDetailScreen>(find.byType(OpportunityDetailScreen)).id, 7);
     expect(find.byType(NavigationBar), findsNothing);
   });

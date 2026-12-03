@@ -32,14 +32,17 @@ class AppShell extends ConsumerWidget {
       (0, Icons.work_outline, Icons.work, t.t('m.nav.jobs')),
       (1, Icons.inbox_outlined, Icons.inbox, t.t('m.nav.requests')),
       if (refers) (posts, Icons.post_add_outlined, Icons.post_add, t.t('m.nav.myPosts')),
-      (alerts, Icons.notifications_outlined, Icons.notifications, t.t('nav.notifications')),
+      (alerts, Icons.notifications_outlined, Icons.notifications, t.t('m.nav.alerts')),
       (4, Icons.person_outline, Icons.person, t.t('nav.profile')),
     ];
     final selected = all.indexWhere((d) => d.$1 == shell.currentIndex);
     final unread = me == null ? 0 : ref.watch(unreadCountProvider).valueOrNull ?? 0;
     final chats = me == null ? 0 : ref.watch(chatUnreadProvider).valueOrNull ?? 0;
     Widget icon(int branch, IconData data) => branch == alerts && unread > 0
-        ? Badge(label: Text(unread > 99 ? '99+' : '$unread'), child: Icon(data, semanticLabel: t.t('m.notif.unreadCount', {'n': unread})))
+        ? Badge(
+            label: Text(unread > 99 ? '99+' : '$unread'),
+            child: Icon(data, semanticLabel: t.t('m.notif.unreadCount', {'n': unread})),
+          )
         // unread chat messages: a dot on Requests (the inbox button there shows the count)
         : branch == requestsTab && chats > 0
         ? Badge(child: Icon(data, semanticLabel: t.t('inbox.unread', {'n': chats})))
@@ -50,7 +53,11 @@ class AppShell extends ConsumerWidget {
         children: [
           if (banner) const SafeArea(bottom: false, child: AccountBanner()),
           Expanded(
-            child: MediaQuery.removePadding(context: context, removeTop: banner, child: shell),
+            // read the screen info from inside this Scaffold: it already took off the keyboard; the shell's own
+            // context still has it, and the tab's Scaffold would take the keyboard height off a second time
+            child: Builder(
+              builder: (inner) => MediaQuery.removePadding(context: inner, removeTop: banner, child: shell),
+            ),
           ),
         ],
       ),
@@ -59,21 +66,23 @@ class AppShell extends ConsumerWidget {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: context.colors.line)),
         ),
-        child: NavigationBar(
-          selectedIndex: selected < 0 ? 0 : selected,
-          // tapping the current tab again goes back to its first page
-          onDestinationSelected: (i) {
-            final branch = all[i].$1;
-            // fresh list and badge every time the alerts tab is opened
-            if (branch == alerts) ref.invalidate(notificationsProvider);
-            ref
-              ..invalidate(unreadCountProvider)
-              ..invalidate(chatUnreadProvider);
-            shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
-          },
-          destinations: [
-            for (final d in all) NavigationDestination(icon: icon(d.$1, d.$2), selectedIcon: icon(d.$1, d.$3), label: d.$4),
-          ],
+        // five short labels on one line each; very large phone font sizes are capped here so they can't wrap
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15,
+          child: NavigationBar(
+            selectedIndex: selected < 0 ? 0 : selected,
+            // tapping the current tab again goes back to its first page
+            onDestinationSelected: (i) {
+              final branch = all[i].$1;
+              // fresh list and badge every time the alerts tab is opened
+              if (branch == alerts) ref.invalidate(notificationsProvider);
+              ref
+                ..invalidate(unreadCountProvider)
+                ..invalidate(chatUnreadProvider);
+              shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
+            },
+            destinations: [for (final d in all) NavigationDestination(icon: icon(d.$1, d.$2), selectedIcon: icon(d.$1, d.$3), label: d.$4)],
+          ),
         ),
       ),
     );

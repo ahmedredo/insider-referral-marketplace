@@ -84,7 +84,7 @@ class MessageView extends StatelessWidget {
     final theme = Theme.of(context);
     final c = context.colors;
     // web `.empty`: dashed outline, muted icon and text, one action
-    return Center(
+    final box = Center(
       child: Padding(
         padding: const EdgeInsetsDirectional.all(16),
         child: CustomPaint(
@@ -96,7 +96,11 @@ class MessageView extends StatelessWidget {
               children: [
                 Icon(icon, size: 34, color: c.muted.withValues(alpha: .75), semanticLabel: ''),
                 const SizedBox(height: 10),
-                Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge?.copyWith(color: c.muted)),
+                Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge?.copyWith(color: c.muted),
+                ),
                 if (actionLabel != null && onAction != null) ...[
                   const SizedBox(height: 16),
                   OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
@@ -106,6 +110,17 @@ class MessageView extends StatelessWidget {
           ),
         ),
       ),
+    );
+    // centered when there is room; scrolls instead of being cut off on short screens (keyboard open, big fonts)
+    return LayoutBuilder(
+      builder: (context, size) => !size.hasBoundedHeight
+          ? box
+          : SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: size.maxHeight),
+                child: box,
+              ),
+            ),
     );
   }
 }
@@ -222,11 +237,7 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
           height: widget.height,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.radius),
-            gradient: LinearGradient(
-              begin: Alignment(x - 1, 0),
-              end: Alignment(x + 1, 0),
-              colors: [c.surface2, c.surface3, c.surface2],
-            ),
+            gradient: LinearGradient(begin: Alignment(x - 1, 0), end: Alignment(x + 1, 0), colors: [c.surface2, c.surface3, c.surface2]),
           ),
         );
       },
@@ -298,7 +309,10 @@ class NoticeBanner extends StatelessWidget {
             Icon(icon ?? (tone == Tone.bad ? Icons.error_outline : Icons.info_outline), color: fg, size: 20),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(text, style: TextStyle(color: fg, fontWeight: FontWeight.w500, height: 1.45)),
+              child: Text(
+                text,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w500, height: 1.45),
+              ),
             ),
           ],
         ),
@@ -352,7 +366,15 @@ class FileAvatar extends ConsumerWidget {
 
 /// A picture with its title and hint, and a "Choose" button (profile photos).
 class PhotoPickerRow extends ConsumerWidget {
-  const PhotoPickerRow({super.key, required this.fileId, required this.title, required this.hint, required this.busy, required this.onPick, this.fallback});
+  const PhotoPickerRow({
+    super.key,
+    required this.fileId,
+    required this.title,
+    required this.hint,
+    required this.busy,
+    required this.onPick,
+    this.fallback,
+  });
 
   final int? fileId;
   final String title, hint;
