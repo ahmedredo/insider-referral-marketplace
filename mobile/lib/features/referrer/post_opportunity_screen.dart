@@ -206,13 +206,9 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               value: _internal,
               onChanged: (v) => setState(() => _internal = v),
               title: Text(t.t('post.internal')),
-              subtitle: Text(t.t('post.internalHint')),
             ),
             const SizedBox(height: 8),
-            Text(t.t('m.post.dedupTitle'), style: theme.textTheme.titleSmall),
-            const SizedBox(height: 4),
-            Text(t.t('post.dedupHint'), style: theme.textTheme.bodySmall),
-            const SizedBox(height: 8),
+            TitleWithInfo(t.t('m.post.dedupTitle'), info: t.t('post.dedupHint'), style: theme.textTheme.titleSmall),
             // the job link is optional; internal roles don't have one, so the field is hidden for them
             if (!_internal) ...[
               TextFormField(

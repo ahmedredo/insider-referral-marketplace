@@ -21,7 +21,7 @@ class CommissionsScreen extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final async = ref.watch(commissionsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(t.t('comm.title'))),
+      appBar: AppBar(title: Text(t.t('comm.title')), actions: [InfoTip(t.t('comm.text'), title: t.t('comm.title'))]),
       body: async.when(
         skipLoadingOnRefresh: true,
         loading: () => const SkeletonList(cardHeight: 110),
@@ -33,8 +33,7 @@ class CommissionsScreen extends ConsumerWidget {
             padding: const EdgeInsetsDirectional.all(16),
             children: [
               if (list.any((c) => c.overdue)) ...[NoticeBanner(t.t('comm.overdueBlock')), const SizedBox(height: 12)],
-              Text(t.t('comm.text'), style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 16),
+
               if (list.isEmpty) MessageView(icon: Icons.check_circle_outline, text: t.t('m.comm.empty')),
               for (final c in list) ...[_CommissionCard(c), const SizedBox(height: 12)],
             ],

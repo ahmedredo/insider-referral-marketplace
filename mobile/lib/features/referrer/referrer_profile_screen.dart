@@ -6,17 +6,13 @@ import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/files.dart';
-import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
-import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
-import '../common/referring_card.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
 import '../common/brand.dart';
-import '../common/mode_switch.dart';
 
 class ReferrerProfileScreen extends ConsumerWidget {
   const ReferrerProfileScreen({super.key, this.inTab = false});
@@ -28,7 +24,7 @@ class ReferrerProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final async = ref.watch(referrerProfileProvider);
-    final appBar = inTab ? brandAppBar(title: t.t('ref.profileTitle')) : AppBar(title: Text(t.t('ref.profileTitle')));
+    final appBar = inTab ? brandAppBar(title: t.t('ref.profileTitle'), settings: true) : AppBar(title: Text(t.t('ref.profileTitle')));
     return async.when(
       skipLoadingOnRefresh: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 140)),
@@ -56,10 +52,6 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   late final _name = TextEditingController(text: widget.p.fullName);
   late final _instapay = TextEditingController(text: widget.p.instapayNumber ?? '');
   late final _instapayName = TextEditingController(text: widget.p.instapayName ?? '');
-  late final _nickname = TextEditingController(text: widget.p.nickname ?? '');
-  late bool _showRoleTitle = widget.p.showRoleTitle;
-  List<String> _ideas = const [];
-  late DisplayMode _mode = widget.p.displayMode;
   late PayoutMode _payout = widget.p.payoutMode;
   bool _busy = false;
   bool _photoBusy = false;
@@ -69,20 +61,11 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
-    _nickname.addListener(() => setState(() {}));
     _instapayName.addListener(() => setState(() {}));
-    _suggest();
   }
 
-  Future<void> _suggest() async {
-    try {
-      final ideas = await ref.read(apiProvider).nicknameSuggestions();
-      if (mounted) setState(() => _ideas = ideas);
-    } catch (_) {}
-  }
-
-  /// Picks a picture and saves it as the real photo ([nick] false) or the nickname picture.
-  Future<void> _upload({required bool nick}) async {
+  /// Picks a picture and saves it as the real photo.
+  Future<void> _upload() async {
     final t = ref.read(i18nProvider);
     final file = await ref.read(filePickingProvider).pickPhoto();
     if (file == null) return;
@@ -90,7 +73,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     try {
       final api = ref.read(apiProvider);
       final f = await uploadPhoto(api, file);
-      await api.updateReferrerProfile(nick ? UpdateReferrerProfile(nickPhotoFileId: f.id) : UpdateReferrerProfile(photoFileId: f.id));
+      await api.updateReferrerProfile(UpdateReferrerProfile(photoFileId: f.id));
       hapticSuccess();
       ref.invalidate(referrerProfileProvider);
       if (mounted) showToast(context, t.t('ref.photoSaved'));
@@ -113,7 +96,6 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     _name.dispose();
     _instapay.dispose();
     _instapayName.dispose();
-    _nickname.dispose();
     super.dispose();
   }
 
@@ -129,12 +111,9 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           .updateReferrerProfile(
             UpdateReferrerProfile(
               fullName: _name.text.trim().isEmpty ? null : _name.text.trim(),
-              displayMode: _mode,
               payoutMode: _payout,
               instapayNumber: _instapay.text.trim().isEmpty ? null : _instapay.text.trim(),
               instapayName: _cleanInstapayName.isEmpty ? null : _cleanInstapayName,
-              nickname: _nickname.text.trim(),
-              showRoleTitle: _showRoleTitle,
             ),
           );
       hapticSuccess();
@@ -153,21 +132,9 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     final theme = Theme.of(context);
     final p = widget.p;
     final preview = ref.watch(payoutPreviewProvider(null)).valueOrNull;
-    final me = ref.watch(meProvider);
+    final c = context.colors;
     final banner = formError(_error, t);
-
-    // exactly what candidates will see with the current choice
-    final anonymous = _mode == DisplayMode.anonymous;
-    final asSeen = PublicReferrer(
-      displayName: anonymous ? (_nickname.text.trim().isEmpty ? t.t('ref.nicknamePlaceholder') : _nickname.text.trim()) : _name.text.trim(),
-      anonymous: anonymous,
-      companyName: p.companyName,
-      roleTitle: _showRoleTitle ? (p.roleTitle ?? t.t('ref.roleUnknown')) : null,
-      photoFileId: anonymous ? p.nickPhotoFileId : p.photoFileId,
-      linkedinUrl: me?.linkedinUrl,
-      verifiedProfile: p.verified,
-      stats: p.stats,
-    );
+    final rating = p.stats.averageRating == null ? '–' : t.number(double.parse(p.stats.averageRating!.toStringAsFixed(1)));
 
     return StickyActionScaffold(
       appBar: widget.appBar,
@@ -176,186 +143,173 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         child: ListView(
           padding: const EdgeInsetsDirectional.all(16),
           children: [
-            if (widget.inTab) const ModeCard(),
-            if (!p.verified) ...[
-              NoticeBanner(t.t('ref.notVerified'), tone: Tone.info),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: () => context.push(Paths.referrerVerification), child: Text(t.t('ref.verifyNow'))),
-            ] else
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ToneChip('✓ ${t.t('opp.verified')}', Tone.good),
-                  Text([p.roleTitle, p.companyName].whereType<String>().join(' · ')),
-                ],
-              ),
+            // who you are: photo (tap to change), name, company check
+            Row(
+              children: [
+                _PhotoButton(
+                  fileId: p.photoFileId,
+                  busy: _photoBusy,
+                  onTap: _upload,
+                  fallback: Text(_name.text.trim().isEmpty ? '?' : _name.text.trim().characters.first),
+                  tooltip: t.t('ref.realPhoto'),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        [p.roleTitle, p.companyName].whereType<String>().join(' · '),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      p.verified
+                          ? ToneChip('✓ ${t.t('opp.verified')}', Tone.good)
+                          : ActionChip(
+                              avatar: Icon(Icons.verified_user_outlined, size: 18, color: c.warn),
+                              label: Text(t.t('ref.verifyNow')),
+                              onPressed: () => context.push(Paths.referrerVerification),
+                            ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
             if (banner != null) ...[const SizedBox(height: 12), NoticeBanner(banner)],
             const SizedBox(height: 16),
             TextField(
               controller: _name,
-              decoration: InputDecoration(labelText: t.t('auth.fullName')),
+              decoration: InputDecoration(labelText: t.t('auth.fullName'), helperText: t.t('ref.realNameHint')),
             ),
-            const SizedBox(height: 12),
-            PhotoPickerRow(
-              fileId: p.photoFileId,
-              title: t.t('ref.realPhoto'),
-              hint: t.t('ref.realPhotoHint'),
-              busy: _photoBusy,
-              onPick: () => _upload(nick: false),
-              fallback: Text(_name.text.trim().isEmpty ? '?' : _name.text.trim().characters.first),
+            const SizedBox(height: 20),
+            // track record at a glance
+            Row(
+              children: [
+                _Stat(value: t.number(p.stats.referralsSent), label: t.t('m.stats.referred'), icon: Icons.send_rounded),
+                const SizedBox(width: 10),
+                _Stat(value: t.number(p.stats.reachedInterview), label: t.t('m.stats.interviews'), icon: Icons.event_available_rounded),
+                const SizedBox(width: 10),
+                _Stat(value: rating, label: t.t('m.stats.rating'), icon: Icons.star_rounded, iconColor: c.star),
+              ],
             ),
             const SizedBox(height: 24),
-            _Section(t.t('ref.displayMode')),
-            RadioGroup<DisplayMode>(
-              groupValue: _mode,
-              onChanged: (m) => setState(() => _mode = m ?? _mode),
-              child: Column(
-                children: [
-                  RadioListTile<DisplayMode>(contentPadding: EdgeInsets.zero, value: DisplayMode.public, title: Text(t.t('ref.public'))),
-                  RadioListTile<DisplayMode>(
-                    contentPadding: EdgeInsets.zero,
-                    value: DisplayMode.anonymous,
-                    title: Text(t.t('ref.anonymous')),
-                  ),
-                ],
-              ),
-            ),
-            Text(t.t('ref.anonNote'), style: theme.textTheme.bodySmall),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _showRoleTitle,
-              onChanged: (v) => setState(() => _showRoleTitle = v),
-              title: Text(t.t('ref.showRoleTitle', {'role': p.roleTitle ?? t.t('ref.roleUnknown')})),
-              subtitle: Text(t.t('ref.showRoleTitleHint')),
-            ),
-            if (anonymous) ...[
-              const SizedBox(height: 8),
-              TextField(
-                controller: _nickname,
-                maxLength: 40,
-                decoration: InputDecoration(
-                  labelText: t.t('ref.nickname'),
-                  hintText: t.t('ref.nicknamePlaceholder'),
-                  helperText: t.t('ref.nicknameHint'),
-                  helperMaxLines: 2,
-                  errorText: fieldError(_error, 'nickname', t),
-                ),
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(t.t('ref.suggestions'), style: theme.textTheme.bodySmall),
-                  for (final s in _ideas) ActionChip(label: Text(s), onPressed: () => _nickname.text = s),
-                  TextButton.icon(onPressed: _suggest, icon: const Icon(Icons.refresh, size: 18), label: Text(t.t('ref.moreSuggestions'))),
-                ],
-              ),
-              const SizedBox(height: 8),
-              PhotoPickerRow(
-                fileId: p.nickPhotoFileId,
-                title: t.t('ref.nickPhoto'),
-                hint: t.t('ref.nickPhotoHint'),
-                busy: _photoBusy,
-                onPick: () => _upload(nick: true),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Text(t.t('m.ref.previewTitle'), style: theme.textTheme.labelLarge),
+            TitleWithInfo(t.t('ref.payout'), info: t.t('m.payout.info')),
             const SizedBox(height: 8),
-            _SeenAs(asSeen),
-            const SizedBox(height: 24),
-            _Section(t.t('ref.payout')),
-            RadioGroup<PayoutMode>(
-              groupValue: _payout,
-              onChanged: (m) => setState(() => _payout = m ?? _payout),
-              child: Column(
-                children: [
-                  RadioListTile<PayoutMode>(
-                    contentPadding: EdgeInsets.zero,
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<PayoutMode>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
                     value: PayoutMode.direct,
-                    title: Text(t.t('ref.payoutDirect', {'pct': t.number(preview?.directCommissionPct)})),
+                    icon: const Icon(Icons.phone_iphone_rounded),
+                    label: Text(t.t('m.payout.direct', {'pct': t.number(preview?.directCommissionPct)})),
                   ),
-                  RadioListTile<PayoutMode>(
-                    contentPadding: EdgeInsets.zero,
+                  ButtonSegment(
                     value: PayoutMode.platform,
-                    title: Text(t.t('ref.payoutPlatform', {'pct': t.number(preview?.platformCommissionPct)})),
+                    icon: const Icon(Icons.account_balance_outlined),
+                    label: Text(t.t('m.payout.platform', {'pct': t.number(preview?.platformCommissionPct)})),
                   ),
                 ],
+                selected: {_payout},
+                onSelectionChanged: (m) => setState(() => _payout = m.first),
               ),
             ),
             if (preview != null)
-              NoticeBanner(
-                t.t('ref.netPreview', {
-                  'price': t.number(preview.price),
-                  'net': t.number(_payout == PayoutMode.direct ? preview.directNet : preview.platformNet),
-                }),
-                tone: Tone.info,
-                icon: Icons.payments_outlined,
-              ),
-            if (_payout == PayoutMode.direct) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _instapay,
-                textDirection: TextDirection.ltr,
-                decoration: InputDecoration(
-                  labelText: t.t('ref.instapay'),
-                  helperText: t.t('m.ref.instapayNote'),
-                  helperMaxLines: 3,
-                  errorText: fieldError(_error, 'instapayNumber', t),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 10),
+                child: Row(
+                  children: [
+                    Icon(Icons.payments_outlined, size: 18, color: c.good),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        t.t('m.payout.net', {
+                          'price': t.number(preview.price),
+                          'net': t.number(_payout == PayoutMode.direct ? preview.directNet : preview.platformNet),
+                        }),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: c.muted),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _instapayName,
-                textDirection: TextDirection.ltr,
-                textCapitalization: TextCapitalization.characters,
-                autocorrect: false,
-                maxLength: 64,
-                onChanged: (v) {
-                  final up = v.toUpperCase();
-                  if (up != v) _instapayName.value = _instapayName.value.copyWith(text: up);
-                },
-                style: const TextStyle(fontFamily: 'monospace'),
-                decoration: InputDecoration(
-                  labelText: t.t('ref.instapayName'),
-                  hintText: 'AHMED R**** J****',
-                  helperText: t.t('ref.instapayNameHint'),
-                  helperMaxLines: 4,
-                  counterText: '',
-                  errorText:
-                      fieldError(_error, 'instapayName', t) ??
-                      (_cleanInstapayName.isNotEmpty && !_instapayNameOk ? t.t('err.INVALID_INSTAPAY_NAME') : null),
-                  errorMaxLines: 3,
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            _Section(t.t('ref.stats')),
-            Text(t.t('opp.track', {'referred': t.number(p.stats.referralsSent), 'interviews': t.number(p.stats.reachedInterview)})),
-            Text(
-              p.stats.averageRating == null
-                  ? t.t('opp.noRating')
-                  : '★ ${t.number(double.parse(p.stats.averageRating!.toStringAsFixed(1)))} (${t.number(p.stats.ratingCount)})',
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              alignment: AlignmentDirectional.topStart,
+              child: _payout != PayoutMode.direct
+                  ? const SizedBox(width: double.infinity)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _instapay,
+                          textDirection: TextDirection.ltr,
+                          decoration: InputDecoration(
+                            labelText: t.t('ref.instapay'),
+                            helperText: t.t('m.ref.instapayNote'),
+                            errorText: fieldError(_error, 'instapayNumber', t),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _instapayName,
+                          textDirection: TextDirection.ltr,
+                          textCapitalization: TextCapitalization.characters,
+                          autocorrect: false,
+                          maxLength: 64,
+                          onChanged: (v) {
+                            final up = v.toUpperCase();
+                            if (up != v) _instapayName.value = _instapayName.value.copyWith(text: up);
+                          },
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: InputDecoration(
+                            labelText: t.t('ref.instapayName'),
+                            hintText: 'AHMED R**** J****',
+                            helperText: t.t('m.ref.instapayNameShort'),
+                            counterText: '',
+                            suffixIcon: InfoTip(t.t('ref.instapayNameHint'), title: t.t('ref.instapayName')),
+                            errorText:
+                                fieldError(_error, 'instapayName', t) ??
+                                (_cleanInstapayName.isNotEmpty && !_instapayNameOk ? t.t('err.INVALID_INSTAPAY_NAME') : null),
+                            errorMaxLines: 3,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
             const SizedBox(height: 16),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.account_balance_wallet_outlined),
-              title: Text(t.t('comm.title')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(Paths.referrerCommissions),
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: Icon(Icons.visibility_outlined, color: c.brand),
+                    title: Text(t.t('ref.displayMode')),
+                    subtitle: Text(p.displayMode == DisplayMode.anonymous ? '${t.t('m.privacy.anonymous')} · ${p.nickname ?? ''}' : t.t('m.privacy.public')),
+                    trailing: Icon(Icons.chevron_right_rounded, color: c.faint),
+                    onTap: () => context.push(Paths.privacy),
+                  ),
+                  Divider(height: 1, indent: 56, color: c.line),
+                  ListTile(
+                    leading: Icon(Icons.account_balance_wallet_outlined, color: c.brand),
+                    title: Text(t.t('comm.title')),
+                    trailing: Icon(Icons.chevron_right_rounded, color: c.faint),
+                    onTap: () => context.push(Paths.referrerCommissions),
+                  ),
+                  Divider(height: 1, indent: 56, color: c.line),
+                  ListTile(
+                    leading: Icon(Icons.verified_user_outlined, color: c.brand),
+                    title: Text(t.t('nav.verification')),
+                    trailing: Icon(Icons.chevron_right_rounded, color: c.faint),
+                    onTap: () => context.push(Paths.referrerVerification),
+                  ),
+                ],
+              ),
             ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.verified_user_outlined),
-              title: Text(t.t('nav.verification')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(Paths.referrerVerification),
-            ),
-            const SizedBox(height: 8),
-            if (widget.inTab) const ReferringCard(),
           ],
         ),
       ),
@@ -368,52 +322,39 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.title);
+/// A round photo with a small camera badge: tap to change it.
+class _PhotoButton extends StatelessWidget {
+  const _PhotoButton({required this.fileId, required this.busy, required this.onTap, required this.fallback, required this.tooltip});
 
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium));
-}
-
-/// Compact version of the card candidates see, built with the same privacy helpers.
-class _SeenAs extends ConsumerWidget {
-  const _SeenAs(this.r);
-
-  final PublicReferrer r;
+  final int? fileId;
+  final bool busy;
+  final VoidCallback onTap;
+  final Widget fallback;
+  final String tooltip;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final I18n t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final label = referrerLabel(r, t);
-    final linkedin = referrerLinkedin(r);
-    return Card(
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .4),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(12),
-        child: Row(
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: busy ? null : onTap,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            FileAvatar(
-              fileId: referrerPhotoId(r),
-              fallback: r.anonymous
-                  ? const Icon(Icons.person_outline)
-                  : Text(label.isEmpty ? '?' : label.characters.first, style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text([r.roleTitle, r.companyName].whereType<String>().join(' · '), style: theme.textTheme.bodySmall),
-                  if (linkedin != null)
-                    Text(t.t('req.linkedin'), style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary)),
-                ],
+            FileAvatar(fileId: fileId, size: 72, fallback: fallback, label: tooltip),
+            PositionedDirectional(
+              end: -2,
+              bottom: -2,
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle, border: Border.all(color: c.bg, width: 2)),
+                child: busy
+                    ? SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2, color: c.brandInk))
+                    : Icon(Icons.photo_camera_rounded, size: 14, color: c.brandInk),
               ),
             ),
-            if (r.verifiedProfile) ToneChip('✓', Tone.good),
           ],
         ),
       ),
@@ -421,4 +362,33 @@ class _SeenAs extends ConsumerWidget {
   }
 }
 
-/// A picture with a button to choose a new one.
+/// One number of the track record: big value, small label.
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label, required this.icon, this.iconColor});
+
+  final String value, label;
+  final IconData icon;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 8, 12),
+        decoration: BoxDecoration(color: c.surface2, borderRadius: AppRadius.md, border: Border.all(color: c.line)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: iconColor ?? c.brand),
+            const SizedBox(height: 6),
+            Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

@@ -106,7 +106,7 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> with Wi
       }
     });
 
-    final appBar = AppBar(title: Text(t.t('verify.title')), actions: const [SettingsAction()]);
+    final appBar = AppBar(title: Text(t.t('verify.title')));
     return async.when(
       skipLoadingOnReload: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 120)),
@@ -243,10 +243,9 @@ class _StartViewState extends ConsumerState<_StartView> {
               value: _showRoleTitle,
               onChanged: (on) => setState(() => _showRoleTitle = on),
               title: Text(t.t('verify.showRoleTitle')),
-              subtitle: Text(t.t('ref.showRoleTitleHint')),
             ),
-            const SizedBox(height: 8),
-            Text(t.t('verify.changeNote'), style: theme.textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Text(t.t('verify.changeNote'), style: theme.textTheme.bodySmall?.copyWith(color: context.colors.muted)),
           ],
         ),
       ),

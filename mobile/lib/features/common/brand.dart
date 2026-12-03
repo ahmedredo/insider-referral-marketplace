@@ -104,7 +104,9 @@ class SettingsButton extends ConsumerWidget {
 
 /// Top bar of a main tab, styled like the website's header: brand mark, the page title, then icon buttons
 /// (page actions, theme toggle, settings). A hairline separates it from the page (theme's AppBar shape).
-AppBar brandAppBar({required String title, List<Widget> actions = const [], PreferredSizeWidget? bottom, bool settings = true}) => AppBar(
+/// Tab top bar: logo, title, the page's own buttons, and the mode switch at the far end. [settings] adds the gear
+/// (only on the Profile tab: settings live there).
+AppBar brandAppBar({required String title, List<Widget> actions = const [], PreferredSizeWidget? bottom, bool settings = false}) => AppBar(
   automaticallyImplyLeading: false,
   titleSpacing: 16,
   toolbarHeight: 60,
@@ -115,8 +117,7 @@ AppBar brandAppBar({required String title, List<Widget> actions = const [], Pref
       Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
     ],
   ),
-  // the mode switch (job hunting / referring) sits where the theme button was; the theme is in Settings
-  actions: [...actions, const ModeSwitch(), if (settings) const SettingsButton(), const SizedBox(width: 6)],
+  actions: [...actions, if (settings) const SettingsButton(), const ModeSwitch(), const SizedBox(width: 8)],
   bottom: bottom,
 );
 

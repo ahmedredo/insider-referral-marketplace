@@ -404,3 +404,72 @@ class PhotoPickerRow extends ConsumerWidget {
     );
   }
 }
+
+/// A small ⓘ next to a title: the explanation stays one tap away instead of filling the screen.
+class InfoTip extends ConsumerWidget {
+  const InfoTip(this.text, {super.key, this.title});
+
+  final String text;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final c = context.colors;
+    return IconButton(
+      tooltip: t.t('m.info'),
+      visualDensity: VisualDensity.compact,
+      iconSize: 18,
+      icon: Icon(Icons.info_outline_rounded, color: c.muted),
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.lightbulb_outline_rounded, color: c.brand),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(title ?? t.t('m.info'), style: Theme.of(ctx).textTheme.titleMedium)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(text, style: Theme.of(ctx).textTheme.bodyLarge?.copyWith(color: c.muted, height: 1.45)),
+                const SizedBox(height: 20),
+                FilledButton.tonal(onPressed: () => Navigator.pop(ctx), child: Text(t.t('m.gotIt'))),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A section title with an optional ⓘ: "My CVs ⓘ".
+class TitleWithInfo extends StatelessWidget {
+  const TitleWithInfo(this.title, {super.key, this.info, this.style, this.trailing});
+
+  final String title;
+  final String? info;
+  final TextStyle? style;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Flexible(
+        child: Semantics(header: true, child: Text(title, style: style ?? Theme.of(context).textTheme.titleMedium)),
+      ),
+      if (info != null) InfoTip(info!, title: title),
+      const Spacer(),
+      ?trailing,
+    ],
+  );
+}

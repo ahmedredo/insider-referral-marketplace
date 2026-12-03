@@ -190,13 +190,11 @@ class _CvLinksCardState extends ConsumerState<CvLinksCard> {
               children: [
                 Icon(Icons.description_outlined, color: c.brand),
                 const SizedBox(width: 8),
-                Expanded(child: Text(t.t('cv.title'), style: theme.textTheme.titleMedium)),
+                Expanded(child: TitleWithInfo(t.t('cv.title'), info: t.t('cv.intro'))),
                 if (cvs.isNotEmpty) ToneChip('${cvs.length} / ${Cv.max}', Tone.muted),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(t.t('cv.intro'), style: theme.textTheme.bodySmall),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             if (cvs.isEmpty) NoticeBanner(t.t('cv.welcome'), tone: Tone.info),
             for (final cv in cvs) ...[
               Container(
