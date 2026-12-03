@@ -289,11 +289,15 @@ class ErrorView extends ConsumerWidget {
 
 /// Inline notice for a form-level error (field errors go under their inputs).
 class NoticeBanner extends StatelessWidget {
-  const NoticeBanner(this.text, {super.key, this.tone = Tone.bad, this.icon});
+  const NoticeBanner(this.text, {super.key, this.tone = Tone.bad, this.icon, this.actionLabel, this.onAction});
 
   final String text;
   final Tone tone;
   final IconData? icon;
+
+  /// An optional link under the text ("Pay now").
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -309,9 +313,33 @@ class NoticeBanner extends StatelessWidget {
             Icon(icon ?? (tone == Tone.bad ? Icons.error_outline : Icons.info_outline), color: fg, size: 20),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                text,
-                style: TextStyle(color: fg, fontWeight: FontWeight.w500, height: 1.45),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    text,
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w500, height: 1.45),
+                  ),
+                  if (actionLabel != null && onAction != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 6),
+                      child: InkWell(
+                        onTap: onAction,
+                        borderRadius: AppRadius.sm,
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(actionLabel!, style: TextStyle(color: fg, fontWeight: FontWeight.w700, decoration: TextDecoration.underline, decorationColor: fg)),
+                              const SizedBox(width: 4),
+                              Icon(Icons.arrow_forward_rounded, size: 16, color: fg),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

@@ -138,7 +138,8 @@ import { AvatarComponent } from '../../shared/avatar.component';
             @if (r.status === 'REQUESTED') {
               <section class="card"><p class="muted small">{{ 'chat.opensOnReview' | t }}</p></section>
             } @else {
-              <app-chat-panel [requestId]="r.id" [canWrite]="chatWritable() && !isAdmin" />
+              <app-chat-panel [requestId]="r.id" [canWrite]="chatWritable() && !isAdmin"
+                              [waitForReferrer]="r.viewerSide === 'CANDIDATE' && !r.chatStartedAt" />
             }
             @if (wasAccepted()) {
               <app-proofs-panel [requestId]="r.id" [status]="r.status" [canAdd]="!isAdmin" />

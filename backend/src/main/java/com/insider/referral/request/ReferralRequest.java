@@ -45,6 +45,8 @@ public class ReferralRequest {
     private Instant expiresAt;
     /** Set when the referrer (not the candidate) reports the interview; candidate must confirm or dispute. */
     private Instant interviewConfirmDeadline;
+    /** When the referrer sent the first chat message; until then the job seeker can read the chat but not write. */
+    private Instant chatStartedAt;
     private Instant createdAt;
     private Instant updatedAt;
 

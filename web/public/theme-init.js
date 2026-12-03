@@ -1,7 +1,7 @@
 // Applies the saved theme before the app starts, so the page never flashes the wrong colors.
 (function () {
   try {
-    var t = localStorage.getItem('ir.theme');
-    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
-  } catch (e) { /* storage blocked: follow the system setting */ }
+    // dark unless light was picked
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('ir.theme') === 'light' ? 'light' : 'dark');
+  } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
 })();

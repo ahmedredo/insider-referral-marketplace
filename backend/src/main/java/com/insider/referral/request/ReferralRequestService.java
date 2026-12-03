@@ -81,6 +81,9 @@ public class ReferralRequestService {
     /** Implemented by the payment module: referrers with overdue commission can't accept (spec 8). */
     public interface CommissionGate {
         boolean hasOverdueCommission(Long referrerId);
+
+        /** A commission with no payment proof yet: the referrer can't post or join opportunities until they send it. */
+        default boolean hasUnpaidCommission(Long referrerId) { return false; }
     }
 
     private final CandidateCvRepository cvs;
@@ -459,12 +462,16 @@ public class ReferralRequestService {
         return r;
     }
 
-    /** Admin closes a referred / interview request with nothing to pay (e.g. a disputed interview claim). */
+    /**
+     * Admin closes a referred / interview request with nothing to pay. A referred one ends as "not selected"; an
+     * interview can't (the job seeker pays once there is one), so a disputed claim that turned out false is cancelled.
+     */
     @Transactional
     public ReferralRequest adminCloseWithoutPayment(Long adminId, Long requestId, String reason) {
         ReferralRequest r = lockOwned(requestId, Actor.admin(adminId));
         r.setInterviewConfirmDeadline(null);
-        apply(r, RequestEvent.MARK_NOT_SELECTED, Actor.admin(adminId), "CLOSED_BY_ADMIN", reason);
+        RequestEvent event = r.getStatus() == RequestStatus.INTERVIEW_SCHEDULED ? RequestEvent.CANCEL : RequestEvent.MARK_NOT_SELECTED;
+        apply(r, event, Actor.admin(adminId), "CLOSED_BY_ADMIN", reason);
         return r;
     }
 

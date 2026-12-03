@@ -20,6 +20,8 @@ public interface CommissionDueRepository extends JpaRepository<CommissionDue, Lo
 
     List<CommissionDue> findByStatusOrderByCreatedAtAsc(CommissionDue.Status status);
 
+    boolean existsByReferrerIdAndStatus(Long referrerId, CommissionDue.Status status);
+
     boolean existsByReferrerIdAndStatusAndDueAtBefore(Long referrerId, CommissionDue.Status status, Instant now);
 
     List<CommissionDue> findByStatusAndDueAtBeforeAndOverdueNotifiedFalse(CommissionDue.Status status, Instant now);

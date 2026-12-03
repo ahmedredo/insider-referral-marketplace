@@ -38,8 +38,9 @@ public final class RequestStateMachine {
         on(REFERRED, MARK_NOT_SELECTED, NOT_SELECTED, CANDIDATE, ADMIN);
 
         on(INTERVIEW_SCHEDULED, CONFIRM_PAYMENT, PAID, REFERRER, ADMIN);
-        // Admin resolves an interview dispute in the candidate's favour: nothing to pay.
-        on(INTERVIEW_SCHEDULED, MARK_NOT_SELECTED, NOT_SELECTED, ADMIN);
+        // Once there is an interview the job seeker pays: there is no "not selected" after it. Only an admin can
+        // cancel one, when a dispute shows the interview never happened (a false claim), and then nothing is due.
+        on(INTERVIEW_SCHEDULED, CANCEL, CANCELLED, ADMIN);
         on(PAID, COMPLETE, COMPLETED, SYSTEM, ADMIN);
 
         for (RequestStatus s : RequestStatus.PRE_REFERRAL) {

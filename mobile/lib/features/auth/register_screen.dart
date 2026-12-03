@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -210,28 +211,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
         children: [
           Semantics(header: true, child: Text(t.t('signup.title'), style: theme.textTheme.headlineSmall)),
-          const SizedBox(height: 20),
+          const SizedBox(height: 6),
+          Text(t.t('m.signup.whatBrings'), style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted)),
+          const SizedBox(height: 24),
           if (google != null) ...[google, const SizedBox(height: 16)],
           if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
           ChoiceCard(
-            icon: Icons.search_rounded,
+            icon: Icons.travel_explore_rounded,
             title: t.t('signup.lookForJob'),
             text: t.t('signup.lookForJobText'),
             selected: _as == Role.candidate,
             onTap: () => setState(() => _as = Role.candidate),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           ChoiceCard(
-            icon: Icons.badge_outlined,
+            icon: Icons.handshake_outlined,
             title: t.t('signup.refer'),
             text: t.t('signup.referText'),
             extra: t.t('signup.jobSearchIncluded'),
             selected: _as == Role.referrer,
             onTap: () => setState(() => _as = Role.referrer),
           ),
-          const SizedBox(height: 20),
-          if (!signedWithGoogle)
-            Text(t.t(apple ? 'm.signup.appleOrGoogleWhy' : 'signup.googleWhy'), style: theme.textTheme.bodySmall),
         ],
       ),
       bottom: Column(
@@ -378,7 +378,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 }
 
-/// A choice shown as a card (the website's `label.choice`): brand-soft and a brand border when chosen.
+/// A choice shown as a card (the website's `label.choice`): an icon tile, a title and one line, and a round check
+/// at the end. Chosen: brand-soft with a brand border, the tile filled and the check ticked (all animated).
 class ChoiceCard extends StatelessWidget {
   const ChoiceCard({
     super.key,
@@ -397,53 +398,111 @@ class ChoiceCard extends StatelessWidget {
   final bool selected, dense;
   final VoidCallback onTap;
 
+  static const _speed = Duration(milliseconds: 200);
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final theme = Theme.of(context);
+    final tile = dense ? 40.0 : 52.0;
     return Semantics(
       selected: selected,
       inMutuallyExclusiveGroup: true,
       button: true,
-      child: Material(
-        color: selected ? c.brandSoft : c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.md,
-          side: BorderSide(color: selected ? c.brand : c.line, width: selected ? 2 : 1),
+      child: AnimatedContainer(
+        duration: _speed,
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: selected ? c.brandSoft : c.surface,
+          borderRadius: AppRadius.lg,
+          border: Border.all(color: selected ? c.brand : c.line, width: selected ? 2 : 1),
+          boxShadow: selected
+              ? [BoxShadow(color: c.brand.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 6))]
+              : const [],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsetsDirectional.all(dense ? 12 : 16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: dense ? 24 : 30, color: c.brand),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: theme.textTheme.titleMedium?.copyWith(color: selected ? c.brandSoftInk : null)),
-                      const SizedBox(height: 3),
-                      Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: c.muted)),
-                      if (extra != null) ...[
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Icon(Icons.check_rounded, size: 16, color: c.brand),
-                            const SizedBox(width: 4),
-                            Flexible(child: Text(extra!, style: theme.textTheme.labelLarge?.copyWith(color: c.brand, fontSize: 13))),
-                          ],
-                        ),
-                      ],
-                    ],
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: AppRadius.lg,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: Padding(
+              padding: EdgeInsetsDirectional.all(dense ? 12 : 18),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: _speed,
+                    width: tile,
+                    height: tile,
+                    decoration: BoxDecoration(
+                      color: selected ? c.brand : c.brandSoft,
+                      borderRadius: BorderRadius.circular(tile * .3),
+                    ),
+                    child: Icon(icon, size: tile * .52, color: selected ? c.brandInk : c.brand),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? c.brand : c.lineStrong),
-              ],
+                  SizedBox(width: dense ? 12 : 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: (dense ? theme.textTheme.titleSmall : theme.textTheme.titleMedium)?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: selected ? c.brandSoftInk : null,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: c.muted, height: 1.35)),
+                        if (extra != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 10, 4),
+                            decoration: BoxDecoration(
+                              color: selected ? c.surface : c.brandSoft,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.check_rounded, size: 15, color: c.brand),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    extra!,
+                                    style: theme.textTheme.labelMedium?.copyWith(color: c.brandSoftInk, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  AnimatedContainer(
+                    duration: _speed,
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected ? c.brand : Colors.transparent,
+                      border: Border.all(color: selected ? c.brand : c.lineStrong, width: 2),
+                    ),
+                    child: AnimatedSwitcher(
+                      duration: _speed,
+                      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+                      child: selected
+                          ? Icon(Icons.check_rounded, key: const ValueKey(true), size: 16, color: c.brandInk)
+                          : const SizedBox.shrink(key: ValueKey(false)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

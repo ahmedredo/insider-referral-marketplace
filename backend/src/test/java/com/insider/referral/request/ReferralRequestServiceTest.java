@@ -325,7 +325,7 @@ class ReferralRequestServiceTest {
     }
 
     @Test
-    void expiryRefundsOnceAndFreesCapacity() {
+    void expiryKeepsThePointAndFreesCapacity() {
         offer.setAcceptedCount(2);
         offer.setStatus(ReferrerOffer.Status.FULL);
         ReferralRequest r = existing(1, RequestStatus.ACCEPTED);
@@ -334,7 +334,7 @@ class ReferralRequestServiceTest {
         service.expire(1L); // second run is a no-op
 
         assertThat(r.getStatus()).isEqualTo(RequestStatus.EXPIRED);
-        verify(points, times(1)).refund(CANDIDATE, 1);
+        verify(points, never()).refund(anyLong(), anyInt()); // no reply in time: the point is not given back
         assertThat(offer.getAcceptedCount()).isEqualTo(1);
         assertThat(offer.getStatus()).isEqualTo(ReferrerOffer.Status.OPEN);
         // system change -> both parties hear about it
@@ -451,9 +451,16 @@ class ReferralRequestServiceTest {
     }
 
     @Test
-    void adminCanCloseADisputedInterviewWithoutPayment() {
+    void adminCanCancelAFalseInterviewClaimWithoutPayment() {
         ReferralRequest r = existing(1, RequestStatus.INTERVIEW_SCHEDULED);
         service.adminCloseWithoutPayment(99L, 1L, "No interview happened");
+        assertThat(r.getStatus()).isEqualTo(RequestStatus.CANCELLED);
+    }
+
+    @Test
+    void adminClosesAReferredRequestAsNotSelected() {
+        ReferralRequest r = existing(1, RequestStatus.REFERRED);
+        service.adminCloseWithoutPayment(99L, 1L, "HR never replied");
         assertThat(r.getStatus()).isEqualTo(RequestStatus.NOT_SELECTED);
     }
 

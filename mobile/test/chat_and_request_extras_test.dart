@@ -169,12 +169,31 @@ void main() {
     await tester.tap(find.byType(ChatInboxButton));
     await tester.pumpAndSettle();
     expect(_top(c), '/chats');
-    expect(find.text('Backend 5'), findsOneWidget);
+    expect(find.text('Quiet Owl'), findsOneWidget, reason: 'the other person first');
+    expect(find.textContaining('Backend 5'), findsOneWidget);
     expect(find.text('${en.t('chat.you')}: Sent!'), findsOneWidget, reason: 'last message preview');
 
-    await tester.tap(find.text('Backend 5'));
+    await tester.tap(find.textContaining('Backend 5'));
     await tester.pumpAndSettle();
     expect(_top(c), '/requests/5/chat');
+  });
+
+  testWidgets('chat: the job seeker can only read until the referrer writes first; their message unlocks the box', (tester) async {
+    final b = _Backend()..chat = [];
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
+    c.read(routerProvider).push('/requests/5/chat');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('m.chat.waitTitle')), findsOneWidget);
+    expect(find.text(en.t('m.chat.waitingForName', {'name': 'Quiet Owl'})), findsOneWidget);
+    expect(find.byTooltip(en.t('chat.send')), findsNothing, reason: 'no message box yet');
+
+    c.read(realtimeProvider).debugEmit(chat: ChatMessage.fromJson(_msg(1, mine: false, body: 'Hi! Quick question')));
+    await live(tester);
+    expect(find.text('Hi! Quick question'), findsOneWidget);
+    expect(find.byTooltip(en.t('chat.send')), findsOneWidget, reason: 'now they can reply');
+    await tester.pump(const Duration(milliseconds: 500)); // the read mark and the request reload
+    await tester.pumpAndSettle();
   });
 
   testWidgets('chat: read mark, send, live message + seen + typing, edit and delete my own', (tester) async {
@@ -186,7 +205,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Hi, send me your CV'), findsOneWidget);
-    expect(find.text('✓'), findsOneWidget, reason: 'my message, not read yet');
+    expect(find.byIcon(Icons.done_rounded), findsOneWidget, reason: 'my message, not read yet');
     expect(b.bodies['POST /requests/5/chat/read'], {'lastMessageId': 1}, reason: 'read up to the newest incoming message');
 
     await tester.enterText(find.byType(TextField), 'Thanks a lot');
@@ -200,15 +219,15 @@ void main() {
     final rt = c.read(realtimeProvider);
     rt.debugEmit(read: const ReadReceipt(5, 2));
     await live(tester);
-    expect(find.text('✓✓ ${en.t('chat.seen')}'), findsOneWidget);
+    expect(find.byIcon(Icons.done_all_rounded), findsOneWidget);
     rt.debugEmit(typing: const TypingSignal(5, ActorType.referrer));
     await live(tester);
-    expect(find.text(en.t('chat.typing', {'who': en.t('actor.REFERRER')})), findsOneWidget);
+    expect(find.text(en.t('m.chat.typingShort')), findsOneWidget);
     rt.debugEmit(chat: ChatMessage.fromJson(_msg(30, mine: false, body: 'Great, referring you today')));
     await live(tester);
     expect(find.text('Great, referring you today'), findsOneWidget);
-    expect(find.text(en.t('chat.typing', {'who': en.t('actor.REFERRER')})), findsNothing, reason: 'the answer ends "typing…"');
-    expect(find.text('✓✓ ${en.t('chat.seen')}'), findsNWidgets(2), reason: 'answering means both my messages were read');
+    expect(find.text(en.t('m.chat.typingShort')), findsNothing, reason: 'the answer ends "typing…"');
+    expect(find.byIcon(Icons.done_all_rounded), findsNWidgets(2), reason: 'answering means both my messages were read');
     await tester.pump(const Duration(milliseconds: 500));
     expect(b.bodies['POST /requests/5/chat/read'], {'lastMessageId': 30});
 

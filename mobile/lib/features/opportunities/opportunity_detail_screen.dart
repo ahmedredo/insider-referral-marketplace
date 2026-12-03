@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/paths.dart';
 import '../../ios/iphone_widgets.dart';
 import '../../core/api/models.dart';
+import '../../core/app_mode.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
 import '../../core/preferences.dart';
@@ -35,7 +36,9 @@ class OpportunityDetailScreen extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final opp = ref.watch(opportunityProvider(id));
     final offers = ref.watch(offersProvider(id));
-    final isCandidate = ref.watch(meProvider)?.role == Role.candidate;
+    // job-hunting mode, not the role the account signed up with: referrers look for jobs too (switching to job
+    // hunting adds that side to the account), so they get the request buttons like anyone else
+    final isCandidate = ref.watch(meProvider) != null && ref.watch(appModeProvider) == AppMode.seeking;
 
     return Scaffold(
       appBar: AppBar(

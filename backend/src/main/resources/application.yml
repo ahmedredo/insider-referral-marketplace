@@ -60,6 +60,9 @@ app:
     from: ${MAIL_FROM:no-reply@insider-referral.local}
   web:
     base-url: ${WEB_BASE_URL:http://localhost:4200}   # used for links in emails
+  # Our company page on LinkedIn: where referrers send their verification code. Admins can still change it under
+  # Admin -> Settings. Set LINKEDIN_PAGE_URL once the page is live.
+  linkedin-page-url: ${LINKEDIN_PAGE_URL:https://www.linkedin.com/company/insider-referral}
   cookie:
     secure: ${COOKIE_SECURE:false}                   # true in production (HTTPS)
   rate-limit:

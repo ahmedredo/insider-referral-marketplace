@@ -195,7 +195,7 @@ void main() {
     c.read(routerProvider).go('/profile');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(en.t('m.referring.start')));
+    await tester.tap(find.text(en.t('m.mode.card.referring')));
     await tester.pumpAndSettle();
 
     expect(switched, isTrue);

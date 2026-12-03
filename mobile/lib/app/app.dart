@@ -6,6 +6,7 @@ import '../core/app_mode.dart';
 import '../core/i18n/i18n.dart';
 import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
+import '../features/notifications/notification_popup.dart';
 import '../ios/iphone_layer.dart';
 import 'router.dart';
 
@@ -24,8 +25,8 @@ class App extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (_) => ref.read(i18nProvider).t('app.name'),
       routerConfig: ref.watch(routerProvider),
-      // iPhone branch: quick actions and the Apple ID check (does nothing on Android)
-      builder: (context, child) => IPhoneLayer(child: child ?? const SizedBox.shrink()),
+      // notifications pop in from the top while the app is open; on iPhone, quick actions and the Apple ID check too
+      builder: (context, child) => IPhoneLayer(child: NotificationPopupHost(child: child ?? const SizedBox.shrink())),
       // English only, left-to-right, like the website
       locale: Lang.en.locale,
       supportedLocales: [Lang.en.locale],

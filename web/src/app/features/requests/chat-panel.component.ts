@@ -87,7 +87,9 @@ const EDIT_WINDOW_MS = 15 * 60 * 1000;
       <div class="typing" aria-live="polite">
         @if (typingRole(); as role) { {{ 'chat.typing' | t: { who: ('actor.' + role | t) } }} }
       </div>
-      @if (canWrite()) {
+      @if (canWrite() && waiting()) {
+        <p class="muted small">🔒 {{ 'chat.waitingForReferrer' | t }}</p>
+      } @else if (canWrite()) {
         <form class="composer" (ngSubmit)="send()">
           <textarea name="body" [(ngModel)]="text" maxlength="4000" [placeholder]="'chat.placeholder' | t"
                     (ngModelChange)="typed$.next()" (keydown.enter)="onEnter($event)"></textarea>
@@ -104,6 +106,8 @@ const EDIT_WINDOW_MS = 15 * 60 * 1000;
 export class ChatPanelComponent implements OnInit {
   requestId = input.required<number>();
   canWrite = input(false);
+  /** The job seeker before the referrer's first message: they can read but not write yet. */
+  waitForReferrer = input(false);
   @ViewChild('log') log?: ElementRef<HTMLDivElement>;
 
   private api = inject(Api);
@@ -127,6 +131,9 @@ export class ChatPanelComponent implements OnInit {
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
   private confirmTimer: ReturnType<typeof setTimeout> | null = null;
   private lastMarked = 0;
+
+  /** Still waiting: no message from the referrer yet (one arriving live unlocks the box). */
+  waiting = computed(() => this.waitForReferrer() && !this.messages().some(m => m.senderRole === 'REFERRER'));
 
   /** Newest message id from the other party (what "read up to here" means). */
   private lastIncomingId = computed(() => [...this.messages()].reverse().find(m => !m.mine)?.id ?? 0);

@@ -7,11 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../../core/realtime.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/widgets.dart';
+import 'chat_screen.dart' show chatWritable;
 
 /// Loads again whenever a chat message or read mark arrives (here or over the live connection), on reconnect,
 /// and every 30 seconds while shown, like the website.
@@ -80,9 +82,9 @@ class ChatInboxScreen extends ConsumerWidget {
                 )
               : ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsetsDirectional.all(16),
+                  padding: const EdgeInsetsDirectional.symmetric(vertical: 4),
                   itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => Divider(height: 1, indent: 80, color: context.colors.line),
                   itemBuilder: (_, i) => _ConversationTile(list[i], showSide: both),
                 ),
         ),
@@ -104,10 +106,16 @@ class _ConversationTile extends ConsumerWidget {
     final colors = context.colors;
     final r = c.request;
     final unread = c.unread > 0;
-    final other = c.side == ActorType.referrer ? (r.candidate?.fullName ?? '') : referrerLabel(r.referrer, t);
+    final asReferrer = c.side == ActorType.referrer;
+    final other = asReferrer ? (r.candidate?.fullName ?? t.t('actor.CANDIDATE')) : referrerLabel(r.referrer, t);
+    final photo = asReferrer ? r.candidate?.photoFileId : r.referrer.photoFileId;
     final m = c.lastMessage;
-    final preview = m == null
-        ? t.t('inbox.noMessages')
+    // the job seeker waits for the referrer's first message
+    final waiting = m == null && !asReferrer && !c.writable && chatWritable.contains(r.status);
+    final preview = waiting
+        ? t.t('m.chat.waitingShort')
+        : m == null
+        ? t.t(asReferrer ? 'm.chat.sayHi' : 'inbox.noMessages')
         : [
             if (m.mine) '${t.t('chat.you')}:',
             if (m.deleted)
@@ -117,55 +125,102 @@ class _ConversationTile extends ConsumerWidget {
             else
               '📎 ${t.t('chat.attachment')}',
           ].join(' ');
-    final strong = unread ? const TextStyle(fontWeight: FontWeight.w700) : null;
 
-    return Material(
-      color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.md, side: BorderSide(color: colors.line)),
-      child: InkWell(
-        borderRadius: AppRadius.md,
-        onTap: () => context.push(Paths.requestChat(r.id)),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 12, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(r.opportunity.title, style: theme.textTheme.titleSmall?.merge(strong)),
-                    const SizedBox(height: 2),
-                    Text(
-                      [if (showSide) t.t('mode.${c.side.wire}'), r.opportunity.companyName, other].where((s) => s.isNotEmpty).join(' · '),
-                      style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      preview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: unread ? null : colors.muted).merge(strong),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+    return InkWell(
+      onTap: () => context.push(Paths.requestChat(r.id)),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
+        child: Row(
+          children: [
+            FileAvatar(
+              fileId: photo,
+              size: 52,
+              label: other,
+              fallback: Text(other.isEmpty ? '?' : other.characters.first, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (m != null) Text(t.date(m.createdAt), style: theme.textTheme.labelSmall?.copyWith(color: colors.muted)),
-                  const SizedBox(height: 6),
-                  if (unread)
-                    Badge(label: Text('${c.unread}'), backgroundColor: colors.brand, textColor: colors.brandInk)
-                  else
-                    StatusChip(r.status),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          other,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: unread ? FontWeight.w800 : FontWeight.w600),
+                        ),
+                      ),
+                      if (m != null)
+                        Text(
+                          _when(t, m.createdAt),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: unread ? colors.brand : colors.muted,
+                            fontWeight: unread ? FontWeight.w700 : null,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    [if (showSide) t.t('mode.${c.side.wire}'), r.opportunity.title, r.opportunity.companyName].where((s) => s.isNotEmpty).join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(color: colors.muted),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      if (waiting) ...[Icon(Icons.lock_clock_outlined, size: 15, color: colors.muted), const SizedBox(width: 4)],
+                      if (m != null && m.mine && !m.deleted) ...[
+                        Icon(m.seen ? Icons.done_all_rounded : Icons.done_rounded, size: 15, color: m.seen ? colors.brand : colors.muted),
+                        const SizedBox(width: 4),
+                      ],
+                      Expanded(
+                        child: Text(
+                          preview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: unread ? colors.text : colors.muted,
+                            fontWeight: unread ? FontWeight.w600 : null,
+                            fontStyle: m == null ? FontStyle.italic : null,
+                          ),
+                        ),
+                      ),
+                      if (unread) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 22),
+                          padding: const EdgeInsetsDirectional.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(color: colors.brand, borderRadius: BorderRadius.circular(99)),
+                          child: Text(
+                            c.unread > 99 ? '99+' : '${c.unread}',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.labelSmall?.copyWith(color: colors.brandInk, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  /// A time today, "Yesterday", or a short date.
+  static String _when(I18n t, DateTime at) {
+    final d = at.toLocal(), now = DateTime.now();
+    bool same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+    if (same(d, now)) return t.time(d);
+    if (same(d, now.subtract(const Duration(days: 1)))) return t.t('m.chat.yesterday');
+    return t.date(d, withTime: false);
   }
 }
 

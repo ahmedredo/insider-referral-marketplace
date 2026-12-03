@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../app/paths.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
-import 'mode_switch.dart';
 
 /// The website's logo mark: "IR" on a brand gradient, rounded square (app.component.ts `.mark`).
 class BrandMark extends StatelessWidget {
@@ -67,25 +66,19 @@ class BrandLogo extends ConsumerWidget {
   }
 }
 
-/// The website's theme button: System → Light → Dark → System, same icons and labels.
+/// Light ⇄ dark in one tap (shown where there is no Settings page, e.g. before signing in).
 class ThemeToggleButton extends ConsumerWidget {
   const ThemeToggleButton({super.key});
-
-  static const _next = {ThemeMode.system: ThemeMode.light, ThemeMode.light: ThemeMode.dark, ThemeMode.dark: ThemeMode.system};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final mode = ref.watch(themeModeProvider);
-    final (icon, key) = switch (mode) {
-      ThemeMode.light => (Icons.light_mode_outlined, 'theme.light'),
-      ThemeMode.dark => (Icons.dark_mode_outlined, 'theme.dark'),
-      ThemeMode.system => (Icons.desktop_windows_outlined, 'theme.system'),
-    };
+    final dark = mode != ThemeMode.light;
     return IconButton(
-      tooltip: t.t(key),
-      icon: Icon(icon, size: 21),
-      onPressed: () => ref.read(themeModeProvider.notifier).set(_next[mode]!),
+      tooltip: t.t(dark ? 'theme.dark' : 'theme.light'),
+      icon: Icon(dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, size: 21),
+      onPressed: () => ref.read(themeModeProvider.notifier).set(dark ? ThemeMode.light : ThemeMode.dark),
     );
   }
 }
@@ -104,8 +97,8 @@ class SettingsButton extends ConsumerWidget {
 
 /// Top bar of a main tab, styled like the website's header: brand mark, the page title, then icon buttons
 /// (page actions, theme toggle, settings). A hairline separates it from the page (theme's AppBar shape).
-/// Tab top bar: logo, title, the page's own buttons, and the mode switch at the far end. [settings] adds the gear
-/// (only on the Profile tab: settings live there).
+/// Tab top bar: logo, title, the page's own buttons. [settings] adds the gear (only on the Profile tab: settings
+/// live there). Switching between job hunting and referring lives in the Profile tab.
 AppBar brandAppBar({required String title, List<Widget> actions = const [], PreferredSizeWidget? bottom, bool settings = false}) => AppBar(
   automaticallyImplyLeading: false,
   titleSpacing: 16,
@@ -117,7 +110,7 @@ AppBar brandAppBar({required String title, List<Widget> actions = const [], Pref
       Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
     ],
   ),
-  actions: [...actions, if (settings) const SettingsButton(), const ModeSwitch(), const SizedBox(width: 8)],
+  actions: [...actions, if (settings) const SettingsButton(), const SizedBox(width: 8)],
   bottom: bottom,
 );
 
