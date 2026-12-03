@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api.service';
@@ -12,7 +13,7 @@ import { ProfessionPickerComponent } from '../../shared/profession-picker.compon
 @Component({
   selector: 'app-candidate-profile',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, SkeletonComponent, CvLinksComponent, AvatarComponent, ProfessionPickerComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent, CvLinksComponent, AvatarComponent, ProfessionPickerComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'candidate.profileTitle' | t }}</h1>
@@ -38,7 +39,12 @@ import { ProfessionPickerComponent } from '../../shared/profession-picker.compon
             <h3>{{ 'candidate.points' | t }}</h3>
             @if (points(); as pt) {
               <div style="font-size:2rem;font-weight:700">{{ pt.balance }}</div>
-              <p class="muted small">{{ 'candidate.pointsText' | t: { balance: pt.balance, daily: pt.dailyAllowance } }}</p>
+              @if (pt.locked) {
+                <p class="small">{{ 'candidate.pointsLocked' | t }}</p>
+                @if (pt.lockedRequestId) { <a class="small" [routerLink]="['/requests', pt.lockedRequestId]">{{ 'candidate.pointsPayNow' | t }}</a> }
+              } @else {
+                <p class="muted small">{{ 'candidate.pointsText' | t: { balance: pt.balance, daily: pt.dailyAllowance } }}</p>
+              }
             }
           </section>
 

@@ -41,6 +41,9 @@ public class OpportunityService {
     private final ReferralRequestService requestService;
     @org.springframework.beans.factory.annotation.Autowired
     private com.insider.referral.request.ReferralRequestRepository requests;
+    /** Unpaid commission blocks posting and joining (the payment module implements it). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ReferralRequestService.CommissionGate commissionGate;
     private final NotificationService notifications;
     private final SettingsService settings;
     private final AuditService audit;
@@ -74,6 +77,7 @@ public class OpportunityService {
     @Transactional
     public OpportunityDto create(Long referrerId, CreateOpportunity body) {
         ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
+        requireNoUnpaidCommission(referrerId);
         String jobLink = blankToNull(body.jobLink());
         boolean internal = Boolean.TRUE.equals(body.internal());
         // a public role needs its job link (it is also how duplicates are found); internal roles have none
@@ -168,6 +172,7 @@ public class OpportunityService {
     @Transactional
     public OfferCard join(Long referrerId, Long opportunityId, JoinOpportunity body) {
         ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
+        requireNoUnpaidCommission(referrerId);
         Opportunity o = openOpportunity(opportunityId);
         if (!o.getCompanyId().equals(me.getCompanyId())) {
             throw ApiException.forbidden("You can only refer for your own company");
@@ -379,6 +384,13 @@ public class OpportunityService {
     private OfferCard toCard(ReferrerOffer of) {
         return new OfferCard(of.getId(), of.getPrice(), of.getCapacity(), of.remaining(), of.getStatus(), of.getCapacityMode(),
                 presenter.present(of.getReferrerId()));
+    }
+
+    /** Posting (or joining) waits until every commission has its payment proof (spec 8). */
+    private void requireNoUnpaidCommission(Long referrerId) {
+        if (commissionGate != null && commissionGate.hasUnpaidCommission(referrerId)) {
+            throw ApiException.conflict("COMMISSION_UNPAID", "Send our commission and upload the proof to post opportunities again");
+        }
     }
 
     private static String blankToNull(String s) {

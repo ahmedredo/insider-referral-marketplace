@@ -75,9 +75,15 @@ class Phases5to7IntegrationTest {
         post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "hi"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));   // not opened yet
         // the referrer opens it to review: both can talk before any decision
-        post(direct.token, "/api/v1/requests/" + req + "/open", Map.of()).andExpect(jsonPath("$.status").value("UNDER_REVIEW"));
+        post(direct.token, "/api/v1/requests/" + req + "/open", Map.of()).andExpect(jsonPath("$.status").value("UNDER_REVIEW"))
+                .andExpect(jsonPath("$.chatStartedAt").doesNotExist());
+        // the referrer writes first; until then the job seeker can read the chat but not write
+        get(cand.token, "/api/v1/requests/" + req + "/chat").andExpect(status().isOk());
+        post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "hi"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_WAITING_FOR_REFERRER"));
         post(direct.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "You should apply on the company site first"))
                 .andExpect(status().isCreated());
+        get(cand.token, "/api/v1/requests/" + req).andExpect(jsonPath("$.chatStartedAt").exists());
         post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "Ok, applying now"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.senderRole").value("CANDIDATE"));
         post(direct.token, "/api/v1/requests/" + req + "/accept", Map.of()).andExpect(status().isOk());
@@ -112,7 +118,15 @@ class Phases5to7IntegrationTest {
         get(cand.token, "/api/v1/files/" + referralProof + "/download-url").andExpect(status().isOk());
 
         // ------------------------------------------------ phase 6: Direct payment + commission
+        // a second post by the same referrer, made before any commission is due (used for the overdue check below)
+        long opp2 = body(post(direct.token, "/api/v1/opportunities", Map.of("title", "ML Engineer", "specialization", "data-engineering",
+                "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3))).get("id").asLong();
         post(cand.token, "/api/v1/requests/" + req + "/interview", Map.of()).andExpect(jsonPath("$.status").value("INTERVIEW_SCHEDULED"));
+        // the interview locks the job seeker's points until they pay with a proof
+        get(cand.token, "/api/v1/candidate/points").andExpect(jsonPath("$.locked").value(true))
+                .andExpect(jsonPath("$.balance").value(0)).andExpect(jsonPath("$.lockedRequestId").value(Math.toIntExact(req)));
+        post(cand.token, "/api/v1/requests", Map.of("offerId", offerOf(opp2, 0)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("POINTS_LOCKED_PAYMENT_DUE"));
         JsonNode pay = body(get(cand.token, "/api/v1/requests/" + req + "/payment").andExpect(status().isOk()));
         assertThat(pay.get("status").asText()).isEqualTo("DUE");
         assertThat(pay.get("amount").decimalValue()).isEqualByComparingTo("300");
@@ -130,17 +144,22 @@ class Phases5to7IntegrationTest {
         long transfer = upload(cand.token, "PROOF", "png");
         post(cand.token, "/api/v1/requests/" + req + "/payment/mark-paid", Map.of("fileId", transfer))
                 .andExpect(jsonPath("$.status").value("MARKED_PAID"));
+        // paid with a proof: the points are back
+        get(cand.token, "/api/v1/candidate/points").andExpect(jsonPath("$.locked").value(false))
+                .andExpect(jsonPath("$.balance").value(org.hamcrest.Matchers.greaterThan(0)));
         post(direct.token, "/api/v1/requests/" + req + "/payment/confirm", Map.of()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         get(cand.token, "/api/v1/requests/" + req).andExpect(jsonPath("$.status").value("COMPLETED"));
 
         JsonNode dues = body(get(direct.token, "/api/v1/referrer/commissions"));
         assertThat(dues.get(0).get("amount").decimalValue()).isEqualByComparingTo("60");
         long dueId = dues.get(0).get("id").asLong();
+        // an unpaid commission blocks posting right away (not only once overdue)
+        post(direct.token, "/api/v1/opportunities", Map.of("title", "Blocked", "specialization", "data-engineering",
+                "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMISSION_UNPAID"));
 
         // Overdue commission blocks accepting (due date pushed into the past via the config).
         put(admin, "/api/v1/admin/settings", Map.of("payment.commissionOverdueDays", "0")).andExpect(status().isOk());
-        long opp2 = body(post(direct.token, "/api/v1/opportunities", Map.of("title", "ML Engineer", "specialization", "data-engineering",
-                "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3))).get("id").asLong();
         User cand2 = candidate();
         long req2 = body(post(cand2.token, "/api/v1/requests", Map.of("offerId", offerOf(opp2, 0)))).get("id").asLong();
         jdbcBackdateCommission(admin, dueId);
@@ -149,6 +168,9 @@ class Phases5to7IntegrationTest {
         long commissionProof = upload(direct.token, "PROOF", "png");
         post(direct.token, "/api/v1/referrer/commissions/" + dueId + "/proof", Map.of("fileId", commissionProof))
                 .andExpect(jsonPath("$.status").value("PROOF_UPLOADED"));
+        // the proof is enough to post again (an admin confirms it later)
+        post(direct.token, "/api/v1/opportunities", Map.of("title", "Posting again", "specialization", "data-engineering",
+                "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3)).andExpect(status().isCreated());
         assertThat(body(get(admin, "/api/v1/notifications")).toString()).contains("ADMIN_COMMISSION_TO_CONFIRM");
         post(admin, "/api/v1/admin/commissions/" + dueId + "/confirm", Map.of()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         // The referrer's commission transfer stays between referrer and platform (could de-anonymize them).

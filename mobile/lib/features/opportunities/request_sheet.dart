@@ -8,6 +8,7 @@ import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
+import '../../core/theme/app_theme.dart';
 import '../candidate/cv_links.dart';
 import '../common/forms.dart';
 import '../common/sheets.dart';
@@ -15,13 +16,14 @@ import '../common/widgets.dart';
 import '../requests/request_providers.dart';
 import 'opportunity_providers.dart';
 
-/// "Request review · 1 point": message, which CV link to send, points left.
+/// "Ask for a referral": who you ask, which CV link to send, an optional note, points left.
 Future<void> showRequestSheet(BuildContext context, {required OfferCard offer}) async {
   final created = await showModalBottomSheet<RequestView>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
+    showDragHandle: true,
     builder: (_) => _RequestSheet(offer: offer),
   );
   if (created != null && context.mounted) context.push(Paths.request(created.id));
@@ -104,9 +106,15 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     final points = ref.watch(pointsProvider);
     final cvs = profile.valueOrNull?.cvs ?? const <Cv>[];
     final cvId = _chosenCv(cvs);
-    final noPoints = (points.valueOrNull?.balance ?? 1) <= 0;
+    final locked = points.valueOrNull?.locked ?? false;
+    final noPoints = locked || (points.valueOrNull?.balance ?? 1) <= 0;
     final needLinkedin = ref.watch(meProvider)?.linkedinUrl == null;
     final canSend = !_sending && !noPoints && cvId != null && profile.hasValue && (!needLinkedin || _linkedin.text.trim().isNotEmpty);
+
+    final c = context.colors;
+    final referrer = widget.offer.referrer;
+    final name = referrerLabel(referrer, t);
+    final where = [referrer.roleTitle, referrer.companyName].whereType<String>().where((x) => x.isNotEmpty).join(' · ');
 
     return Padding(
       padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -116,25 +124,63 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(t.t('opp.requestTitle'), style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text('${referrerLabel(widget.offer.referrer, t)} · ${t.money(widget.offer.price)}', style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _message,
-              minLines: 3,
-              maxLines: 6,
-              maxLength: 2000,
-              textDirection: _message.text.isEmpty ? null : textDirOf(_message.text),
-              decoration: InputDecoration(labelText: '${t.t('opp.message')} (${t.t('common.optional')})', alignLabelWithHint: true),
+            Text(t.t('m.req.sheetTitle'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 14),
+            // who you're asking, and what it costs if you get an interview
+            Container(
+              padding: const EdgeInsetsDirectional.all(12),
+              decoration: BoxDecoration(color: c.surface2, borderRadius: AppRadius.md),
+              child: Row(
+                children: [
+                  FileAvatar(
+                    fileId: referrer.photoFileId,
+                    size: 40,
+                    label: name,
+                    fallback: Text(name.isEmpty ? '?' : name.characters.first, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: theme.textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (where.isNotEmpty)
+                          Text(where, style: theme.textTheme.bodySmall?.copyWith(color: c.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(t.money(widget.offer.price), style: theme.textTheme.titleSmall?.copyWith(color: c.brand, fontWeight: FontWeight.w700)),
+                      Text(t.t('m.req.payLater'), style: theme.textTheme.labelSmall?.copyWith(color: c.muted)),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 20),
             if (profile.hasValue)
               CvPicker(cvs: cvs, selected: cvId, onChanged: (id) => setState(() => _cvId = id))
             else
               const Skeleton(height: 56),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _message,
+              minLines: 2,
+              maxLines: 5,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              textDirection: _message.text.isEmpty ? null : textDirOf(_message.text),
+              decoration: InputDecoration(
+                labelText: '${t.t('m.req.whyFit')} (${t.t('common.optional')})',
+                hintText: t.t('m.req.whyFitHint'),
+                alignLabelWithHint: true,
+              ),
+            ),
             if (needLinkedin) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 4),
               TextField(
                 controller: _linkedin,
                 keyboardType: TextInputType.url,
@@ -148,22 +194,44 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
                 ),
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             points.when(
               loading: () => const Skeleton(height: 20),
               error: (_, _) => const SizedBox.shrink(),
-              data: (p) => noPoints
+              data: (p) => p.locked
+                  ? NoticeBanner(
+                      t.t('m.points.lockedReq'),
+                      tone: Tone.warn,
+                      icon: Icons.lock_outline_rounded,
+                      actionLabel: p.lockedRequestId == null ? null : t.t('m.points.payNow'),
+                      onAction: p.lockedRequestId == null
+                          ? null
+                          : () {
+                              final router = GoRouter.of(context);
+                              Navigator.pop(context);
+                              router.push(Paths.request(p.lockedRequestId!));
+                            },
+                    )
+                  : noPoints
                   ? NoticeBanner(t.t('err.NOT_ENOUGH_POINTS'))
-                  : Text(
-                      '${t.t('candidate.pointsText', {'balance': t.number(p.balance), 'daily': t.number(p.dailyAllowance)})}\n${t.t('m.req.cost')}',
-                      style: theme.textTheme.bodySmall,
+                  : Row(
+                      children: [
+                        Icon(Icons.bolt_rounded, size: 18, color: c.brand),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            t.t('m.req.pointsLine', {'n': t.number(p.balance)}),
+                            style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+                          ),
+                        ),
+                      ],
                     ),
             ),
             if (_error != null) ...[const SizedBox(height: 12), NoticeBanner(t.error(_error!))],
             const SizedBox(height: 16),
-            BusyButton(label: t.t('opp.request'), busy: _sending, onPressed: canSend ? () => _send(profile.requireValue) : null),
-            const SizedBox(height: 8),
-            OutlinedButton(onPressed: _sending ? null : () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
+            BusyButton(label: t.t('m.req.send'), busy: _sending, onPressed: canSend ? () => _send(profile.requireValue) : null),
+            const SizedBox(height: 4),
+            TextButton(onPressed: _sending ? null : () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
           ],
         ),
       ),

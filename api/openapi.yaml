@@ -774,7 +774,7 @@ paths:
     post:
       tags: [chat]
       operationId: sendChat
-      description: Writable from UNDER_REVIEW (the referrer opened the request) until the request ends. Phone numbers, emails and contact links are replaced by [hidden] before storage. The other party receives it on /user/queue/chat.
+      description: Writable from UNDER_REVIEW (the referrer opened the request) until the request ends. The referrer writes first; the job seeker gets 409 CHAT_WAITING_FOR_REFERRER until then. Phone numbers, emails and contact links are replaced by [hidden] before storage. The other party receives it on /user/queue/chat.
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SendChat' } } } }
       responses:
@@ -1150,6 +1150,10 @@ components:
         balance: { type: integer }
         dailyAllowance: { type: integer }
         nextResetAt: { type: string, format: date-time }
+        locked:
+          type: boolean
+          description: An interview was reported on one of the job seeker's requests and they haven't sent the payment with a proof yet. The balance reads 0 and requests fail with 409 POINTS_LOCKED_PAYMENT_DUE until they do.
+        lockedRequestId: { type: integer, format: int64, nullable: true, description: The request to pay for. }
 
     ReferrerStats:
       type: object
@@ -1442,6 +1446,11 @@ components:
         updatedAt: { type: string, format: date-time }
         referrer: { $ref: '#/components/schemas/PublicReferrer' }
         candidate: { $ref: '#/components/schemas/CandidateSummary' }
+        chatStartedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the referrer sent the first chat message. Until then the job seeker can read the chat but not write (409 CHAT_WAITING_FOR_REFERRER).
     HistoryEntry:
       type: object
       properties:

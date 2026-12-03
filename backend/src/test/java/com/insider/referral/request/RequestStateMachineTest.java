@@ -38,7 +38,7 @@ class RequestStateMachineTest {
             "INTERVIEW_SCHEDULED, CONFIRM_PAYMENT, REFERRER, PAID",
             "INTERVIEW_SCHEDULED, CONFIRM_PAYMENT, ADMIN, PAID",
             "PAID, COMPLETE, SYSTEM, COMPLETED",
-            "INTERVIEW_SCHEDULED, MARK_NOT_SELECTED, ADMIN, NOT_SELECTED",
+            "INTERVIEW_SCHEDULED, CANCEL, ADMIN, CANCELLED",
             "REQUESTED, CANCEL, ADMIN, CANCELLED",
             "ACCEPTED, CANCEL, SYSTEM, CANCELLED",
     })
@@ -62,6 +62,8 @@ class RequestStateMachineTest {
         for (RequestStatus s : EnumSet.of(REFERRED, INTERVIEW_SCHEDULED, PAID)) {
             for (RequestEvent e : EnumSet.of(CLEAR, DELETE_OPPORTUNITY, EXPIRE, CANCEL)) {
                 for (ActorType a : ActorType.values()) {
+                    // the one exception: an admin cancels a false interview claim
+                    if (s == INTERVIEW_SCHEDULED && e == CANCEL && a == ActorType.ADMIN) continue;
                     assertThat(RequestStateMachine.canApply(s, e, a)).as("%s %s %s", s, e, a).isFalse();
                 }
             }
@@ -87,7 +89,13 @@ class RequestStateMachineTest {
     @Test
     void referrerCannotDeclareNotSelected() {
         assertForbidden(REFERRED, MARK_NOT_SELECTED, REFERRER);
-        assertForbidden(INTERVIEW_SCHEDULED, MARK_NOT_SELECTED, CANDIDATE);
+    }
+
+    @Test
+    void anInterviewIsNeverNotSelected_theJobSeekerPays() {
+        assertInvalid(INTERVIEW_SCHEDULED, MARK_NOT_SELECTED);
+        assertForbidden(INTERVIEW_SCHEDULED, CANCEL, CANDIDATE);
+        assertForbidden(INTERVIEW_SCHEDULED, CANCEL, REFERRER);
         assertForbidden(REQUESTED, CANCEL, REFERRER);
     }
 

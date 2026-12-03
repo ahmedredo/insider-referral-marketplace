@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import jakarta.persistence.LockModeType;
@@ -65,6 +66,24 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
     Page<ReferralRequest> findByReferrerIdOrderByCreatedAtDesc(Long referrerId, Pageable page);
 
     Page<ReferralRequest> findByReferrerIdAndStatusInOrderByCreatedAtDesc(Long referrerId, Collection<RequestStatus> statuses, Pageable page);
+
+    /**
+     * Requests that lock the job seeker's points: an interview was reported (by either side, not disputed) and the
+     * job seeker hasn't sent their payment with a proof yet. Oldest first.
+     */
+    @Query(value = """
+            select r.id from referral_requests r
+            left join payments p on p.request_id = r.id
+            where r.candidate_id = :candidateId and r.status = 'INTERVIEW_SCHEDULED' and r.disputed = false
+              and (p.id is null or p.status = 'DUE')
+            order by r.id
+            """, nativeQuery = true)
+    List<Long> paymentLockRequestIds(Long candidateId);
+
+    /** The referrer's first chat message opens the chat for the job seeker (no version bump: it isn't a state change). */
+    @Modifying
+    @Query(value = "update referral_requests set chat_started_at = :now where id = :id and chat_started_at is null", nativeQuery = true)
+    int markChatStarted(Long id, Instant now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from ReferralRequest r where r.id = :id")

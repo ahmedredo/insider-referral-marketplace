@@ -71,6 +71,9 @@ class FakePicker implements FilePicking {
 class Backend {
   int points = 3;
 
+  /// The request whose unpaid interview puts the points on hold (null = not on hold).
+  int? lockedBy;
+
   /// Saved CV links (GET/POST /candidate/cvs, listed on the profile).
   List<Map<String, Object?>> cvs = [
     {'id': 11, 'label': 'Backend', 'url': 'https://drive.google.com/file/d/backend/view'},
@@ -116,7 +119,16 @@ class Backend {
       if (p.endsWith('/opportunities/7')) return (200, {...opp(7), ...opp7});
       if (p.endsWith('/opportunities/7/offers')) return (200, [offer(1, anonymous: true), offer(2, anonymous: false, remaining: 0)]);
       if (p.endsWith('/candidate/points')) {
-        return (200, {'balance': points, 'dailyAllowance': 10, 'nextResetAt': '2026-11-30T22:00:00Z'});
+        return (
+          200,
+          {
+            'balance': lockedBy == null ? points : 0,
+            'dailyAllowance': 10,
+            'nextResetAt': '2026-11-30T22:00:00Z',
+            'locked': lockedBy != null,
+            'lockedRequestId': lockedBy,
+          },
+        );
       }
       if (p.endsWith('/candidate/profile') && o.method == 'GET') {
         return (200, {'userId': 1, 'fullName': 'Sara', 'photoFileId': photoFileId, 'cvs': cvs, 'pointsBalance': points});
@@ -233,13 +245,14 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
     await tester.pumpAndSettle();
-    expect(inSheet(find.text(en.t('opp.requestTitle'))), findsOneWidget);
-    expect(inSheet(find.textContaining('3 of 10 left')), findsOneWidget);
+    expect(inSheet(find.text(en.t('m.req.sheetTitle'))), findsOneWidget);
+    expect(inSheet(find.text(en.t('m.req.pointsLine', {'n': '3'}))), findsOneWidget);
+    expect(inSheet(find.textContaining('get it back')), findsNothing, reason: 'no promise of a refund');
     expect(inSheet(find.text(en.t('cv.which'))), findsOneWidget);
     expect(inSheet(find.text('Backend')), findsOneWidget);
 
     await tester.enterText(inSheet(find.byType(TextField)), 'Hi, I have 3 years in Spring');
-    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('opp.request'))));
+    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('m.req.send'))));
     await tester.pumpAndSettle();
 
     expect(b.created.single, {'offerId': 1, 'cvId': 11, 'message': 'Hi, I have 3 years in Spring'});
@@ -254,7 +267,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
     await tester.pumpAndSettle();
 
-    final send = inSheet(find.widgetWithText(FilledButton, en.t('opp.request')));
+    final send = inSheet(find.widgetWithText(FilledButton, en.t('m.req.send')));
     expect(inSheet(find.text(en.t('err.CV_REQUIRED'))), findsOneWidget);
     expect(tester.widget<FilledButton>(send).onPressed, isNull, reason: 'no CV yet');
 
@@ -288,7 +301,21 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
     await tester.pumpAndSettle();
     expect(inSheet(find.text(en.t('err.NOT_ENOUGH_POINTS'))), findsOneWidget);
-    expect(tester.widget<FilledButton>(inSheet(find.widgetWithText(FilledButton, en.t('opp.request')))).onPressed, isNull);
+    expect(tester.widget<FilledButton>(inSheet(find.widgetWithText(FilledButton, en.t('m.req.send')))).onPressed, isNull);
+  });
+
+  testWidgets('request sheet: points on hold after an interview -> explains, blocks, links to the payment', (tester) async {
+    final b = Backend()..lockedBy = 3;
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
+    c.read(routerProvider).push('/opportunities/7');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text(en.t('m.points.lockedReq'))), findsOneWidget);
+    expect(tester.widget<FilledButton>(inSheet(find.widgetWithText(FilledButton, en.t('m.req.send')))).onPressed, isNull);
+    await tester.tap(inSheet(find.text(en.t('m.points.payNow'))));
+    await tester.pumpAndSettle();
+    expect(path(c), '/requests/3');
   });
 
   testWidgets('my requests: Active hides ended requests, All shows everything, tap opens the request', (tester) async {
@@ -324,6 +351,23 @@ void main() {
     expect(b.uploads.single.files.single.value.contentType.toString(), 'image/jpeg');
     expect(b.profileUpdates.single, {'photoFileId': 51}, reason: 'only the photo changes');
     expect(find.text(en.t('ref.photoSaved')), findsOneWidget);
+  });
+
+  testWidgets('profile: the mode tiles at the top, log out and delete account at the bottom', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
+    c.read(routerProvider).go('/candidate/profile');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('m.mode.title')), findsOneWidget);
+    expect(find.text(en.t('m.mode.card.seeking')), findsOneWidget);
+    expect(find.text(en.t('m.mode.card.referring')), findsOneWidget);
+    await tester.dragUntilVisible(find.text(en.t('m.deleteAccount.action')), find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('nav.logout')), findsOneWidget);
+    await tester.tap(find.text(en.t('nav.logout')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('m.logout.title')), findsOneWidget, reason: 'asks first');
   });
 
   testWidgets('profile: points ring, My CVs links (add), interests saved on change', (tester) async {

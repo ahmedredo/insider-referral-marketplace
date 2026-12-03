@@ -12,7 +12,9 @@ import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/mode_switch.dart';
 import '../common/referring_card.dart';
+import '../common/settings_screen.dart' show AccountActionsCard;
 import '../common/sheets.dart';
 import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
@@ -63,12 +65,15 @@ class CandidateProfileScreen extends ConsumerWidget {
       body: profile.when(
         skipLoadingOnRefresh: true,
         loading: () => const SkeletonList(count: 3, cardHeight: 120),
-        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(candidateProfileProvider)),
+        // switching sides and logging out still work when the profile can't load
+        error: (e, _) => profileTabFallback(t, e, () => ref.invalidate(candidateProfileProvider)),
         data: (p) => RefreshIndicator(
           onRefresh: refresh,
           child: ListView(
             padding: const EdgeInsetsDirectional.all(16),
             children: [
+              const ModeCard(),
+              const SizedBox(height: 12),
               _NameCard(p),
               const SizedBox(height: 12),
               const ReferringCard(),
@@ -78,6 +83,8 @@ class CandidateProfileScreen extends ConsumerWidget {
               const _PointsCard(),
               const SizedBox(height: 12),
               const _InterestsCard(),
+              const SizedBox(height: 24),
+              const AccountActionsCard(),
             ],
           ),
         ),
@@ -231,7 +238,9 @@ class _PointsCard extends ConsumerWidget {
                       track: context.colors.mutedSoft,
                     ),
                     child: Center(
-                      child: Text(t.number(p.balance), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      child: p.locked
+                          ? Icon(Icons.lock_rounded, size: 34, color: context.colors.warn)
+                          : Text(t.number(p.balance), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
                     ),
                   ),
                 ),
@@ -245,7 +254,17 @@ class _PointsCard extends ConsumerWidget {
                       t.t('candidate.points'),
                       info: [t.t('m.points.info'), if (p.nextResetAt != null) t.t('m.points.nextReset', {'t': t.date(p.nextResetAt)})].join('\n\n'),
                     ),
-                    Text(t.t('candidate.pointsText', {'balance': t.number(p.balance), 'daily': t.number(p.dailyAllowance)})),
+                    if (p.locked) ...[
+                      Text(t.t('m.points.lockedShort'), style: TextStyle(color: context.colors.warn, fontWeight: FontWeight.w600)),
+                      if (p.lockedRequestId != null)
+                        TextButton.icon(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                          onPressed: () => context.push(Paths.request(p.lockedRequestId!)),
+                          icon: const Icon(Icons.lock_open_rounded, size: 18),
+                          label: Text(t.t('m.points.payNow')),
+                        ),
+                    ] else
+                      Text(t.t('candidate.pointsText', {'balance': t.number(p.balance), 'daily': t.number(p.dailyAllowance)})),
                   ],
                 ),
               ),

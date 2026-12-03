@@ -34,6 +34,12 @@ public class PaymentSupport implements CommissionGate {
         return commissions.existsByReferrerIdAndStatusAndDueAtBefore(referrerId, CommissionDue.Status.PENDING, Instant.now(clock));
     }
 
+    /** Any commission still waiting for the referrer's payment proof (not yet overdue too) blocks posting. */
+    @Override
+    public boolean hasUnpaidCommission(Long referrerId) {
+        return commissions.existsByReferrerIdAndStatus(referrerId, CommissionDue.Status.PENDING);
+    }
+
     @Scheduled(cron = "0 0 10 * * *", zone = "Africa/Cairo")
     public void dailyPaymentJobs() {
         lock.runExclusive("payment-reminders", () -> log.info("Payment reminders sent: {}, overdue commissions notified: {}",

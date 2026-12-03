@@ -40,8 +40,9 @@ import com.insider.referral.request.RequestStatus;
 /**
  * Spec 6.5: 1:1 chat per request. Opens once the referrer opens the request to review it (so they can ask
  * questions or say "apply on the company site first" before deciding), writable while the request is live,
- * readable forever after. Messages are masked before storage; the other side gets them over WebSocket at
- * /user/queue/chat. Sender identity is expressed as a role, never a user id.
+ * readable forever after. The referrer writes first: until they do, the job seeker can't send anything.
+ * Messages are masked before storage; the other side gets them over WebSocket at /user/queue/chat.
+ * Sender identity is expressed as a role, never a user id.
  *
  * <p>Also: an inbox of conversations with unread counts, read positions ("seen"), one grouped notification
  * per conversation, a typing signal, and editing (15 minutes) or deleting your own messages. Edited and
@@ -117,6 +118,9 @@ public class ChatService {
         ReferralRequest r = requests.getVisible(requestId, actor);
         // Admins can always write (spec 7: "contact both parties via an admin message"), even after the request ended.
         if (!admin) requireWritable(r);
+        if (actor.type() == ActorType.CANDIDATE && r.getChatStartedAt() == null) {
+            throw ApiException.conflict("CHAT_WAITING_FOR_REFERRER", "You can reply once the referrer writes to you");
+        }
         String text = body.body() == null ? null : body.body().strip();
         if ((text == null || text.isEmpty()) && body.attachmentFileId() == null) {
             throw ApiException.badRequest("EMPTY_MESSAGE", "Write something or attach a file");
@@ -138,6 +142,9 @@ public class ChatService {
         m.setAttachmentFileId(body.attachmentFileId());
         m.setCreatedAt(Instant.now(clock));
         messages.save(m);
+        if (actor.type() == ActorType.REFERRER && r.getChatStartedAt() == null) {
+            requestRepo.markChatStarted(requestId, m.getCreatedAt());
+        }
         // replying means you've read the conversation: move your read position and clear your chat notification
         if (!admin) {
             messages.markRead(requestId, actor.userId(), m.getId(), Instant.now(clock));
@@ -284,7 +291,7 @@ public class ChatService {
                     ChatMessage m = last.get(r.getId());
                     ChatMessageDto dto = m == null ? null : toDto(m, r, actor.userId(), otherPartyRead(r, actor));
                     return new ChatSummary(presenter.present(r, actor), dto, unread.getOrDefault(r.getId(), 0L),
-                            WRITABLE.contains(r.getStatus()), actor.type());
+                            canWrite(r, actor), actor.type());
                 })
                 .sorted(Comparator.comparing((ChatSummary s) -> s.lastMessage() != null ? s.lastMessage().createdAt() : s.request().createdAt())
                         .reversed())
@@ -311,12 +318,17 @@ public class ChatService {
         } catch (ApiException e) {
             return;
         }
-        if (!WRITABLE.contains(r.getStatus())) return;
+        if (!canWrite(r, actor)) return;
         Long other = actor.type() == ActorType.CANDIDATE ? r.getReferrerId() : r.getCandidateId();
         ws.convertAndSendToUser(String.valueOf(other), "/queue/chat-typing", new Typing(requestId, actor.type()));
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** The request is live and, for the job seeker, the referrer has written first. */
+    private static boolean canWrite(ReferralRequest r, Actor actor) {
+        return WRITABLE.contains(r.getStatus()) && (actor.type() != ActorType.CANDIDATE || r.getChatStartedAt() != null);
+    }
 
     private static void requireWritable(ReferralRequest r) {
         if (!WRITABLE.contains(r.getStatus())) {

@@ -20,8 +20,8 @@ class ThemeModeController extends Notifier<ThemeMode> {
 
   @override
   ThemeMode build() {
-    final s = ref.read(sharedPrefsProvider).getString(key);
-    return ThemeMode.values.firstWhere((m) => m.name == s, orElse: () => ThemeMode.system);
+    // light or dark only; dark unless light was picked (an old "same as phone" choice becomes dark)
+    return ref.read(sharedPrefsProvider).getString(key) == ThemeMode.light.name ? ThemeMode.light : ThemeMode.dark;
   }
 
   void set(ThemeMode mode) {

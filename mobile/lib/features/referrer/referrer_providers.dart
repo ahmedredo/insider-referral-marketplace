@@ -18,6 +18,16 @@ final commissionsProvider = FutureProvider.autoDispose<List<Commission>>((ref) {
   return ref.watch(apiProvider).myCommissions();
 });
 
+/// The first commission the referrer still has to send (no proof yet). While there is one, posting and joining
+/// opportunities is blocked (409 COMMISSION_UNPAID).
+final unpaidCommissionProvider = Provider.autoDispose<Commission?>((ref) {
+  final list = ref.watch(commissionsProvider).valueOrNull ?? const <Commission>[];
+  for (final c in list) {
+    if (c.status == CommissionStatus.pending) return c;
+  }
+  return null;
+});
+
 /// What the referrer keeps from [price] (null = the default price), per payout route.
 final payoutPreviewProvider = FutureProvider.autoDispose.family<PayoutPreview, num?>(
   (ref, price) => ref.watch(apiProvider).payoutPreview(price: price),

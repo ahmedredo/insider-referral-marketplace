@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,12 +19,21 @@ public class SettingsService {
     private final SettingRepository repo;
     private final Map<SettingKey, String> cache = new ConcurrentHashMap<>();
     private volatile boolean loaded;
+    /** Our LinkedIn page (app.linkedin-page-url / LINKEDIN_PAGE_URL); the default for PLATFORM_LINKEDIN_URL. */
+    private final String linkedinPageUrl;
 
-    public SettingsService(SettingRepository repo) { this.repo = repo; }
+    public SettingsService(SettingRepository repo) { this(repo, ""); }
+
+    @Autowired
+    public SettingsService(SettingRepository repo, @Value("${app.linkedin-page-url:}") String linkedinPageUrl) {
+        this.repo = repo;
+        this.linkedinPageUrl = linkedinPageUrl == null ? "" : linkedinPageUrl.strip();
+    }
 
     public String get(SettingKey key) {
         ensureLoaded();
-        return cache.getOrDefault(key, key.defaultValue());
+        String fallback = key == SettingKey.PLATFORM_LINKEDIN_URL && !linkedinPageUrl.isEmpty() ? linkedinPageUrl : key.defaultValue();
+        return cache.getOrDefault(key, fallback);
     }
 
     public int getInt(SettingKey key) { return Integer.parseInt(get(key).trim()); }

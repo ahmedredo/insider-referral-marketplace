@@ -120,6 +120,18 @@ class ReferralLifecycleIntegrationTest {
                 .andExpect(jsonPath("$[0].candidate.cvLabel").value("Backend Engineer"));
         post(candidate, "/api/v1/requests/" + reqId + "/accept", Map.of()).andExpect(status().isForbidden());
 
+        // --- CLEAR on a second opportunity refunds the point
+        long opp2 = body(post(referrer, "/api/v1/opportunities", opportunityBody("https://jobs.acme.test/2"))).get("id").asLong();
+        long offer2 = json.readTree(get(null, "/api/v1/opportunities/" + opp2 + "/offers").andReturn().getResponse()
+                .getContentAsString()).get(0).get("offerId").asLong();
+        long req2 = body(post(candidate, "/api/v1/requests", Map.of("offerId", offer2, "cvId", backendCv))).get("id").asLong();
+        get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(8));
+        post(referrer, "/api/v1/offers/" + offer2 + "/clear", Map.of()).andExpect(jsonPath("$.closedRequests").value(1));
+        get(candidate, "/api/v1/requests/" + req2).andExpect(jsonPath("$.status").value("CLOSED_BY_REFERRER"));
+        get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(9));
+        post(candidate, "/api/v1/requests", Map.of("offerId", offer2, "cvId", backendCv))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OFFER_CLOSED"));
+
         // --- lifecycle
         post(referrer, "/api/v1/requests/" + reqId + "/accept", Map.of())
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACCEPTED"))
@@ -134,17 +146,10 @@ class ReferralLifecycleIntegrationTest {
                 .containsExactly("REQUESTED", "UNDER_REVIEW", "ACCEPTED", "REFERRED", "INTERVIEW_SCHEDULED");
         assertThat(hist.toString()).doesNotContain("actorId");
 
-        // --- CLEAR on a second opportunity refunds the point
-        long opp2 = body(post(referrer, "/api/v1/opportunities", opportunityBody("https://jobs.acme.test/2"))).get("id").asLong();
-        long offer2 = json.readTree(get(null, "/api/v1/opportunities/" + opp2 + "/offers").andReturn().getResponse()
-                .getContentAsString()).get(0).get("offerId").asLong();
-        long req2 = body(post(candidate, "/api/v1/requests", Map.of("offerId", offer2, "cvId", backendCv))).get("id").asLong();
-        get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(8));
-        post(referrer, "/api/v1/offers/" + offer2 + "/clear", Map.of()).andExpect(jsonPath("$.closedRequests").value(1));
-        get(candidate, "/api/v1/requests/" + req2).andExpect(jsonPath("$.status").value("CLOSED_BY_REFERRER"));
-        get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(9));
-        post(candidate, "/api/v1/requests", Map.of("offerId", offer2, "cvId", backendCv))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OFFER_CLOSED"));
+
+        // --- an interview puts the job seeker's points on hold until they pay
+        get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.locked").value(true))
+                .andExpect(jsonPath("$.balance").value(0)).andExpect(jsonPath("$.lockedRequestId").value(reqId));
 
         // --- notifications were persisted for the candidate
         get(candidate, "/api/v1/notifications").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThan(3)));

@@ -21,6 +21,9 @@ import com.insider.referral.settings.SettingsService;
 /**
  * Spec 5: N points per day, reset (not accumulated) at 00:00 Africa/Cairo, 1 point per request,
  * refunded when a request ends for reasons that aren't the candidate's fault.
+ * <p>Payment lock: once an interview is reported on one of their requests (by either side), the job seeker's
+ * points read 0 and can't be spent until they send the payment with a proof. The stored balance is untouched,
+ * so it comes back as it was (or freshly reset, on a new day).
  * Besides the midnight job, balances are lazily reset on access so a missed job run never
  * leaves a candidate stuck at zero.
  */
@@ -28,14 +31,19 @@ import com.insider.referral.settings.SettingsService;
 public class PointsService {
     private static final Logger log = LoggerFactory.getLogger(PointsService.class);
 
-    public record PointsBalance(int balance, int dailyAllowance, Instant nextResetAt) {}
+    /** {@code locked}: an unpaid interview holds the points; {@code lockedRequestId} is the request to pay for. */
+    public record PointsBalance(int balance, int dailyAllowance, Instant nextResetAt, boolean locked, Long lockedRequestId) {
+        public PointsBalance(int balance, int dailyAllowance, Instant nextResetAt) { this(balance, dailyAllowance, nextResetAt, false, null); }
+    }
 
     private final CandidateProfileRepository profiles;
+    private final ReferralRequestRepository requests;
     private final SettingsService settings;
     private final Clock clock;
 
-    public PointsService(CandidateProfileRepository profiles, SettingsService settings, Clock clock) {
+    public PointsService(CandidateProfileRepository profiles, ReferralRequestRepository requests, SettingsService settings, Clock clock) {
         this.profiles = profiles;
+        this.requests = requests;
         this.settings = settings;
         this.clock = clock;
     }
@@ -43,13 +51,25 @@ public class PointsService {
     @Transactional
     public PointsBalance balance(Long candidateId) {
         CandidateProfile p = lockedProfile(candidateId);
-        return new PointsBalance(p.getPointsBalance(), settings.getInt(SettingKey.DAILY_POINTS), nextResetAt());
+        int daily = settings.getInt(SettingKey.DAILY_POINTS);
+        Long unpaid = unpaidInterview(candidateId);
+        if (unpaid != null) return new PointsBalance(0, daily, nextResetAt(), true, unpaid);
+        return new PointsBalance(p.getPointsBalance(), daily, nextResetAt());
+    }
+
+    /** The request whose unpaid interview locks the points, or null. */
+    public Long unpaidInterview(Long candidateId) {
+        return requests.paymentLockRequestIds(candidateId).stream().findFirst().orElse(null);
     }
 
     /** @return points charged */
     @Transactional
     public int charge(Long candidateId) {
         int cost = settings.getInt(SettingKey.REQUEST_POINT_COST);
+        if (unpaidInterview(candidateId) != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "POINTS_LOCKED_PAYMENT_DUE",
+                    "Pay for your interview and attach the proof to use your points again");
+        }
         CandidateProfile p = lockedProfile(candidateId);
         if (p.getPointsBalance() < cost) {
             throw new ApiException(HttpStatus.CONFLICT, "NOT_ENOUGH_POINTS", "No points left today");

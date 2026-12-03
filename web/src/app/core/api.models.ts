@@ -63,7 +63,7 @@ export interface Interest {
   field?: string | null; specialization?: string | null; industry?: string | null;
   companyId?: number | null; seniority?: string | null; location?: string | null; keyword?: string | null;
 }
-export interface PointsBalance { balance: number; dailyAllowance: number; nextResetAt: string; }
+export interface PointsBalance { balance: number; dailyAllowance: number; nextResetAt: string; locked?: boolean; lockedRequestId?: number | null; }
 
 export interface ReferrerStats {
   requestsAccepted: number; referralsSent: number; reachedInterview: number; interviewRate?: number;
@@ -140,6 +140,8 @@ export interface RequestView {
   opportunity: { id: number; title: string; companyName: string; specialization?: string; seniority?: string; location?: string; jobLink?: string };
   offerId: number; price: number; payoutMode?: PayoutMode; message?: string; rejectionReason?: RejectionReason;
   expiresAt?: string; interviewConfirmDeadline?: string; createdAt: string; updatedAt: string;
+  /** When the referrer wrote first in the chat; the job seeker can reply from then on. */
+  chatStartedAt?: string;
   referrer: PublicReferrer; candidate?: { fullName: string; photoFileId?: number; linkedinUrl: string; cvLabel?: string; cvUrl?: string };
   /** Your side on this request: the job seeker who asked, or the referrer who received it. */
   viewerSide: ActorType;

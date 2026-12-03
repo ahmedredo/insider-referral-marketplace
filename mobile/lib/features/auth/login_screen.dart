@@ -80,8 +80,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 32),
             if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
             GoogleButton(busy: _busy, onPressed: _google),
-            const SizedBox(height: 12),
-            Text(t.t('auth.googleOnly'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
             const SizedBox(height: 32),
             TextButton(onPressed: () => context.go(Paths.register), child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}')),
           ],

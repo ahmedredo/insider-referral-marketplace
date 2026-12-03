@@ -28,10 +28,13 @@ final paymentProvider = FutureProvider.autoDispose.family<Payment?, int>((ref, r
 /// The payment step, per side, like the website's payment panel:
 /// the job seeker sees where to pay and sends a screenshot; the referrer sees their net and confirms or reminds.
 class PaymentCard extends ConsumerStatefulWidget {
-  const PaymentCard({super.key, required this.requestId, required this.asReferrer, this.onStatusChanged});
+  const PaymentCard({super.key, required this.requestId, required this.asReferrer, this.onStatusChanged, this.embedded = false});
 
   final int requestId;
   final bool asReferrer;
+
+  /// Inside a journey step: no card around it and no title (the step says what it is).
+  final bool embedded;
 
   /// Called after a change that moves the request on (confirmed), so the page reloads it.
   final VoidCallback? onStatusChanged;
@@ -117,6 +120,18 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
       ),
     );
     final direct = p.mode == PayoutMode.direct;
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(alignment: AlignmentDirectional.centerStart, child: ToneChip(t.t('pay.status.${p.status.wire}'), tone)),
+          row(t.t('pay.amount'), t.money(p.amount), strong: true),
+          const SizedBox(height: 12),
+          if (!widget.asReferrer) ..._candidate(p, t, theme) else ..._referrer(p, t, row, direct),
+        ],
+      );
+    }
 
     return Card(
       child: Padding(

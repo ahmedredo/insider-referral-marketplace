@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
+import 'package:insider_referral/core/realtime.dart';
+import 'package:insider_referral/features/notifications/notification_popup.dart';
 import 'package:insider_referral/features/notifications/notifications_screen.dart';
 
 import 'support/app_harness.dart';
@@ -63,25 +65,84 @@ void main() {
     final c = await pumpApp(tester, adapter: adapter, store: signedInStore());
 
     expect(find.descendant(of: find.byType(Badge), matching: find.text('2')), findsWidgets, reason: 'two unread');
+    expect(calls, isNot(contains('POST /notifications/read-all')), reason: 'not seen while on another tab');
 
+    // opening the tab is seeing them: all marked read at once, the badge clears, the new ones stay highlighted
     await tester.tap(find.text(en.t('m.nav.alerts')));
     await tester.pumpAndSettle();
     expect(find.text(en.t('notif.NEW_REQUEST', {'title': 'Backend 1', 'link': '/requests/1'})), findsOneWidget);
     expect(find.text(en.t('notif.VERIFICATION_APPROVED')), findsOneWidget);
+    expect(calls, contains('POST /notifications/read-all'));
+    expect(find.byType(Badge), findsNothing, reason: 'nothing left unread');
+    expect(
+      find.byWidgetPredicate((w) => w is Semantics && w.properties.label == en.t('m.notif.new')),
+      findsNWidgets(2),
+      reason: 'still marked new for this visit',
+    );
+    expect(find.byTooltip(en.t('notif.markAll')), findsNothing, reason: 'no button needed');
 
+    // tapping one just opens it
     await tester.tap(find.text(en.t('notif.NEW_REQUEST', {'title': 'Backend 1', 'link': '/requests/1'})));
     await tester.pumpAndSettle();
-    expect(calls, contains('POST /notifications/1/read'));
     expect(top(c), '/requests/1');
+  });
 
-    c.read(routerProvider).pop();
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byType(Badge), matching: find.text('1')), findsWidgets, reason: 'one left');
+  testWidgets('pop-up: a live notification slides in on other pages, tap opens it; not shown on the alerts tab', (tester) async {
+    var list = <Map<String, Object?>>[];
+    final calls = <String>[];
+    final adapter = FakeAdapter(
+      withRefresh((o) async {
+        final p = o.path.replaceFirst('/api/v1', '');
+        calls.add('${o.method} $p');
+        if (p == '/notifications') return (200, list);
+        if (p == '/notifications/unread-count') return (200, {'count': list.where((n) => n['readAt'] == null).length});
+        if (RegExp(r'^/notifications/(\d+)/read$').hasMatch(p) || p == '/notifications/read-all') return (204, null);
+        if (p == '/opportunities') return (200, {'content': [], 'totalElements': 0, 'totalPages': 0, 'number': 0, 'size': 20});
+        return (404, {'code': 'NOT_FOUND', 'message': p});
+      }),
+    );
+    final c = await pumpApp(tester, adapter: adapter, store: signedInStore());
+    final rt = c.read(realtimeProvider);
+    final text = en.t('notif.NEW_REQUEST', {'title': 'Backend 1'});
 
-    await tester.tap(find.byTooltip(en.t('notif.markAll')));
+    rt.debugEmit(notification: {'id': 9, 'type': 'NEW_REQUEST', 'title': 'Backend 1', 'link': '/requests/1'});
     await tester.pumpAndSettle();
-    expect(calls, contains('POST /notifications/read-all'));
-    expect(find.byType(Badge), findsNothing);
-    expect(find.byTooltip(en.t('notif.markAll')), findsNothing, reason: 'nothing left to mark');
+    expect(find.byType(NotificationBanner), findsOneWidget);
+    expect(find.text(en.t('m.notif.kind.newRequest')), findsOneWidget);
+    expect(find.text(text), findsOneWidget);
+
+    await tester.tap(find.text(text));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /notifications/9/read'));
+    expect(top(c), '/requests/1');
+    expect(find.byType(NotificationBanner), findsNothing);
+
+    // on the alerts tab the list already shows it
+    c.read(routerProvider).go('/notifications');
+    await tester.pumpAndSettle();
+    rt.debugEmit(notification: {'id': 10, 'type': 'NEW_REQUEST', 'title': 'Backend 2', 'link': '/requests/2'});
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationBanner), findsNothing);
+    await tester.pump(const Duration(seconds: 1)); // the list reload and read mark it triggers
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('pop-up: goes away by itself after a few seconds', (tester) async {
+    final adapter = FakeAdapter(
+      withRefresh((o) async {
+        final p = o.path.replaceFirst('/api/v1', '');
+        if (p == '/notifications') return (200, <Object>[]);
+        if (p == '/notifications/unread-count') return (200, {'count': 0});
+        if (p == '/opportunities') return (200, {'content': [], 'totalElements': 0, 'totalPages': 0, 'number': 0, 'size': 20});
+        return (404, {'code': 'NOT_FOUND', 'message': p});
+      }),
+    );
+    final c = await pumpApp(tester, adapter: adapter, store: signedInStore());
+    c.read(realtimeProvider).debugEmit(notification: {'id': 3, 'type': 'NEW_CHAT_MESSAGE', 'count': '1', 'requestId': '4', 'link': '/requests/4/chat'});
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('m.notif.kind.chat')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationBanner), findsNothing);
   });
 }

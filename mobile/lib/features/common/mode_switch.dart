@@ -6,42 +6,47 @@ import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/app_mode.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import 'settings_screen.dart' show AccountActionsCard;
 import 'widgets.dart';
 
-/// Job hunting ⇄ referring, in one tap. A pill with a sliding thumb: [labels] off = icons only (top bars),
-/// on = icons and words (profile). Switching reshapes the tabs, glides the app's colour and says what changed.
-class ModeSwitch extends ConsumerStatefulWidget {
-  const ModeSwitch({super.key, this.labels = false});
-
-  final bool labels;
+/// "I'm here to…": job hunting or referring, as two big friendly tiles at the top of the Profile tab.
+/// The chosen one is filled and ticked; tapping the other switches at once (the tabs reshape, the accent colour
+/// glides, a short note says what changed). The first switch to referring adds that side to the account and opens
+/// the company check.
+class ModeCard extends ConsumerStatefulWidget {
+  const ModeCard({super.key});
 
   @override
-  ConsumerState<ModeSwitch> createState() => _ModeSwitchState();
+  ConsumerState<ModeCard> createState() => _ModeCardState();
 }
 
-class _ModeSwitchState extends ConsumerState<ModeSwitch> {
-  bool _busy = false;
+class _ModeCardState extends ConsumerState<ModeCard> {
+  AppMode? _busy;
 
   Future<void> _pick(AppMode mode) async {
-    if (_busy || ref.read(appModeProvider) == mode) return;
+    if (_busy != null || ref.read(appModeProvider) == mode) return;
     final t = ref.read(i18nProvider);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final ink = Theme.of(context).snackBarTheme.contentTextStyle?.color;
-    setState(() => _busy = true);
+    final newSide = !(ref.read(meProvider)?.holds(mode.role) ?? true);
+    setState(() => _busy = mode);
     try {
       await ref.read(appModeProvider.notifier).set(mode);
       hapticSuccess();
       router.go(mode == AppMode.referring ? Paths.requests : Paths.opportunities);
+      // a brand-new referrer has one thing left to do: confirm where they work
+      if (newSide && mode == AppMode.referring) router.push(Paths.referrerVerification);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Row(
               children: [
-                Icon(_icon(mode), size: 20, color: ink),
+                Icon(modeIcon(mode), size: 20, color: ink),
                 const SizedBox(width: 12),
                 Expanded(child: Text(t.t('m.mode.now.${mode.name}'))),
               ],
@@ -52,109 +57,186 @@ class _ModeSwitchState extends ConsumerState<ModeSwitch> {
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(t.error(e))));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
-
-  static IconData _icon(AppMode m) => m == AppMode.seeking ? Icons.work_outline_rounded : Icons.handshake_outlined;
 
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
     if (me == null || me.role == Role.admin) return const SizedBox.shrink();
     final t = ref.watch(i18nProvider);
-    final c = context.colors;
     final theme = Theme.of(context);
+    final c = context.colors;
     final mode = ref.watch(appModeProvider);
-    final labels = widget.labels;
-    final height = labels ? 48.0 : 36.0;
-    const pad = 3.0;
 
-    Widget segment(AppMode m) {
-      final on = mode == m;
-      final color = on ? c.brandInk : c.muted;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: on,
-          label: t.t('m.mode.${m.name}'),
-          excludeSemantics: true,
-          child: Tooltip(
-            message: on ? t.t('m.mode.${m.name}') : t.t('m.mode.switchTo.${m.name}'),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(height / 2),
-              onTap: () => _pick(m),
-              child: Center(
-                child: TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: color),
-                  duration: const Duration(milliseconds: 250),
-                  builder: (_, col, _) => Row(
-                    mainAxisSize: MainAxisSize.min,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 2, bottom: 10),
+              child: Semantics(
+                header: true,
+                child: Text(t.t('m.mode.title'), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              ),
+            ),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _ModeTile(
+                      mode: AppMode.seeking,
+                      on: mode == AppMode.seeking,
+                      busy: _busy == AppMode.seeking,
+                      onTap: () => _pick(AppMode.seeking),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _ModeTile(
+                      mode: AppMode.referring,
+                      on: mode == AppMode.referring,
+                      busy: _busy == AppMode.referring,
+                      onTap: () => _pick(AppMode.referring),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(Icons.swap_horiz_rounded, size: 16, color: c.muted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(t.t('m.mode.anyTime'), style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The Profile tab when the profile can't load: the mode tiles, what went wrong with a retry, and log out.
+Widget profileTabFallback(I18n t, Object error, VoidCallback retry) => ListView(
+  padding: const EdgeInsetsDirectional.all(16),
+  children: [
+    const ModeCard(),
+    const SizedBox(height: 16),
+    NoticeBanner(t.error(error), actionLabel: t.t('m.common.retry'), onAction: retry),
+    const SizedBox(height: 24),
+    const AccountActionsCard(),
+  ],
+);
+
+IconData modeIcon(AppMode m) => m == AppMode.seeking ? Icons.work_outline_rounded : Icons.handshake_outlined;
+
+/// One side: an icon bubble, a short name and what you do there. Filled with the accent and ticked when chosen.
+class _ModeTile extends ConsumerWidget {
+  const _ModeTile({required this.mode, required this.on, required this.busy, required this.onTap});
+
+  final AppMode mode;
+  final bool on, busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final c = context.colors;
+    final fg = on ? c.brandInk : c.text;
+    final sub = on ? c.brandInk.withValues(alpha: .85) : c.muted;
+    const radius = BorderRadius.all(Radius.circular(18));
+
+    return Semantics(
+      button: true,
+      selected: on,
+      label: '${t.t('m.mode.card.${mode.name}')}. ${t.t('m.mode.card.${mode.name}.text')}',
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: on ? c.brand : c.surface2,
+          borderRadius: radius,
+          border: Border.all(color: on ? c.brand : c.line, width: 1.5),
+          boxShadow: on ? [BoxShadow(color: c.brand.withValues(alpha: .30), blurRadius: 14, offset: const Offset(0, 4))] : const [],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: on ? null : onTap,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 10, 12),
+              child: Stack(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(_icon(m), size: labels ? 20 : 18, color: col),
-                      if (labels) ...[
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            t.t('m.mode.${m.name}'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelLarge?.copyWith(color: col, fontWeight: FontWeight.w600),
-                          ),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 280),
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: on ? c.brandInk.withValues(alpha: .18) : c.brandSoft,
+                          shape: BoxShape.circle,
                         ),
-                      ],
+                        child: busy
+                            ? Padding(
+                                padding: const EdgeInsets.all(11),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: on ? fg : c.brand),
+                              )
+                            : Icon(modeIcon(mode), size: 21, color: on ? fg : c.brand),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        t.t('m.mode.card.${mode.name}'),
+                        style: theme.textTheme.titleSmall?.copyWith(color: fg, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        t.t('m.mode.card.${mode.name}.text'),
+                        style: theme.textTheme.bodySmall?.copyWith(color: sub, height: 1.3),
+                      ),
                     ],
                   ),
-                ),
+                  // the tick pops in on the chosen side; the other side says "tap to switch"
+                  PositionedDirectional(
+                    top: 0,
+                    end: 0,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+                      child: on
+                          ? Container(
+                              key: const ValueKey('on'),
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(color: c.brandInk, shape: BoxShape.circle),
+                              child: Icon(Icons.check_rounded, size: 15, color: c.brand),
+                            )
+                          : Container(
+                              key: const ValueKey('off'),
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.lineStrong, width: 1.5)),
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      );
-    }
-
-    final pill = Container(
-      height: height,
-      width: labels ? null : 84,
-      padding: const EdgeInsets.all(pad),
-      decoration: BoxDecoration(
-        color: c.surface2,
-        borderRadius: BorderRadius.circular(height / 2),
-        border: Border.all(color: c.line),
-      ),
-      child: Stack(
-        children: [
-          // the thumb slides under the chosen side
-          AnimatedAlign(
-            alignment: mode == AppMode.seeking ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-            duration: const Duration(milliseconds: 320),
-            curve: Curves.easeOutBack,
-            child: FractionallySizedBox(
-              widthFactor: .5,
-              heightFactor: 1,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.brand,
-                  borderRadius: BorderRadius.circular((height - pad * 2) / 2),
-                  boxShadow: [BoxShadow(color: c.brand.withValues(alpha: .35), blurRadius: 10, offset: const Offset(0, 2))],
-                ),
-              ),
-            ),
-          ),
-          Row(children: [segment(AppMode.seeking), segment(AppMode.referring)]),
-          if (_busy)
-            const Positioned.fill(
-              child: Center(child: SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))),
-            ),
-        ],
       ),
     );
-    // the top-bar pill keeps its size with large phone fonts (it shows icons only)
-    return labels
-        ? pill
-        : Padding(
-            padding: const EdgeInsetsDirectional.only(end: 4),
-            child: Center(child: pill),
-          );
   }
 }

@@ -17,6 +17,7 @@ export const EN_5_7: Record<string, string> = {
   'chat.send': 'Send',
   'chat.readOnly': 'This request has ended; the chat is read-only.',
   'chat.opensOnReview': 'The chat opens when the referrer opens your request.',
+  'chat.waitingForReferrer': "The referrer can message you here. You can reply once they do.",
 
   'proof.title': 'Proofs',
   'proof.none': 'No proofs yet.',
@@ -152,7 +153,7 @@ export const EN_5_7: Record<string, string> = {
   'notif.PAYMENT_MARKED_PAID': 'The candidate marked {amount} EGP as paid on request #{requestId}',
   'notif.PAYMENT_CONFIRMED': 'Payment confirmed on request #{requestId}',
   'notif.PAYOUT_SENT': 'Your share ({amount} EGP) was sent — reference {reference}',
-  'notif.COMMISSION_DUE': 'Commission of {amount} EGP is due',
+  'notif.COMMISSION_DUE': 'Commission of {amount} EGP is due. Send it and upload the proof to keep posting opportunities.',
   'notif.COMMISSION_OVERDUE': 'Your commission of {amount} EGP is overdue — you can’t accept new requests until it is paid',
   'notif.COMMISSION_CONFIRMED': 'Commission of {amount} EGP confirmed. Thank you!',
   'notif.NEW_PROOF': 'New proof added on request #{requestId}',
@@ -162,6 +163,7 @@ export const EN_5_7: Record<string, string> = {
   'notif.ACCOUNT_REJECTED': "Your account wasn't approved yet. See the reason at the top of the page.",
 
   'err.CHAT_CLOSED': "The chat is open from the referrer's review until the request ends.",
+  'err.CHAT_WAITING_FOR_REFERRER': "You can reply once the referrer writes to you.",
   'err.CHAT_NOT_OPEN': 'The chat opens when the referrer opens your request.',
   'err.EMPTY_MESSAGE': 'Write something or attach a file.',
   'err.PROOF_NOT_APPLICABLE': "This proof doesn't fit the request's current step.",

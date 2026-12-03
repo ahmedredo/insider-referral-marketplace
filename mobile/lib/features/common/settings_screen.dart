@@ -2,18 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
+import '../../core/config.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../referrer/referrer_providers.dart';
 import 'sheets.dart' show showToast;
 
-/// Settings as a few calm groups: who you are, how job seekers see you (referrers), your account,
-/// how the app looks, and signing out.
+/// Settings as a few calm groups: who you are, how job seekers see you (referrers), your account and
+/// how the app looks. Logging out and deleting the account live at the bottom of the Profile tab.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -103,7 +105,6 @@ class SettingsScreen extends ConsumerWidget {
                 child: SegmentedButton<ThemeMode>(
                   showSelectedIcon: false,
                   segments: [
-                    ButtonSegment(value: ThemeMode.system, icon: const Icon(Icons.brightness_auto_outlined), label: Text(t.t('m.theme.auto'))),
                     ButtonSegment(value: ThemeMode.light, icon: const Icon(Icons.light_mode_outlined), label: Text(t.t('m.theme.light'))),
                     ButtonSegment(value: ThemeMode.dark, icon: const Icon(Icons.dark_mode_outlined), label: Text(t.t('m.theme.dark'))),
                   ],
@@ -113,17 +114,47 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ]),
-          if (me != null)
+          // our LinkedIn page, once it exists (AppConfig.linkedinPageUrl)
+          if (AppConfig.linkedinPageUrl.isNotEmpty)
             group(null, [
-              row(Icons.logout_rounded, t.t('nav.logout'), color: theme.colorScheme.error, onTap: () => confirmLogout(context, ref)),
-              // App Store rule 5.1.1(v): an account made in the app can be deleted in the app
               row(
-                Icons.delete_forever_outlined,
-                t.t('m.deleteAccount.action'),
-                color: theme.colorScheme.error,
-                onTap: () => confirmDeleteAccount(context, ref),
+                Icons.open_in_new_rounded,
+                t.t('m.settings.followLinkedin'),
+                onTap: () => launchUrl(Uri.parse(AppConfig.linkedinPageUrl), mode: LaunchMode.externalApplication),
               ),
             ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// The end of the Profile tab: log out, and delete the account (App Store rule 5.1.1(v): an account made in the
+/// app can be deleted in the app). Both ask first.
+class AccountActionsCard extends ConsumerWidget {
+  const AccountActionsCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(meProvider) == null) return const SizedBox.shrink();
+    final t = ref.watch(i18nProvider);
+    final c = context.colors;
+    final error = Theme.of(context).colorScheme.error;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ListTile(
+            leading: Icon(Icons.logout_rounded, color: c.muted),
+            title: Text(t.t('nav.logout')),
+            onTap: () => confirmLogout(context, ref),
+          ),
+          Divider(height: 1, indent: 56, color: c.line),
+          ListTile(
+            leading: Icon(Icons.delete_forever_outlined, color: error),
+            title: Text(t.t('m.deleteAccount.action'), style: TextStyle(color: error)),
+            onTap: () => confirmDeleteAccount(context, ref),
+          ),
         ],
       ),
     );

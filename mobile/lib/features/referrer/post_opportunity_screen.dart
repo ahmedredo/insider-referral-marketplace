@@ -16,6 +16,7 @@ import '../common/sheets.dart';
 import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
+import 'commission_hold_banner.dart';
 import 'offer_fields.dart';
 import 'referrer_providers.dart';
 
@@ -136,6 +137,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
       showToast(context, t.t('post.created'));
       context.push(Paths.opportunity(o.id));
     } catch (e) {
+      if (ApiError.of(e).code == 'COMMISSION_UNPAID') ref.invalidate(commissionsProvider);
       if (!mounted) return;
       setState(() => _error = e);
       if (_scroll.hasClients) unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut));
@@ -151,6 +153,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
     final profile = ref.watch(referrerProfileProvider).valueOrNull;
     final existing = _error == null ? null : existingOpportunityId(_error!);
     final tx = ref.watch(taxonomyProvider).valueOrNull;
+    final unpaid = ref.watch(unpaidCommissionProvider);
 
     Widget picker(String label, String value, VoidCallback onTap) => InkWell(
       onTap: onTap,
@@ -179,6 +182,10 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               ),
               const SizedBox(height: 16),
             ],
+            if (unpaid != null) ...[
+              CommissionHoldBanner(commission: unpaid),
+              const SizedBox(height: 16),
+            ],
             if (existing != null) ...[
               NoticeBanner(t.t('post.exists'), tone: Tone.info),
               const SizedBox(height: 8),
@@ -188,7 +195,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
                 label: Text(t.t('m.post.joinInstead')),
               ),
               const SizedBox(height: 16),
-            ] else if (_error != null) ...[
+            ] else if (_error != null && unpaid == null) ...[
               NoticeBanner(t.error(_error!)),
               const SizedBox(height: 16),
             ],
@@ -350,7 +357,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
           ],
         ),
       ),
-      bottom: BusyButton(label: t.t('m.post.submit'), busy: _busy, onPressed: _submit),
+      bottom: BusyButton(label: t.t('m.post.submit'), busy: _busy, onPressed: unpaid == null ? _submit : null),
     );
   }
 }

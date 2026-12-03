@@ -383,14 +383,25 @@ class Interest {
 }
 
 class PointsBalance {
-  const PointsBalance({required this.balance, required this.dailyAllowance, this.nextResetAt});
+  const PointsBalance({required this.balance, required this.dailyAllowance, this.nextResetAt, this.locked = false, this.lockedRequestId});
 
   final int balance;
   final int dailyAllowance;
   final DateTime? nextResetAt;
 
-  factory PointsBalance.fromJson(Json j) =>
-      PointsBalance(balance: _int(j['balance']), dailyAllowance: _int(j['dailyAllowance']), nextResetAt: _dt(j['nextResetAt']));
+  /// True while an interview is waiting for the seeker's payment: the balance reads 0 until they pay.
+  final bool locked;
+
+  /// The request whose payment unlocks the points.
+  final int? lockedRequestId;
+
+  factory PointsBalance.fromJson(Json j) => PointsBalance(
+    balance: _int(j['balance']),
+    dailyAllowance: _int(j['dailyAllowance']),
+    nextResetAt: _dt(j['nextResetAt']),
+    locked: j['locked'] == true,
+    lockedRequestId: _intN(j['lockedRequestId']),
+  );
 }
 
 class ReferrerStats {
@@ -1094,6 +1105,7 @@ class RequestView {
     required this.referrer,
     this.candidate,
     this.viewerSide,
+    this.chatStartedAt,
   });
 
   final int id, offerId;
@@ -1111,8 +1123,14 @@ class RequestView {
   /// Which side the signed-in user is on for this request ('CANDIDATE' or 'REFERRER'); one account can be both.
   final String? viewerSide;
 
+  /// When the referrer sent the first chat message. The job seeker can write only from then on.
+  final DateTime? chatStartedAt;
+
   /// The signed-in user received this request (they review it), rather than sent it.
   bool get viewedAsReferrer => viewerSide == 'REFERRER';
+
+  /// The referrer has written in the chat, so the job seeker can reply.
+  bool get chatStarted => chatStartedAt != null;
 
   factory RequestView.fromJson(Json j) => RequestView(
     id: _int(j['id']),
@@ -1131,6 +1149,7 @@ class RequestView {
     referrer: PublicReferrer.fromJson(j['referrer'] as Json?),
     candidate: j['candidate'] == null ? null : CandidateSummary.fromJson(j['candidate'] as Json),
     viewerSide: _str(j['viewerSide']),
+    chatStartedAt: _dt(j['chatStartedAt']),
   );
 }
 

@@ -86,9 +86,13 @@ void main() {
     expect(find.text(_dicts.en['m.req.toReview']!), findsOneWidget);
   });
 
-  testWidgets('the mode switch: one tap to job hunting reshapes the tabs, nothing asked, and is remembered', (tester) async {
+  testWidgets('the mode switch lives in the profile: one tap to job hunting reshapes the tabs, nothing asked, remembered', (tester) async {
     final c = await _pump(tester, _both(status: VerificationStatus.verified));
-    await tester.tap(find.byTooltip(_dicts.en['m.mode.switchTo.seeking']!).first);
+    expect(find.text(_dicts.en['m.mode.card.seeking']!), findsNothing, reason: 'not in the top bars any more');
+    c.read(routerProvider).go('/profile');
+    await tester.pumpAndSettle();
+    expect(find.text(_dicts.en['m.mode.title']!), findsOneWidget);
+    await tester.tap(find.text(_dicts.en['m.mode.card.seeking']!));
     await tester.pumpAndSettle();
     expect(c.read(appModeProvider), AppMode.seeking);
     expect(find.text(_dicts.en['m.nav.jobs']!), findsOneWidget);
@@ -96,7 +100,9 @@ void main() {
     expect(find.text(_dicts.en['m.mode.now.seeking']!), findsOneWidget);
     expect(c.read(sharedPrefsProvider).getString(AppModeController.key), 'seeking');
 
-    await tester.tap(find.byTooltip(_dicts.en['m.mode.switchTo.referring']!).first);
+    c.read(routerProvider).go('/profile');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_dicts.en['m.mode.card.referring']!));
     await tester.pumpAndSettle();
     expect(c.read(appModeProvider), AppMode.referring);
     expect(find.text(_dicts.en['m.nav.myPosts']!), findsOneWidget);
@@ -120,13 +126,14 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
-  testWidgets('signed out goes to login; the theme button cycles system, light, dark like the website', (tester) async {
+  testWidgets('signed out goes to login; dark by default, the theme button flips light and dark', (tester) async {
     final c = await _pump(tester, const SignedOut());
     expect(find.text(_dicts.en['auth.loginTitle']!), findsOneWidget);
-    expect(c.read(themeModeProvider), ThemeMode.system);
-    await tester.tap(find.byTooltip(_dicts.en['theme.system']!));
+    expect(c.read(themeModeProvider), ThemeMode.dark);
+    await tester.tap(find.byTooltip(_dicts.en['theme.dark']!));
     await tester.pumpAndSettle();
     expect(c.read(themeModeProvider), ThemeMode.light);
+    expect(c.read(sharedPrefsProvider).getString('themeMode'), 'light');
     await tester.tap(find.byTooltip(_dicts.en['theme.light']!));
     await tester.pumpAndSettle();
     expect(c.read(themeModeProvider), ThemeMode.dark);

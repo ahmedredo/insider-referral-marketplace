@@ -9,6 +9,8 @@ import '../../core/files.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
+import '../common/mode_switch.dart';
+import '../common/settings_screen.dart' show AccountActionsCard;
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
@@ -28,9 +30,12 @@ class ReferrerProfileScreen extends ConsumerWidget {
     return async.when(
       skipLoadingOnRefresh: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 140)),
+      // in the tab, switching sides and logging out still work when the profile can't load
       error: (e, _) => Scaffold(
         appBar: appBar,
-        body: ErrorView(error: e, onRetry: () => ref.invalidate(referrerProfileProvider)),
+        body: inTab
+            ? profileTabFallback(t, e, () => ref.invalidate(referrerProfileProvider))
+            : ErrorView(error: e, onRetry: () => ref.invalidate(referrerProfileProvider)),
       ),
       data: (p) => _ProfileForm(p: p, appBar: appBar, inTab: inTab, key: ValueKey(p.hashCode)),
     );
@@ -142,6 +147,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         child: ListView(
           padding: const EdgeInsetsDirectional.all(16),
           children: [
+            if (widget.inTab) ...[const ModeCard(), const SizedBox(height: 16)],
             // who you are: photo (tap to change), name, company check
             Row(
               children: [
@@ -307,6 +313,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 ],
               ),
             ),
+            if (widget.inTab) ...[const SizedBox(height: 24), const AccountActionsCard()],
           ],
         ),
       ),
