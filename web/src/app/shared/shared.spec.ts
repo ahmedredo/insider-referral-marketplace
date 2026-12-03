@@ -6,7 +6,7 @@ import { PublicReferrer } from '../core/api.models';
 import { roleGuard } from '../core/guards';
 import { ReferrerNamePipe } from './shared';
 
-const stats = { requestsAccepted: 0, referralsSent: 0, reachedInterview: 0, ratingCount: 0, expiredWithoutAction: 0 };
+const stats = { requestsAccepted: 0, referralsSent: 0, reachedInterview: 0, expiredWithoutAction: 0 };
 
 describe('ReferrerNamePipe', () => {
   it('never shows an anonymous referrer by name', () => {

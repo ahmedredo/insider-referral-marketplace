@@ -17,18 +17,10 @@ public record PublicReferrerView(
         String linkedinUrl,
         boolean verifiedProfile,
         boolean verifiedEmployee,
-        ReferrerStats stats,
-        List<Review> recentReviews) {
+        ReferrerStats stats) {
 
-    /** A candidate's public review (spec 9). Never carries who wrote it. */
-    public record Review(int stars, String comment, Instant createdAt) {}
 
     public static PublicReferrerView of(ReferrerProfile p, String companyName, String linkedinUrl, ReferrerStats stats) {
-        return of(p, companyName, linkedinUrl, stats, List.of());
-    }
-
-    public static PublicReferrerView of(ReferrerProfile p, String companyName, String linkedinUrl, ReferrerStats stats,
-                                        List<Review> reviews) {
         boolean anon = p.getDisplayMode() == ReferrerProfile.DisplayMode.ANONYMOUS;
         // the job title only if the referrer chose to show it; the company is always shown
         String role = !p.isShowRoleTitle() ? null : p.getRoleTitle() == null ? "Employee" : p.getRoleTitle();
@@ -41,7 +33,6 @@ public record PublicReferrerView(
                 anon ? null : linkedinUrl,
                 p.isVerified(),
                 p.isWorkEmailVerified(),
-                stats,
-                reviews);
+                stats);
     }
 }

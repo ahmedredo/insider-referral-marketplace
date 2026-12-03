@@ -69,7 +69,7 @@ export class SkeletonComponent {
   cardsArr = computed(() => Array.from({ length: this.cards() }));
 }
 
-/** Referrer track record line: "35 referrals · 22 reached interview · ★4.8". */
+/** Referrer track record line: "35 referrals · 22 reached interview". */
 @Component({
   selector: 'app-track',
   standalone: true,
@@ -77,13 +77,10 @@ export class SkeletonComponent {
   template: `
     <span class="muted small">
       {{ 'opp.track' | t: { referred: stats().referralsSent, interviews: stats().reachedInterview } }}
-      ·
-      @if (stats().averageRating) { ★{{ stats().averageRating!.toFixed(1) }} ({{ stats().ratingCount }}) }
-      @else { {{ 'opp.noRating' | t }} }
     </span>`,
 })
 export class TrackRecordComponent {
-  stats = input.required<{ referralsSent: number; reachedInterview: number; averageRating?: number; ratingCount: number }>();
+  stats = input.required<{ referralsSent: number; reachedInterview: number }>();
 }
 
 /** Localized referrer label: anonymous referrers show "Anonymous · <role>" in the UI language. */

@@ -1,18 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
-import '../../core/catalog.dart';
 import '../../core/files.dart';
 import '../../core/preferences.dart';
-import '../../core/theme/app_theme.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 
-// The parts of the request page that come after acceptance, like the website: proofs, "Report a problem"
-// and the rating once the request has ended.
+// The parts of the request page that come after acceptance, like the website: proofs and "Report a problem".
 
 const _referredOrLater = {
   RequestStatus.referred,
@@ -23,20 +19,7 @@ const _referredOrLater = {
 };
 const _interviewOrLater = {RequestStatus.interviewScheduled, RequestStatus.paid, RequestStatus.completed};
 
-/// Ratings are given once a request has ended this way.
-const ratingStage = {RequestStatus.completed, RequestStatus.notSelected};
-
 final proofsProvider = FutureProvider.autoDispose.family<List<Proof>, int>((ref, id) => ref.watch(apiProvider).listProofs(id));
-
-/// My rating of this request, or null while I haven't rated (404).
-final myRatingProvider = FutureProvider.autoDispose.family<Rating?, int>((ref, id) async {
-  try {
-    return await ref.watch(apiProvider).myRating(id);
-  } on ApiError catch (e) {
-    if (e.status == 404) return null;
-    rethrow;
-  }
-});
 
 // ---------------------------------------------------------------- proofs
 
@@ -280,110 +263,6 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
             ),
             const SizedBox(height: 8),
             OutlinedButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(t.t('common.cancel'))),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- rating
-
-/// "Rate your referrer" / "Rate the candidate" once the request ended; shows my rating once given.
-class RatingCard extends ConsumerStatefulWidget {
-  const RatingCard({super.key, required this.requestId, required this.asReferrer});
-
-  final int requestId;
-  final bool asReferrer;
-
-  @override
-  ConsumerState<RatingCard> createState() => _RatingCardState();
-}
-
-class _RatingCardState extends ConsumerState<RatingCard> {
-  int _stars = 0;
-  bool _busy = false;
-  final _comment = TextEditingController();
-
-  @override
-  void dispose() {
-    _comment.dispose();
-    super.dispose();
-  }
-
-  Future<void> _rate() async {
-    final t = ref.read(i18nProvider);
-    setState(() => _busy = true);
-    try {
-      final c = _comment.text.trim();
-      await ref.read(apiProvider).rate(widget.requestId, _stars, comment: c.isEmpty ? null : c);
-      hapticSuccess();
-      ref.invalidate(myRatingProvider(widget.requestId));
-      if (mounted) showToast(context, t.t('rate.thanks'));
-    } catch (e) {
-      if (mounted) showToast(context, t.error(e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Widget _starRow(int value, {ValueChanged<int>? onTap}) {
-    final t = ref.read(i18nProvider);
-    return Row(
-      children: [
-        for (var s = 1; s <= 5; s++)
-          IconButton(
-            tooltip: onTap == null ? null : '$s / 5',
-            visualDensity: VisualDensity.compact,
-            isSelected: s <= value,
-            onPressed: onTap == null ? null : () => onTap(s),
-            icon: Icon(
-              s <= value ? Icons.star_rounded : Icons.star_outline_rounded,
-              color: s <= value ? context.colors.star : context.colors.lineStrong,
-              size: 32,
-              semanticLabel: onTap == null ? t.t('m.rate.stars', {'n': value}) : null,
-            ),
-          ),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final mine = ref.watch(myRatingProvider(widget.requestId));
-    if (mine.isLoading && !mine.hasValue) return const Skeleton(height: 120);
-    final rating = mine.valueOrNull;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(t.t(widget.asReferrer ? 'rate.titleCandidate' : 'rate.titleReferrer'), style: theme.textTheme.titleMedium),
-            ),
-            const SizedBox(height: 4),
-            if (rating != null) ...[
-              _starRow(rating.stars),
-              if ((rating.comment ?? '').isNotEmpty) Text(rating.comment!, textDirection: textDirOf(rating.comment!)),
-              const SizedBox(height: 4),
-              Text(t.t('rate.thanks'), style: theme.textTheme.bodySmall),
-            ] else ...[
-              _starRow(_stars, onTap: (s) => setState(() => _stars = s)),
-              TextField(
-                controller: _comment,
-                minLines: 2,
-                maxLines: 4,
-                maxLength: 2000,
-                decoration: InputDecoration(hintText: t.t('rate.comment')),
-              ),
-              if (widget.asReferrer) Text(t.t('rate.adminOnly'), style: theme.textTheme.bodySmall),
-              const SizedBox(height: 8),
-              BusyButton(label: t.t('common.submit'), busy: _busy, onPressed: _stars == 0 ? null : _rate),
-            ],
           ],
         ),
       ),

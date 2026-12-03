@@ -58,7 +58,7 @@ Map<String, Object?> profile({String mode = 'ANONYMOUS', String payout = 'DIRECT
   'instapayName': 'MONA R****',
   'nickname': 'Quiet Owl',
   'showRoleTitle': true,
-  'stats': {'referralsSent': 4, 'reachedInterview': 2, 'ratingCount': 0},
+  'stats': {'referralsSent': 4, 'reachedInterview': 2},
 };
 
 /// A small fake backend for the referrer side.
@@ -462,7 +462,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Senior Backend');
-    await tester.enterText(find.widgetWithText(TextFormField, '${en.t('post.jobLink')} (${en.t('common.optional')})'), 'https://jobs.acme.com/1');
+    await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobLink')), 'https://jobs.acme.com/1');
     await pickBackend(tester);
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
     await tester.pumpAndSettle();
@@ -583,7 +583,7 @@ void main() {
     expect(find.text(en.t('comm.proofSent')), findsOneWidget);
   });
 
-  testWidgets('post: profession is required, the job link is optional; the link is hidden for internal roles', (tester) async {
+  testWidgets('post: profession and (for public roles) the job link are required; the link is hidden for internal roles', (tester) async {
     final b = Backend();
     final c = await pumpApp(
       tester,
@@ -593,12 +593,12 @@ void main() {
     c.read(routerProvider).go('/referrer/post');
     await tester.pumpAndSettle();
 
-    final linkLabel = '${en.t('post.jobLink')} (${en.t('common.optional')})';
+    final linkLabel = en.t('post.jobLink');
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Platform Engineer');
     expect(find.widgetWithText(TextFormField, linkLabel), findsOneWidget, reason: 'public role: link field');
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
     await tester.pumpAndSettle();
-    expect(find.text(en.t('err.JOB_LINK_REQUIRED')), findsNothing, reason: 'the link is optional');
+    expect(find.text(en.t('m.val.required')), findsWidgets, reason: 'a public role needs its job link');
     expect(find.text(en.t('tx.professionRequired')), findsOneWidget);
     expect(b.calls, isNot(contains('POST /opportunities')));
     await tester.enterText(find.widgetWithText(TextFormField, linkLabel), 'not a link');

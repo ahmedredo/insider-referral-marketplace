@@ -38,12 +38,7 @@ Map<String, Object?> offer(int id, {required bool anonymous, int remaining = 3})
     'linkedinUrl': 'https://www.linkedin.com/in/mona-secret',
     'verifiedProfile': true,
     'verifiedEmployee': true,
-    'stats': {'referralsSent': 35, 'reachedInterview': 22, 'averageRating': 4.8, 'ratingCount': 12, 'ratingCountX': 0},
-    'recentReviews': [
-      {'stars': 5, 'comment': 'Very helpful review', 'createdAt': '2026-10-01T10:00:00Z'},
-      {'stars': 4, 'comment': 'رد بسرعة', 'createdAt': '2026-10-02T10:00:00Z'},
-      {'stars': 3, 'comment': 'third review hidden', 'createdAt': '2026-10-03T10:00:00Z'},
-    ],
+    'stats': {'referralsSent': 35, 'reachedInterview': 22},
   },
 };
 
@@ -205,7 +200,7 @@ void main() {
     expect(find.text('Engineer 0'), findsOneWidget);
   });
 
-  testWidgets('opportunity detail: anonymous referrers never show name or LinkedIn; 2 reviews; full offers', (tester) async {
+  testWidgets('opportunity detail: anonymous referrers never show name or LinkedIn; no ratings; full offers', (tester) async {
     final b = Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
@@ -214,8 +209,7 @@ void main() {
     expect(find.text('Anonymous · Backend Engineer'), findsOneWidget);
     expect(find.text('Mona Secret'), findsOneWidget, reason: 'only the public referrer card');
     expect(find.text(en.t('req.linkedin')), findsOneWidget, reason: 'LinkedIn only on the public card');
-    expect(find.text('Very helpful review'), findsNWidgets(2));
-    expect(find.text('third review hidden'), findsNothing);
+    expect(find.byIcon(Icons.star_rounded), findsNothing, reason: 'ratings are gone');
     expect(find.text(en.t('opp.track', {'referred': '35', 'interviews': '22'})), findsNWidgets(2));
     expect(find.text(en.t('opp.full')), findsOneWidget);
     expect(find.widgetWithText(FilledButton, en.t('opp.request')), findsOneWidget, reason: 'no button on the full offer');

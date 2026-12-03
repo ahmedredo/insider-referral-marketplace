@@ -57,7 +57,6 @@ class _Backend {
   final proofs = <Map<String, Object?>>[
     {'id': 1, 'type': 'REFERRAL', 'uploadedByRole': 'REFERRER', 'mine': false, 'fileId': 40, 'createdAt': '2026-11-02T10:00:00Z'},
   ];
-  Map<String, Object?>? rating;
 
   late final adapter = FakeAdapter(
     withRefresh((o) async {
@@ -100,12 +99,6 @@ class _Backend {
             final added = {'id': 2, 'type': b['type'], 'uploadedByRole': 'CANDIDATE', 'mine': true, 'fileId': b['fileId'], 'createdAt': '2026-11-03T10:00:00Z'};
             proofs.add(added);
             return (201, added);
-          case ('GET', '/rating'):
-            return rating == null ? (404, {'code': 'NOT_FOUND', 'message': 'Rating'}) : (200, rating);
-          case ('POST', '/rating'):
-            final b = o.data as Map;
-            rating = {'requestId': id, 'stars': b['stars'], 'comment': b['comment'], 'createdAt': '2026-11-03T10:00:00Z'};
-            return (201, rating);
           case ('POST', '/reports'):
             return (201, {'id': 9, 'requestId': id, 'reason': (o.data as Map)['reason'], 'status': 'OPEN'});
         }
@@ -249,7 +242,7 @@ void main() {
     expect(b.bodies['POST /requests/5/chat'], {'attachmentFileId': 70});
   });
 
-  testWidgets('request page after acceptance: proofs (view + add), rating, report a problem', (tester) async {
+  testWidgets('request page after acceptance: proofs (view + add), no rating, report a problem', (tester) async {
     final b = _Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(), overrides: [filePickingProvider.overrideWithValue(_Picker())]);
     c.read(routerProvider).push('/requests/6');
@@ -267,16 +260,8 @@ void main() {
     expect(b.bodies['POST /requests/6/proofs'], {'type': 'INTERVIEW', 'fileId': 70});
     expect(find.text(en.t('proof.type.INTERVIEW')), findsOneWidget);
 
-    // rating (the job seeker rates the referrer)
-    expect(find.text(en.t('rate.titleReferrer')), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('4 / 5'));
-    await tester.tap(find.byTooltip('4 / 5'));
-    await tester.pump();
-    await tester.enterText(find.widgetWithText(TextField, en.t('rate.comment')), 'Fast and helpful');
-    await tester.tap(find.widgetWithText(FilledButton, en.t('common.submit')));
-    await tester.pumpAndSettle();
-    expect(b.bodies['POST /requests/6/rating'], {'stars': 4, 'comment': 'Fast and helpful'});
-    expect(find.text('Fast and helpful'), findsOneWidget);
+    // no rating any more
+    expect(find.text(en.t('rate.titleReferrer')), findsNothing);
 
     // report a problem
     await tester.ensureVisible(find.text(en.t('report.button')));

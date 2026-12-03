@@ -5,7 +5,7 @@ import {
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
-  Report, ReportReason, ReportStatus, ReportAction, ReportCase, Rating, AdminUser, AdminStats, Role, BlacklistEntry,
+  Report, ReportReason, ReportStatus, ReportAction, ReportCase, AdminUser, AdminStats, Role, BlacklistEntry,
 } from './api.models';
 
 const B = '/api/v1';
@@ -168,15 +168,13 @@ export class Api {
   myCommissions() { return this.http.get<Commission[]>(`${B}/referrer/commissions`); }
   uploadCommissionProof(id: number, fileId: number) { return this.http.post<Commission>(`${B}/referrer/commissions/${id}/proof`, { fileId }); }
 
-  // ---- phase 7: reports, ratings
+  // ---- phase 7: reports
   createReport(requestId: number, reason: ReportReason, description: string, attachmentFileIds: number[]) {
     return this.http.post<Report>(`${B}/requests/${requestId}/reports`, { reason, description, attachmentFileIds });
   }
   disputeInterview(requestId: number, description?: string) {
     return this.http.post<Report>(`${B}/requests/${requestId}/interview/dispute`, { description });
   }
-  myRating(requestId: number) { return this.http.get<Rating>(`${B}/requests/${requestId}/rating`); }
-  rate(requestId: number, stars: number, comment?: string) { return this.http.post<Rating>(`${B}/requests/${requestId}/rating`, { stars, comment }); }
 
   // ---- admin (phases 6-7)
   adminPayments(status?: PaymentStatus, mode?: PayoutMode) { return this.http.get<Payment[]>(`${B}/admin/payments`, { params: params({ status, mode }) }); }

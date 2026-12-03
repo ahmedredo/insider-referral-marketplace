@@ -836,7 +836,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Commission' } } } }
 
-  # ---------------------------------------------------------------- phase 7: reports, ratings
+  # ---------------------------------------------------------------- phase 7: reports
   /api/v1/requests/{id}/reports:
     post:
       tags: [reports]
@@ -855,19 +855,6 @@ paths:
       requestBody: { content: { application/json: { schema: { type: object, properties: { description: { type: string } } } } } }
       responses:
         '201': { description: Filed, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
-  /api/v1/requests/{id}/rating:
-    get:
-      tags: [requests]
-      operationId: myRating
-      parameters: [ { $ref: '#/components/parameters/Id' } ]
-      responses: { '200': { $ref: '#/components/responses/Rating' }, '404': { $ref: '#/components/responses/Error' } }
-    post:
-      tags: [requests]
-      operationId: rate
-      description: After COMPLETED or NOT_SELECTED. Candidate-to-referrer is public (track record); referrer-to-candidate is visible to admins only.
-      parameters: [ { $ref: '#/components/parameters/Id' } ]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [stars], properties: { stars: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string } } } } } }
-      responses: { '201': { $ref: '#/components/responses/Rating' } }
 
   # ---------------------------------------------------------------- admin (phases 6-7)
   /api/v1/admin/payments:
@@ -991,9 +978,6 @@ components:
     Payment:
       description: The payment as seen by the caller
       content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } }
-    Rating:
-      description: Rating
-      content: { application/json: { schema: { type: object, properties: { requestId: { type: integer, format: int64 }, stars: { type: integer }, comment: { type: string }, createdAt: { type: string, format: date-time } } } } }
     AdminUser:
       description: User as seen by admins
       content: { application/json: { schema: { $ref: '#/components/schemas/AdminUser' } } }
@@ -1143,8 +1127,6 @@ components:
         referralsSent: { type: integer, format: int64 }
         reachedInterview: { type: integer, format: int64 }
         interviewRate: { type: number, nullable: true }
-        averageRating: { type: number, nullable: true }
-        ratingCount: { type: integer, format: int64 }
         expiredWithoutAction: { type: integer, format: int64 }
         avgResponseMinutes: { type: integer, format: int64, nullable: true }
     PublicReferrer:
@@ -1295,8 +1277,7 @@ components:
       required: [title, specialization, capacity]
       properties:
         title: { type: string }
-        jobLink: { type: string, description: 'Link to the job post. Optional (internal roles usually have none); used for dedup' }
-        jobExternalId: { type: string, description: Recommended; used for dedup }
+        jobLink: { type: string, description: 'Link to the job post. Required unless internal is true (JOB_LINK_REQUIRED); dropped for internal roles; used for dedup' }
         specialization: { type: string, example: mechanical-engineering, description: Profession (code from GET /taxonomy) }
         industry: { type: string, example: automotive, description: Defaults to the company's industry }
         skills: { type: array, maxItems: 15, items: { type: string, maxLength: 40 }, example: [AutoCAD, HVAC], description: 'Any spelling of a listed skill; others are added as new skills waiting for review; job titles are refused (LOOKS_LIKE_TITLE)' }
@@ -1306,7 +1287,7 @@ components:
         price: { type: number, description: 'EGP; defaults to offer.defaultPrice (200)' }
         capacity: { type: integer, minimum: 1, maximum: 500 }
         capacityMode: { type: string, enum: [TOTAL, AT_A_TIME], default: TOTAL, description: 'TOTAL - stop after capacity candidates accepted; AT_A_TIME - at most capacity in progress, each one marked referred frees a spot' }
-        internal: { type: boolean, description: 'Not publicly advertised (referral only); the job link is optional on every post and clients hide it for internal roles' }
+        internal: { type: boolean, description: 'Not publicly advertised (referral only); no job link is needed or kept' }
         employmentType: { type: string, enum: [FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP] }
         workMode: { type: string, enum: [ONSITE, HYBRID, REMOTE] }
         applicationDeadline: { type: string, format: date, description: 'Last day to request (Cairo); not in the past' }
@@ -1325,7 +1306,6 @@ components:
         companyName: { type: string }
         title: { type: string }
         jobLink: { type: string }
-        jobExternalId: { type: string }
         field: { $ref: '#/components/schemas/Label' }
         specialization: { $ref: '#/components/schemas/Label' }
         industry: { $ref: '#/components/schemas/Label' }

@@ -67,12 +67,11 @@ export interface PointsBalance { balance: number; dailyAllowance: number; nextRe
 
 export interface ReferrerStats {
   requestsAccepted: number; referralsSent: number; reachedInterview: number; interviewRate?: number;
-  averageRating?: number; ratingCount: number; expiredWithoutAction: number; avgResponseMinutes?: number;
+  expiredWithoutAction: number; avgResponseMinutes?: number;
 }
 export interface PublicReferrer {
   displayName: string; anonymous: boolean; companyName?: string; roleTitle?: string; photoFileId?: number;
   linkedinUrl?: string; verifiedProfile: boolean; verifiedEmployee: boolean; stats: ReferrerStats;
-  recentReviews?: { stars: number; comment: string; createdAt: string }[];
 }
 export interface ReferrerProfile {
   userId: number; fullName: string; photoFileId?: number; nickname?: string; nickPhotoFileId?: number;
@@ -103,7 +102,7 @@ export interface AdminVerification {
   roleTitle?: string; expiresAt: string; expired: boolean; createdAt: string; newCompany?: boolean; }
 
 export interface CreateOpportunity {
-  title: string; jobLink?: string; jobExternalId?: string;
+  title: string; jobLink?: string;
   /** Profession: a specialization code; industry: defaults to the company's; skills: up to 15. */
   specialization: string; industry?: string; skills?: string[];
   seniority?: string; location?: string;
@@ -114,7 +113,7 @@ export interface CreateOpportunity {
 export type EmploymentType = 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERNSHIP';
 export type WorkMode = 'ONSITE' | 'HYBRID' | 'REMOTE';
 export interface Opportunity {
-  id: number; companyId: number; companyName: string; title: string; jobLink?: string; jobExternalId?: string;
+  id: number; companyId: number; companyName: string; title: string; jobLink?: string;
   field?: Label; specialization?: Label; industry?: Label; skills: string[];
   seniority?: string; location?: string; description?: string;
   internal: boolean; employmentType?: EmploymentType; workMode?: WorkMode; applicationDeadline?: string; deadlinePassed: boolean;
@@ -192,7 +191,6 @@ export interface ReportCase {
   report: Report; reporterId: number; reportedId: number; request: RequestView; history: HistoryEntry[];
   chat: ChatMessage[]; proofs: Proof[];
 }
-export interface Rating { requestId: number; stars: number; comment?: string; createdAt: string; }
 
 export interface AdminUser {
   id: number; role: Role; roles?: Role[]; fullName?: string; username: string; /** only for Google accounts */ email?: string; linkedinUrl?: string;

@@ -399,14 +399,12 @@ class ReferrerStats {
     this.referralsSent = 0,
     this.reachedInterview = 0,
     this.interviewRate,
-    this.averageRating,
-    this.ratingCount = 0,
     this.expiredWithoutAction = 0,
     this.avgResponseMinutes,
   });
 
-  final int requestsAccepted, referralsSent, reachedInterview, ratingCount, expiredWithoutAction;
-  final double? interviewRate, averageRating;
+  final int requestsAccepted, referralsSent, reachedInterview, expiredWithoutAction;
+  final double? interviewRate;
   final int? avgResponseMinutes;
 
   factory ReferrerStats.fromJson(Json? j) => j == null
@@ -416,21 +414,9 @@ class ReferrerStats {
           referralsSent: _int(j['referralsSent']),
           reachedInterview: _int(j['reachedInterview']),
           interviewRate: _numN(j['interviewRate']),
-          averageRating: _numN(j['averageRating']),
-          ratingCount: _int(j['ratingCount']),
           expiredWithoutAction: _int(j['expiredWithoutAction']),
           avgResponseMinutes: _intN(j['avgResponseMinutes']),
         );
-}
-
-class Review {
-  const Review({required this.stars, this.comment, this.createdAt});
-
-  final int stars;
-  final String? comment;
-  final DateTime? createdAt;
-
-  factory Review.fromJson(Json j) => Review(stars: _int(j['stars']), comment: _str(j['comment']), createdAt: _dt(j['createdAt']));
 }
 
 /// How candidates see a referrer. Render it only through `referrerLabel` / the privacy helpers,
@@ -446,7 +432,6 @@ class PublicReferrer {
     this.verifiedProfile = false,
     this.verifiedEmployee = false,
     this.stats = const ReferrerStats(),
-    this.recentReviews = const [],
   });
 
   final String displayName;
@@ -455,7 +440,6 @@ class PublicReferrer {
   final int? photoFileId;
   final bool verifiedProfile, verifiedEmployee;
   final ReferrerStats stats;
-  final List<Review> recentReviews;
 
   factory PublicReferrer.fromJson(Json? j) {
     if (j == null) return const PublicReferrer(displayName: '', anonymous: true);
@@ -470,7 +454,6 @@ class PublicReferrer {
       verifiedProfile: j['verifiedProfile'] == true,
       verifiedEmployee: j['verifiedEmployee'] == true,
       stats: ReferrerStats.fromJson(j['stats'] as Json?),
-      recentReviews: _list(j['recentReviews'], Review.fromJson),
     );
   }
 }
@@ -788,7 +771,6 @@ class CreateOpportunity {
   const CreateOpportunity({
     required this.title,
     this.jobLink,
-    this.jobExternalId,
     this.internal = false,
     required this.specialization,
     this.industry,
@@ -816,7 +798,7 @@ class CreateOpportunity {
   final List<String> skills;
 
   /// [jobLink] is required unless [internal].
-  final String? jobLink, jobExternalId, seniority, location, description;
+  final String? jobLink, seniority, location, description;
 
   /// Not publicly advertised: referral only, the job link becomes optional.
   final bool internal;
@@ -832,7 +814,6 @@ class CreateOpportunity {
   Json toJson() => _compact({
     'title': title,
     'jobLink': jobLink,
-    'jobExternalId': jobExternalId,
     'internal': internal,
     'specialization': specialization,
     'industry': industry,
@@ -856,7 +837,6 @@ class Opportunity {
     required this.companyName,
     required this.title,
     this.jobLink,
-    this.jobExternalId,
     this.internal = false,
     this.field,
     this.specialization,
@@ -880,7 +860,7 @@ class Opportunity {
   /// Profession: field › specialization (Engineering › Civil Engineering), and the employer's industry.
   final Label? field, specialization, industry;
   final List<String> skills;
-  final String? jobLink, jobExternalId, seniority, location, description;
+  final String? jobLink, seniority, location, description;
   final bool internal;
   final EmploymentType? employmentType;
   final WorkMode? workMode;
@@ -897,7 +877,6 @@ class Opportunity {
     companyName: '${j['companyName'] ?? ''}',
     title: '${j['title'] ?? ''}',
     jobLink: _str(j['jobLink']),
-    jobExternalId: _str(j['jobExternalId']),
     internal: j['internal'] == true,
     field: Label.fromJson(j['field']),
     specialization: Label.fromJson(j['specialization']),
@@ -1437,7 +1416,7 @@ class Commission {
   );
 }
 
-// ---------------------------------------------------------------- reports, ratings
+// ---------------------------------------------------------------- reports
 
 class Report {
   const Report({
@@ -1473,17 +1452,6 @@ class Report {
     createdAt: _dt(j['createdAt']),
     resolvedAt: _dt(j['resolvedAt']),
   );
-}
-
-class Rating {
-  const Rating({required this.requestId, required this.stars, this.comment, this.createdAt});
-
-  final int requestId, stars;
-  final String? comment;
-  final DateTime? createdAt;
-
-  factory Rating.fromJson(Json j) =>
-      Rating(requestId: _int(j['requestId']), stars: _int(j['stars']), comment: _str(j['comment']), createdAt: _dt(j['createdAt']));
 }
 
 /// How a skill relates to others, for "Includes …" and "Also try" under a skill search.

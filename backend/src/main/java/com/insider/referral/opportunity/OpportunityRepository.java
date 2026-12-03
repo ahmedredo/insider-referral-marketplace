@@ -11,14 +11,13 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, Long> 
     long countByCompanyId(Long companyId);
 
 
-    /** Dedup lookup (spec 4.1): same company + same job link or job id, still open. */
+    /** Dedup lookup (spec 4.1): same company + same job link, still open. */
     @Query("""
            select o from Opportunity o
            where o.companyId = :companyId and o.status = 'OPEN'
-             and ((:jobLink is not null and lower(o.jobLink) = lower(cast(:jobLink as string)))
-               or (:jobExternalId is not null and lower(o.jobExternalId) = lower(cast(:jobExternalId as string))))
+             and lower(o.jobLink) = lower(cast(:jobLink as string))
            """)
-    Optional<Opportunity> findOpenDuplicate(Long companyId, String jobLink, String jobExternalId);
+    Optional<Opportunity> findOpenDuplicate(Long companyId, String jobLink);
 
     @Query("""
            select o from Opportunity o

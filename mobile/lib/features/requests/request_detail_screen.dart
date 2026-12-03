@@ -316,14 +316,10 @@ class _DetailState extends ConsumerState<_Detail> {
             const SizedBox(height: 12),
             Text(t.t('chat.opensOnReview'), style: theme.textTheme.bodySmall),
           ],
-          // after acceptance (the payout mode is locked then): proofs, the rating once it ended, "Report a problem"
+          // after acceptance (the payout mode is locked then): proofs and "Report a problem"
           if (r.payoutMode != null) ...[
             const SizedBox(height: 16),
             ProofsCard(requestId: r.id, status: r.status),
-          ],
-          if (ratingStage.contains(r.status)) ...[
-            const SizedBox(height: 16),
-            RatingCard(requestId: r.id, asReferrer: _isReferrer),
           ],
           const SizedBox(height: 16),
           _Timeline(history),

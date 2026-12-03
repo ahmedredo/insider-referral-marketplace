@@ -14,7 +14,6 @@ public final class OpportunityDtos {
     public record CreateOpportunity(
             @NotBlank @Size(max = 255) String title,
             @Size(max = 1024) @Pattern(regexp = "^https?://.+", message = "must be a URL") String jobLink,
-            @Size(max = 255) String jobExternalId,
             /** Profession: a specialization code from GET /taxonomy, e.g. "mechanical-engineering". */
             @NotBlank @Size(max = 80) String specialization,
             /** Employer's industry code; defaults to the company's. */
@@ -27,7 +26,7 @@ public final class OpportunityDtos {
             @NotNull @Min(1) @Max(500) Integer capacity,
             /** TOTAL (default): stop after {@code capacity} candidates; AT_A_TIME: that many in progress at once. */
             ReferrerOffer.CapacityMode capacityMode,
-            /** Internal role: not publicly posted (referral only). The job link is optional for every post. */
+            /** Internal role: not publicly posted (referral only). Every other post needs its job link. */
             Boolean internal,
             @Pattern(regexp = "FULL_TIME|PART_TIME|CONTRACT|INTERNSHIP") String employmentType,
             @Pattern(regexp = "ONSITE|HYBRID|REMOTE") String workMode,
@@ -40,7 +39,7 @@ public final class OpportunityDtos {
                               @Min(1) @Max(500) Integer capacity, ReferrerOffer.CapacityMode capacityMode) {}
 
     public record OpportunityDto(Long id, Long companyId, String companyName, String title, String jobLink,
-                                 String jobExternalId, Label field, Label specialization, Label industry,
+                                 Label field, Label specialization, Label industry,
                                  java.util.List<String> skills, String seniority, String location,
                                  String description, boolean internal, String employmentType, String workMode,
                                  java.time.LocalDate applicationDeadline, boolean deadlinePassed,

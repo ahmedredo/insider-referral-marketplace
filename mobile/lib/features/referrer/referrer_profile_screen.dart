@@ -134,7 +134,6 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     final preview = ref.watch(payoutPreviewProvider(null)).valueOrNull;
     final c = context.colors;
     final banner = formError(_error, t);
-    final rating = p.stats.averageRating == null ? '–' : t.number(double.parse(p.stats.averageRating!.toStringAsFixed(1)));
 
     return StickyActionScaffold(
       appBar: widget.appBar,
@@ -188,8 +187,6 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 _Stat(value: t.number(p.stats.referralsSent), label: t.t('m.stats.referred'), icon: Icons.send_rounded),
                 const SizedBox(width: 10),
                 _Stat(value: t.number(p.stats.reachedInterview), label: t.t('m.stats.interviews'), icon: Icons.event_available_rounded),
-                const SizedBox(width: 10),
-                _Stat(value: rating, label: t.t('m.stats.rating'), icon: Icons.star_rounded, iconColor: c.star),
               ],
             ),
             const SizedBox(height: 24),
@@ -364,11 +361,10 @@ class _PhotoButton extends StatelessWidget {
 
 /// One number of the track record: big value, small label.
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, required this.icon, this.iconColor});
+  const _Stat({required this.value, required this.label, required this.icon});
 
   final String value, label;
   final IconData icon;
-  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +377,7 @@ class _Stat extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 18, color: iconColor ?? c.brand),
+            Icon(icon, size: 18, color: c.brand),
             const SizedBox(height: 6),
             Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),

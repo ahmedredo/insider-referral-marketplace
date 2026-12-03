@@ -335,9 +335,9 @@ class _SkillsInputState extends ConsumerState<SkillsInput> {
             textInputAction: TextInputAction.done,
             maxLength: 40,
             decoration: InputDecoration(
-              labelText: t.t('tx.skills'),
+              labelText: '${t.t('post.requirements')} (${t.t('common.optional')})',
               hintText: widget.skills.isEmpty ? t.t('tx.skillsPlaceholder') : t.t('tx.addSkill'),
-              helperText: t.t('tx.skillsHint'),
+              helperText: t.t('post.requirementsHint'),
               helperMaxLines: 3,
               errorText: widget.errorText,
               counterText: '',
