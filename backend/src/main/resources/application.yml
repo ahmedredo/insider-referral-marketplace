@@ -45,6 +45,8 @@ app:
   admin:
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:}
+    # Google emails that sign in as admins (comma-separated); more can be added from the admin panel
+    emails: ${ADMIN_EMAILS:}
   cors:
     origins: ${CORS_ORIGINS:http://localhost:4200}
   s3:

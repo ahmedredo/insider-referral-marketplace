@@ -55,6 +55,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       ADMIN_USERNAME: admin
       ADMIN_PASSWORD: admin12345
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       RATE_LIMIT_STORE: db
     ports: ["8080:8080"]
 

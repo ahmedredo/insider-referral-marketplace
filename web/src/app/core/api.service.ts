@@ -5,7 +5,7 @@ import {
   FileInfo, FilePurpose, HistoryEntry, Interest, Me, MyOffer, OfferCard, Opportunity, Page, PayoutPreview,
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
-  Report, ReportReason, ReportStatus, ReportAction, ReportCase, AdminUser, AdminStats, Role, BlacklistEntry,
+  Report, ReportReason, ReportStatus, ReportAction, ReportCase, AdminUser, AdminStats, Role, BlacklistEntry, AdminInvite,
 } from './api.models';
 
 const B = '/api/v1';
@@ -197,6 +197,9 @@ export class Api {
   }
   adminBlock(id: number, reason: string) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/block`, { reason }); }
   adminUnblock(id: number) { return this.http.post<AdminUser>(`${B}/admin/users/${id}/unblock`, {}); }
+  adminInvites() { return this.http.get<AdminInvite[]>(`${B}/admin/admin-invites`); }
+  inviteAdmin(email: string) { return this.http.post<AdminInvite>(`${B}/admin/admin-invites`, { email }); }
+  removeAdminInvite(id: number) { return this.http.delete<void>(`${B}/admin/admin-invites/${id}`); }
   adminBlacklist() { return this.http.get<BlacklistEntry[]>(`${B}/admin/blacklist`); }
   adminCompanies(status?: 'PENDING' | 'APPROVED', q?: string) {
     return this.http.get<AdminCompany[]>(`${B}/admin/companies`, { params: params({ status, q }) });

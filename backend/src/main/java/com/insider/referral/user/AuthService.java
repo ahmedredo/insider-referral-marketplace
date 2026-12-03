@@ -46,6 +46,7 @@ public class AuthService {
     private final int registerPerIpPerHour;
     private final com.insider.referral.notification.NotificationService notifications;
     private final AccountEmailService accountEmails;
+    private final AdminAccessService adminAccess;
     /** Development / tests: new accounts are approved right away instead of waiting for an admin. */
     @Value("${app.accounts.auto-approve:false}")
     private boolean autoApprove;
@@ -58,7 +59,8 @@ public class AuthService {
                        @Value("${app.jwt.refresh-ttl}") Duration refreshTtl,
                        @Value("${app.rate-limit.register-per-ip-per-hour:20}") int registerPerIpPerHour,
                        com.insider.referral.notification.NotificationService notifications,
-                       AccountEmailService accountEmails) {
+                       AccountEmailService accountEmails, AdminAccessService adminAccess) {
+        this.adminAccess = adminAccess;
         this.notifications = notifications;
         this.accountEmails = accountEmails;
         this.users = users;
@@ -90,10 +92,11 @@ public class AuthService {
     }
 
     /**
-     * Sign in with Google (how people sign in; admins use username + password). A known Google account (or an
+     * Sign in with Google (how everyone signs in, admins too). A known Google account (or an
      * existing account with the same, Google-verified email, which gets linked) is signed in. A new one gets
      * GOOGLE_SIGNUP_REQUIRED until the client sends the token again with role and name; the username is made
      * from the Google email when not given. A referrer can send where they work and a nickname in the same call.
+     * An admin email (ADMIN_EMAILS or an admin's invite) signs in as ADMIN; its first sign-in creates the admin.
      */
     @Transactional
     public TokenResponse google(GoogleAuthRequest r, String clientIp) {
@@ -124,13 +127,25 @@ public class AuthService {
         boolean isApple = provider == Provider.APPLE;
         var existing = (isApple ? users.findByAppleSub(subject) : users.findByGoogleSub(subject))
                 .or(() -> users.findByEmailIgnoreCase(Normalizers.email(email)));
+        boolean adminEmail = adminAccess.isAdminEmail(email);
         if (existing.isPresent()) {
             User u = existing.get();
             requireActive(u);
+            boolean admin = u.getRole() == Role.ADMIN;
+            if (admin && isApple) throw adminUsesGoogle();
+            // never a silent promotion: the job seeker / referrer account stays as it is
+            if (adminEmail && !admin) {
+                throw ApiException.conflict("ADMIN_EMAIL_HAS_ACCOUNT",
+                        "This email already has a job seeker or referrer account, so it can't become an admin. Use another Google account for admin work.");
+            }
             if (isApple && u.getAppleSub() == null) u.setAppleSub(subject);
             if (!isApple && u.getGoogleSub() == null) u.setGoogleSub(subject);
             u.setEmailVerified(true);                 // Google / Apple confirmed this address
             return issueTokens(u);
+        }
+        if (adminEmail) {
+            if (isApple) throw adminUsesGoogle();
+            return issueTokens(createAdmin(email, subject));
         }
         if (r.role() == null || isBlank(r.fullName())) {
             throw new ApiException(HttpStatus.NOT_FOUND, provider + "_SIGNUP_REQUIRED", "Finish creating your account");
@@ -153,6 +168,29 @@ public class AuthService {
             }
         }
         return issueTokens(u);
+    }
+
+    private static ApiException adminUsesGoogle() {
+        return new ApiException(HttpStatus.FORBIDDEN, "ADMIN_USE_GOOGLE", "Admins sign in with Google");
+    }
+
+    /** The first Google sign-in of an admin email: an approved ADMIN, no profile, no onboarding, no role choice. */
+    private User createAdmin(String rawEmail, String googleSub) {
+        String email = Normalizers.email(rawEmail);
+        if (blacklist.existsByEmailIgnoreCase(email)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "BLACKLISTED", "This email or LinkedIn profile is not allowed on the platform");
+        }
+        User u = new User();
+        u.setRole(Role.ADMIN);
+        u.setUsername(usernameFromEmail(email));
+        u.setEmail(email);
+        u.setGoogleSub(googleSub);
+        u.setEmailVerified(true);
+        u.setApprovalStatus(User.Approval.APPROVED);
+        u.setCreatedAt(Instant.now(clock));
+        users.save(u);
+        adminAccess.accepted(email, u.getId());
+        return u;
     }
 
     /** A free username made from the Google email: "sara.ali@gmail.com" -> "sara.ali", then "sara.ali2"... */

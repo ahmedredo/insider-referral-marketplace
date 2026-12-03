@@ -48,3 +48,18 @@ describe('roleGuard', () => {
   it('lets the right role in', () =>
     expect(run({ id: 2, role: 'REFERRER' }, 'REFERRER')).toBeTrue());
 });
+
+describe('password page', () => {
+  it('is for admins only (everyone else signs in with Google)', async () => {
+    const { routes } = await import('../app.routes');
+    const page = routes.find(r => r.path === 'account/password');
+    expect(page?.canActivate?.length).toBe(1);
+    localStorage.setItem('ir.user', JSON.stringify({ id: 1, role: 'CANDIDATE', roles: ['CANDIDATE'] }));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const guard = page!.canActivate![0] as (...a: unknown[]) => unknown;
+    const result = TestBed.runInInjectionContext(() => guard({}, {}));
+    expect(result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : result).toBe('/opportunities');
+    localStorage.clear();
+  });
+});

@@ -25,11 +25,12 @@ import com.insider.referral.user.GoogleTokenVerifier;
 import com.insider.referral.user.GoogleTokenVerifier.GoogleIdentity;
 
 /**
- * People sign in with Google (the address is confirmed by Google); admins and tools use username + password and have
- * no email. A Google account may also set a password (then it signs in with its username too) and get a reset link
- * at its Google address. Links work once and expire.
+ * People sign in with Google (the address is confirmed by Google). Only admins have passwords: the emergency admin
+ * (seeded, username + password, no email) and Google admins who set one, who can also get a reset link at their
+ * Google address. Job seekers and referrers can't set a password or get a reset link. Links work once and expire.
  */
 @SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.username=admin_mail.test", "app.admin.password=admin-pass-123",
+        "app.admin.emails=forgot@mail.test",
         "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
 @AutoConfigureMockMvc
 @Import({TestDatabase.class, TestMailbox.class})
@@ -77,8 +78,27 @@ class AccountEmailIntegrationTest {
     }
 
     @Test
-    void googleAccountSetsAPasswordThenResetsIt() throws Exception {
-        JsonNode reg = googleSignUp("g-forgot", "forgot@mail.test", "forgot-me");
+    void nonAdminsCantSetAPasswordOrGetAResetLink() throws Exception {
+        String g = googleSignUp("g-nopass", "nopass@mail.test", "no-pass").get("accessToken").asText();
+        post(g, "/api/v1/me/password", Map.of("newPassword", "password123")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_ADMIN_ONLY"));
+        String plain = register("plain_nopass", "plain-no-pass").get("accessToken").asText();
+        post(plain, "/api/v1/me/password", Map.of("currentPassword", "password123", "newPassword", "changed-pass-1"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("PASSWORD_ADMIN_ONLY"));
+        // asking for a reset link gets the usual answer, but nothing is sent
+        int before = TestMailbox.SENT.size();
+        post(null, "/api/v1/auth/password/forgot", Map.of("email", "nopass@mail.test")).andExpect(status().isNoContent());
+        assertThat(TestMailbox.SENT).hasSize(before);
+    }
+
+    @Test
+    void googleAdminSetsAPasswordThenResetsIt() throws Exception {
+        // forgot@mail.test is in ADMIN_EMAILS: its Google sign-in makes an admin
+        when(google.verify("tok-g-forgot")).thenReturn(new GoogleIdentity("g-forgot", "forgot@mail.test", "Admin Tester"));
+        JsonNode reg = body(mvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/google").header("X-Client", "mobile")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("idToken", "tok-g-forgot"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("ADMIN")));
         String access = reg.get("accessToken").asText();
         String username = reg.get("user").get("username").asText();
         assertThat(username).isEqualTo("forgot");
@@ -126,14 +146,19 @@ class AccountEmailIntegrationTest {
     }
 
     @Test
-    void changePassword() throws Exception {
-        String token = register("change_me_user", "change-me").get("accessToken").asText();
+    void emergencyAdminSignsInAndChangesItsPassword() throws Exception {
+        String token = body(login("admin_mail.test", "admin-pass-123").andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("ADMIN"))).get("accessToken").asText();
         post(token, "/api/v1/me/password", Map.of("currentPassword", "wrong-one", "newPassword", "changed-pass-1"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("WRONG_PASSWORD"));
-        post(token, "/api/v1/me/password", Map.of("currentPassword", "password123", "newPassword", "changed-pass-1"))
+        post(token, "/api/v1/me/password", Map.of("currentPassword", "admin-pass-123", "newPassword", "changed-pass-1"))
                 .andExpect(status().isNoContent());
-        login("change_me_user", "changed-pass-1").andExpect(status().isOk());
+        login("admin_mail.test", "changed-pass-1").andExpect(status().isOk());
+        login("admin_mail.test", "admin-pass-123").andExpect(status().isUnauthorized());
         post(null, "/api/v1/me/password", Map.of("newPassword", "x-pass-1234")).andExpect(status().isUnauthorized());
+        // back to the first one for the other tests
+        post(token, "/api/v1/me/password", Map.of("currentPassword", "changed-pass-1", "newPassword", "admin-pass-123"))
+                .andExpect(status().isNoContent());
     }
 
     // ------------------------------------------------------------------ helpers

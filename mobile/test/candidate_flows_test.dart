@@ -170,6 +170,16 @@ String path(dynamic c) => c.read(routerProvider).routerDelegate.currentConfigura
 Finder inSheet(Finder f) => find.descendant(of: find.byType(BottomSheet), matching: f);
 
 void main() {
+  testWidgets('account page: no Set password / Change password (people sign in with Google)', (tester) async {
+    final c = await pumpApp(tester, adapter: Backend().adapter, store: signedInStore());
+    c.read(routerProvider).go('/account');
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('setup.continue')), findsOneWidget, reason: 'the account page is open');
+    expect(find.text(en.t('pw.setTitle')), findsNothing);
+    expect(find.text(en.t('pw.changeTitle')), findsNothing);
+    expect(find.byIcon(Icons.password_rounded), findsNothing);
+  });
+
   testWidgets('opportunities: list, infinite scroll, filter chip, empty state with clear filters', (tester) async {
     final b = Backend();
     await pumpApp(tester, adapter: b.adapter, store: signedInStore());
