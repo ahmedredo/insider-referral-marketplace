@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
@@ -55,7 +56,14 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
         if (relayHost.isBlank()) {
-            registry.enableSimpleBroker("/queue", "/topic");
+            // heart-beats every 10s keep idle sockets alive through Wi-Fi / mobile NAT and proxies, and let clients
+            // notice a dead socket (no beat for a while) and reconnect instead of silently missing messages
+            ThreadPoolTaskScheduler beats = new ThreadPoolTaskScheduler();
+            beats.setPoolSize(1);
+            beats.setThreadNamePrefix("ws-heartbeat-");
+            beats.setDaemon(true);
+            beats.initialize();
+            registry.enableSimpleBroker("/queue", "/topic").setHeartbeatValue(new long[] {10_000, 10_000}).setTaskScheduler(beats);
         } else {
             registry.enableStompBrokerRelay("/queue", "/topic")
                     .setRelayHost(relayHost).setRelayPort(relayPort)

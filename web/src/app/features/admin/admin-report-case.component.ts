@@ -1,8 +1,10 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { ReportAction, ReportCase } from '../../core/api.models';
+import { ChatMessage, ReportAction, ReportCase } from '../../core/api.models';
+import { Realtime } from '../../core/realtime.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { StatusBadgeComponent, Toast, SkeletonComponent } from '../../shared/shared';
 
@@ -117,6 +119,8 @@ export class AdminReportCaseComponent implements OnInit {
   private toast = inject(Toast);
   private router = inject(Router);
   i18n = inject(I18n);
+  private realtime = inject(Realtime);
+  private destroyRef = inject(DestroyRef);
   c = signal<ReportCase | null>(null);
   busy = signal(false);
   action: ReportAction | '' = '';
@@ -125,7 +129,7 @@ export class AdminReportCaseComponent implements OnInit {
 
   sendMessage(requestId: number) {
     this.api.sendChat(requestId, this.adminMessage.trim()).subscribe({
-      next: m => { this.adminMessage = ''; this.c.update(x => x ? { ...x, chat: [...x.chat, m] } : x); },
+      next: m => { this.adminMessage = ''; this.upsert(m); },
       error: e => this.toast.err(this.i18n.error(e)),
     });
   }
@@ -141,7 +145,26 @@ export class AdminReportCaseComponent implements OnInit {
     return base;
   });
 
-  ngOnInit() { this.api.adminReportCase(Number(this.id())).subscribe(k => this.c.set(k)); }
+  ngOnInit() {
+    this.load();
+    // live: what either party writes (or edits / deletes) shows up without reloading
+    this.realtime.adminChat$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(m => { if (m.requestId === this.c()?.request.id) this.upsert(m); });
+    // after a dropped connection, fetch what was missed meanwhile
+    this.realtime.reconnected$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+  }
+
+  private load() { this.api.adminReportCase(Number(this.id())).subscribe(k => this.c.set(k)); }
+
+  /** Adds a new message, or replaces an edited / deleted one in place (the same message can arrive twice). */
+  private upsert(m: ChatMessage) {
+    this.c.update(x => {
+      if (!x) return x;
+      const i = x.chat.findIndex(o => o.id === m.id);
+      const chat = i < 0 ? [...x.chat, m] : x.chat.map((o, j) => (j === i ? m : o));
+      return { ...x, chat };
+    });
+  }
 
   resolve() {
     if (!this.action) return;

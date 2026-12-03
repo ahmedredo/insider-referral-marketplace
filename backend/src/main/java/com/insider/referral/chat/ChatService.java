@@ -83,6 +83,12 @@ public class ChatService {
 
     record ReadReceiptSent(Long recipientId, ReadReceipt receipt) {}
 
+    /** The admin view of a new / edited / deleted message, for admins following the chat (dispute page). */
+    record AdminChatSent(ChatMessageDto adminView) {}
+
+    /** Admin-only live feed of every chat (StompAccessInterceptor lets only admins subscribe). */
+    public static final String ADMIN_CHAT_TOPIC = "/topic/admin/chat";
+
     private final ChatMessageRepository messages;
     private final ReferralRequestService requests;
     private final ReferralRequestRepository requestRepo;
@@ -162,6 +168,7 @@ public class ChatService {
                     Map.of("requestId", requestId, "fromPlatform", admin, "link", "/requests/" + requestId + "/chat"));
             events.publishEvent(new ChatMessageSent(recipient, toDto(m, r, recipient, 0)));
         }
+        events.publishEvent(new AdminChatSent(toDto(m, r, null, 0, true)));
         return toDto(m, r, actor.userId(), 0);
     }
 
@@ -211,11 +218,12 @@ public class ChatService {
         return m;
     }
 
-    /** Both parties (all their open tabs) get the updated message. */
+    /** Both parties (all their open tabs) and admins following the chat get the updated message. */
     private void broadcast(ChatMessage m, ReferralRequest r) {
         for (Long user : List.of(r.getCandidateId(), r.getReferrerId())) {
             events.publishEvent(new ChatMessageSent(user, toDto(m, r, user, 0)));
         }
+        events.publishEvent(new AdminChatSent(toDto(m, r, null, 0, true)));
     }
 
     // ------------------------------------------------------------------ reading
@@ -370,6 +378,12 @@ public class ChatService {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void deliver(ChatMessageSent e) {
         ws.convertAndSendToUser(String.valueOf(e.recipientId()), "/queue/chat", e.forRecipient());
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void deliverToAdmins(AdminChatSent e) {
+        ws.convertAndSend(ADMIN_CHAT_TOPIC, e.adminView());
     }
 
     @Async
