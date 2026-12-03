@@ -33,7 +33,7 @@ export class Api {
 
   // auth
   register(body: RegisterRequest) { return this.http.post<TokenResponse>(`${B}/auth/register`, body); }
-  login(email: string, password: string) { return this.http.post<TokenResponse>(`${B}/auth/login`, { email, password }); }
+  login(username: string, password: string) { return this.http.post<TokenResponse>(`${B}/auth/login`, { username, password }); }
   google(body: GoogleAuthRequest) { return this.http.post<TokenResponse>(`${B}/auth/google`, body); }
   switchRole(role: Role) { return this.http.post<TokenResponse>(`${B}/auth/switch-role`, { role }); }
   googleConfig() { return this.http.get<{ clientId: string | null }>(`${B}/auth/google/config`); }

@@ -28,7 +28,7 @@ import com.insider.referral.file.StorageService;
  * One shared skill list: any spelling picks the same skill, close spellings are suggested (never merged on their
  * own), new skills wait for review, broader skills find narrower ones, and admins merge, link and relate.
  */
-@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.email=admin@skills.test", "app.admin.password=admin-pass-123",
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.username=admin_skills.test", "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
 @AutoConfigureMockMvc
 @Import(TestDatabase.class)
@@ -40,7 +40,7 @@ class SkillTaxonomyIntegrationTest {
 
     @Test
     void oneSharedSkillList() throws Exception {
-        String admin = body(post(null, "/api/v1/auth/login", Map.of("email", "admin@skills.test", "password", "admin-pass-123"))).get("accessToken").asText();
+        String admin = body(post(null, "/api/v1/auth/login", Map.of("username", "admin_skills.test", "password", "admin-pass-123"))).get("accessToken").asText();
 
         // ---- suggestions: any spelling, typical skills for the profession first
         JsonNode sb = body(get(null, "/api/v1/skills?q=springboot"));
@@ -159,11 +159,11 @@ class SkillTaxonomyIntegrationTest {
     private String verifiedReferrer(String admin, String company) throws Exception {
         int n = ++seq;
         String email = "ref" + n + "@skills.test";
-        String t = body(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", "REFERRER",
+        String t = body(post(null, "/api/v1/auth/register", Map.of("username", (email).replace("@", "_"), "password", "password123", "role", "REFERRER",
                 "fullName", "Ref " + n, "linkedinUrl", "linkedin.com/in/skills-ref-" + n))).get("accessToken").asText();
         post(t, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());
         for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
-            if (v.get("email").asText().equals(email)) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
+            if (v.get("username").asText().equals((email).replace("@", "_"))) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
         }
         put(t, "/api/v1/referrer/profile", Map.of("displayMode", "PUBLIC", "payoutMode", "PLATFORM")).andExpect(status().isOk());
         return t;

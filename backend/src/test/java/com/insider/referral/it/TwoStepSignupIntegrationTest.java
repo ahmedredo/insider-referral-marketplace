@@ -28,11 +28,11 @@ import com.insider.referral.user.GoogleTokenVerifier.GoogleIdentity;
 
 /**
  * Sign-up has two independent steps, each with its own status:
- * 1. email: sign up with Google (confirmed at once) or an email + password (confirmed from the emailed link);
+ * 1. email: sign up with Google (confirmed at once); username + password accounts have no email;
  * 2. LinkedIn: add the profile after sign-up and verify it with a code our team checks.
  * Either can be done first; finishing (or failing) one never changes the other.
  */
-@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.email=admin@twostep.test",
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.username=admin_twostep.test",
         "app.admin.password=admin-pass-123", "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
 @AutoConfigureMockMvc
 @Import({TestDatabase.class, TestMailbox.class})
@@ -66,7 +66,7 @@ class TwoStepSignupIntegrationTest {
         assertThat(started.at("/check/companyName").isMissingNode()).isTrue();       // LinkedIn only: no company
 
         String admin = adminToken();
-        JsonNode queued = find(body(get(admin, "/api/v1/admin/verifications")), "mona.twostep@gmail.com");
+        JsonNode queued = find(body(get(admin, "/api/v1/admin/verifications")), "mona.twostep");
         assertThat(queued.get("fullName").asText()).isEqualTo("Mona Twostep");
         post(admin, "/api/v1/admin/verifications/" + queued.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
 
@@ -83,18 +83,18 @@ class TwoStepSignupIntegrationTest {
 
     @Test
     void emailAndLinkedinDoNotWaitForEachOther() throws Exception {
-        // email + password, no LinkedIn: the email is not confirmed yet
-        JsonNode t = body(post(null, "/api/v1/auth/register", Map.of("email", "omar.twostep@mail.test", "password", "password123",
+        // username + password, no LinkedIn: no email to confirm
+        JsonNode t = body(post(null, "/api/v1/auth/register", Map.of("username", "omar_twostep", "password", "password123",
                 "role", "CANDIDATE", "fullName", "Omar Twostep")).andExpect(status().isCreated()));
         String omar = t.get("accessToken").asText();
         assertThat(t.at("/user/emailVerified").asBoolean()).isFalse();
         assertThat(t.at("/user/linkedinStatus").asText()).isEqualTo("NOT_ADDED");
 
-        // LinkedIn first, while the email is still unconfirmed
+        // LinkedIn on its own
         put(omar, "/api/v1/me/linkedin", Map.of("linkedinUrl", "linkedin.com/in/omar-twostep")).andExpect(status().isOk());
         post(omar, "/api/v1/me/linkedin/verification", Map.of()).andExpect(jsonPath("$.status").value("PENDING"));
         String admin = adminToken();
-        long id = find(body(get(admin, "/api/v1/admin/verifications")), "omar.twostep@mail.test").get("id").asLong();
+        long id = find(body(get(admin, "/api/v1/admin/verifications")), "omar_twostep").get("id").asLong();
         post(admin, "/api/v1/admin/verifications/" + id + "/reject", Map.of("reason", "The code came from another profile"))
                 .andExpect(status().isOk());
         JsonNode me = body(get(omar, "/api/v1/me"));
@@ -102,20 +102,13 @@ class TwoStepSignupIntegrationTest {
         assertThat(me.get("emailVerified").asBoolean()).isFalse();
         assertThat(body(get(omar, "/api/v1/me/linkedin")).at("/check/reason").asText()).contains("another profile");
 
-        // the email step still works on its own, and leaves LinkedIn as it was
-        post(null, "/api/v1/auth/email/verify", Map.of("token", TestMailbox.token("omar.twostep@mail.test", "Confirm your email")))
-                .andExpect(status().isNoContent());
-        me = body(get(omar, "/api/v1/me"));
-        assertThat(me.get("emailVerified").asBoolean()).isTrue();
-        assertThat(me.get("linkedinStatus").asText()).isEqualTo("REJECTED");
-
         // fix the link and try again
         put(omar, "/api/v1/me/linkedin", Map.of("linkedinUrl", "linkedin.com/in/omar-twostep-real"))
                 .andExpect(jsonPath("$.status").value("UNVERIFIED"));
         post(omar, "/api/v1/me/linkedin/verification", Map.of()).andExpect(jsonPath("$.status").value("PENDING"));
 
         // the same LinkedIn can't be used by two accounts
-        String other = body(post(null, "/api/v1/auth/register", Map.of("email", "other.twostep@mail.test", "password", "password123",
+        String other = body(post(null, "/api/v1/auth/register", Map.of("username", "other_twostep", "password", "password123",
                 "role", "CANDIDATE", "fullName", "Other"))).get("accessToken").asText();
         put(other, "/api/v1/me/linkedin", Map.of("linkedinUrl", "linkedin.com/in/omar-twostep-real"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LINKEDIN_TAKEN"));
@@ -125,7 +118,7 @@ class TwoStepSignupIntegrationTest {
 
     @Test
     void referrerWorkCheckAlsoVerifiesLinkedin() throws Exception {
-        String sara = body(post(null, "/api/v1/auth/register", Map.of("email", "sara.twostep@mail.test", "password", "password123",
+        String sara = body(post(null, "/api/v1/auth/register", Map.of("username", "sara_twostep", "password", "password123",
                 "role", "REFERRER", "fullName", "Sara Twostep")).andExpect(status().isCreated())).get("accessToken").asText();
 
         // the work check needs a LinkedIn profile: given right there when the account has none
@@ -140,24 +133,24 @@ class TwoStepSignupIntegrationTest {
         assertThat(li.at("/check/companyName").asText()).isEqualTo("Twostep Co");
 
         String admin = adminToken();
-        long id = find(body(get(admin, "/api/v1/admin/verifications")), "sara.twostep@mail.test").get("id").asLong();
+        long id = find(body(get(admin, "/api/v1/admin/verifications")), "sara_twostep").get("id").asLong();
         post(admin, "/api/v1/admin/verifications/" + id + "/approve", Map.of()).andExpect(status().isOk());
         JsonNode me = body(get(sara, "/api/v1/me"));
         assertThat(me.get("linkedinStatus").asText()).isEqualTo("VERIFIED");
-        assertThat(me.get("emailVerified").asBoolean()).isFalse();                   // the email step is separate
+        assertThat(me.get("emailVerified").asBoolean()).isFalse();                   // no email on a username account
         get(sara, "/api/v1/referrer/profile").andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
     }
 
     // ---- helpers
 
     private String adminToken() throws Exception {
-        return body(post(null, "/api/v1/auth/login", Map.of("email", "admin@twostep.test", "password", "admin-pass-123")))
+        return body(post(null, "/api/v1/auth/login", Map.of("username", "admin_twostep.test", "password", "admin-pass-123")))
                 .get("accessToken").asText();
     }
 
-    private static JsonNode find(JsonNode list, String email) {
-        for (JsonNode n : list) if (email.equals(n.get("email").asText())) return n;
-        throw new AssertionError("not in the queue: " + email);
+    private static JsonNode find(JsonNode list, String username) {
+        for (JsonNode n : list) if (username.equals(n.get("username").asText())) return n;
+        throw new AssertionError("not in the queue: " + username);
     }
 
     private ResultActions google(Map<String, Object> body) throws Exception {

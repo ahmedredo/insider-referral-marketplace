@@ -16,6 +16,7 @@ import com.insider.referral.common.ApiException;
 import com.insider.referral.common.RateLimiter;
 import com.insider.referral.profile.CandidateProfile;
 import com.insider.referral.profile.CandidateProfileRepository;
+import com.insider.referral.profile.ProfileService;
 import com.insider.referral.profile.ReferrerProfile;
 import com.insider.referral.profile.ReferrerProfileRepository;
 import com.insider.referral.security.Hashing;
@@ -23,6 +24,7 @@ import com.insider.referral.security.JwtService;
 import com.insider.referral.settings.SettingKey;
 import com.insider.referral.settings.SettingsService;
 import com.insider.referral.user.AuthDtos.*;
+import com.insider.referral.verification.VerificationService;
 
 @Service
 public class AuthService {
@@ -36,6 +38,8 @@ public class AuthService {
     private final SettingsService settings;
     private final RateLimiter rateLimiter;
     private final GoogleTokenVerifier google;
+    private final ProfileService profiles;
+    private final VerificationService verification;
     private final Clock clock;
     private final Duration refreshTtl;
     private final int registerPerIpPerHour;
@@ -48,7 +52,8 @@ public class AuthService {
     public AuthService(UserRepository users, BlacklistRepository blacklist, RefreshTokenRepository refreshTokens,
                        CandidateProfileRepository candidates,
                        ReferrerProfileRepository referrers, PasswordEncoder encoder, JwtService jwt,
-                       SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google, Clock clock,
+                       SettingsService settings, RateLimiter rateLimiter, GoogleTokenVerifier google,
+                       ProfileService profiles, VerificationService verification, Clock clock,
                        @Value("${app.jwt.refresh-ttl}") Duration refreshTtl,
                        @Value("${app.rate-limit.register-per-ip-per-hour:20}") int registerPerIpPerHour,
                        com.insider.referral.notification.NotificationService notifications,
@@ -65,6 +70,8 @@ public class AuthService {
         this.settings = settings;
         this.rateLimiter = rateLimiter;
         this.google = google;
+        this.profiles = profiles;
+        this.verification = verification;
         this.clock = clock;
         this.refreshTtl = refreshTtl;
         this.registerPerIpPerHour = registerPerIpPerHour;
@@ -72,18 +79,19 @@ public class AuthService {
 
     @Transactional
     public TokenResponse register(RegisterRequest r, String clientIp) {
-        // stops scripted mass sign-ups (spam accounts, email bombing through the verification mail)
+        // stops scripted mass sign-ups
         rateLimiter.check("register-ip:" + clientIp, registerPerIpPerHour, Duration.ofHours(1));
-        User u = createUser(r.role(), r.email(), encoder.encode(r.password()), null, r.fullName(),
+        // username accounts have no email (nothing to confirm); people sign up with Google, this is for tools and tests
+        User u = createUser(r.role(), r.username(), null, encoder.encode(r.password()), null, r.fullName(),
                 r.linkedinUrl(), Boolean.TRUE.equals(r.bothRoles()));
-        accountEmails.sendVerification(u);
         return issueTokens(u);
     }
 
     /**
-     * Sign in with Google. A known Google account (or an existing account with the same, Google-verified
-     * email, which gets linked) is signed in. A new one gets GOOGLE_SIGNUP_REQUIRED until the client sends
-     * the token again with role and name. LinkedIn is a separate step after sign-up.
+     * Sign in with Google (how people sign in; admins use username + password). A known Google account (or an
+     * existing account with the same, Google-verified email, which gets linked) is signed in. A new one gets
+     * GOOGLE_SIGNUP_REQUIRED until the client sends the token again with role and name; the username is made
+     * from the Google email when not given. A referrer can send where they work and a nickname in the same call.
      */
     @Transactional
     public TokenResponse google(GoogleAuthRequest r, String clientIp) {
@@ -100,8 +108,31 @@ public class AuthService {
         if (r.role() == null || isBlank(r.fullName())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "GOOGLE_SIGNUP_REQUIRED", "Finish creating your account");
         }
-        return issueTokens(createUser(r.role(), g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(),
-                Boolean.TRUE.equals(r.bothRoles())));
+        String username = isBlank(r.username()) ? usernameFromEmail(g.email()) : r.username();
+        User u = createUser(r.role(), username, g.email(), null, g.subject(), r.fullName(), r.linkedinUrl(),
+                Boolean.TRUE.equals(r.bothRoles()));
+        if (r.role() == Role.REFERRER) {
+            // all in this one transaction: a taken nickname or a bad company leaves no half-made account
+            if (Boolean.TRUE.equals(r.anonymous())) profiles.startAnonymous(u.getId(), r.nickname());
+            // the work check needs LinkedIn: without it the referrer adds both on the next page
+            boolean company = r.companyId() != null || !isBlank(r.companyName());
+            if (company && !isBlank(r.roleTitle()) && u.getLinkedinUrl() != null) {
+                verification.start(u.getId(), new VerificationService.StartVerification(
+                        r.companyId(), r.companyName(), r.roleTitle(), r.showRoleTitle(), null));
+            }
+        }
+        return issueTokens(u);
+    }
+
+    /** A free username made from the Google email: "sara.ali@gmail.com" -> "sara.ali", then "sara.ali2"... */
+    private String usernameFromEmail(String email) {
+        String local = email == null ? "" : email.substring(0, Math.max(0, email.indexOf('@') < 0 ? email.length() : email.indexOf('@')));
+        String base = local.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._]", "").replaceAll("^[.]+|[.]+$", "");
+        if (base.length() > 26) base = base.substring(0, 26).replaceAll("[.]+$", "");
+        if (base.length() < 3) base = (base + "user").substring(0, Math.max(3, base.length() + 4));
+        String candidate = base;
+        for (int n = 2; users.existsByUsername(candidate); n++) candidate = base + n;
+        return candidate;
     }
 
     /**
@@ -127,23 +158,27 @@ public class AuthService {
         return new GoogleConfigResponse(google.clientId());
     }
 
-    private User createUser(Role role, String rawEmail, String passwordHash, String googleSub, String fullName,
+    /** {@code rawEmail} only for Google accounts (the Google-verified address); null for username sign-ups. */
+    private User createUser(Role role, String rawUsername, String rawEmail, String passwordHash, String googleSub, String fullName,
                             String rawLinkedin, boolean bothRoles) {
         if (role == Role.ADMIN) throw ApiException.forbidden("Admins cannot self-register");
+        String username = Normalizers.validUsername(rawUsername);
         String email = Normalizers.email(rawEmail);
         // LinkedIn is its own step after sign-up; when given here it is only saved (not yet verified)
         String linkedin = isBlank(rawLinkedin) ? null : Normalizers.linkedin(rawLinkedin);
 
         // Blocks stick: a blocked user's email + LinkedIn can't come back (spec 7).
-        if (blacklist.existsByEmailIgnoreCase(email) || (linkedin != null && blacklist.existsByLinkedinUrl(linkedin))) {
+        if ((email != null && blacklist.existsByEmailIgnoreCase(email)) || (linkedin != null && blacklist.existsByLinkedinUrl(linkedin))) {
             throw new ApiException(HttpStatus.FORBIDDEN, "BLACKLISTED", "This email or LinkedIn profile is not allowed on the platform");
         }
-        if (users.existsByEmailIgnoreCase(email)) throw ApiException.conflict("EMAIL_TAKEN", "Email already registered");
+        if (users.existsByUsername(username)) throw ApiException.conflict("USERNAME_TAKEN", "Username already taken");
+        if (email != null && users.existsByEmailIgnoreCase(email)) throw ApiException.conflict("EMAIL_TAKEN", "Email already registered");
         if (linkedin != null && users.existsByLinkedinUrl(linkedin)) throw ApiException.conflict("LINKEDIN_TAKEN", "LinkedIn profile already registered");
 
         Instant now = Instant.now(clock);
         User u = new User();
         u.setRole(role);
+        u.setUsername(username);
         u.setEmail(email);
         u.setPasswordHash(passwordHash);
         u.setGoogleSub(googleSub);
@@ -155,6 +190,7 @@ public class AuthService {
         users.save(u);
 
         createProfile(u.getId(), role, fullName, now);
+        if (role == Role.REFERRER) bothRoles = true; // referrers can always look for a job too
         if (bothRoles) createProfile(u.getId(), role == Role.CANDIDATE ? Role.REFERRER : Role.CANDIDATE, fullName, now);
         if (!autoApprove) adminReview(fullName.trim(), false);
         return u;
@@ -180,12 +216,12 @@ public class AuthService {
 
     @Transactional
     public TokenResponse login(LoginRequest r, String clientIp) {
-        String email = Normalizers.email(r.email());
-        rateLimiter.check("login:" + email, 10, Duration.ofMinutes(15));
+        String username = Normalizers.username(r.username());
+        rateLimiter.check("login:" + username, 10, Duration.ofMinutes(15));
         rateLimiter.check("login-ip:" + clientIp, 50, Duration.ofMinutes(15));
-        User u = users.findByEmailIgnoreCase(email)
+        User u = users.findByUsername(username)
                 .filter(x -> x.getPasswordHash() != null && encoder.matches(r.password(), x.getPasswordHash()))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Wrong email or password"));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Wrong username or password"));
         requireActive(u);
         return issueTokens(u);
     }
@@ -242,7 +278,7 @@ public class AuthService {
         }
         u.setApprovalStatus(User.Approval.PENDING);
         String name = candidates.findById(userId).map(c -> c.getFullName())
-                .or(() -> referrers.findById(userId).map(r -> r.getFullName())).orElse(u.getEmail());
+                .or(() -> referrers.findById(userId).map(r -> r.getFullName())).orElse(u.getUsername());
         adminReview(name, true);
         return MeResponse.of(u, activeRole, rolesOf(u));
     }

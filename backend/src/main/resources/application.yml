@@ -43,7 +43,7 @@ app:
     access-ttl: ${JWT_ACCESS_TTL:PT15M}
     refresh-ttl: ${JWT_REFRESH_TTL:P30D}
   admin:
-    email: ${ADMIN_EMAIL:}
+    username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:}
   cors:
     origins: ${CORS_ORIGINS:http://localhost:4200}

@@ -1,6 +1,7 @@
 package com.insider.referral.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.Map;
@@ -20,9 +21,15 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insider.referral.file.StorageService;
+import com.insider.referral.user.GoogleTokenVerifier;
+import com.insider.referral.user.GoogleTokenVerifier.GoogleIdentity;
 
-/** Confirm the email from a link; forgot / reset / change password; links work once and expire. */
-@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.email=admin@mail.test", "app.admin.password=admin-pass-123",
+/**
+ * People sign in with Google (the address is confirmed by Google); admins and tools use username + password and have
+ * no email. A Google account may also set a password (then it signs in with its username too) and get a reset link
+ * at its Google address. Links work once and expire.
+ */
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.username=admin_mail.test", "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
 @AutoConfigureMockMvc
 @Import({TestDatabase.class, TestMailbox.class})
@@ -33,38 +40,51 @@ class AccountEmailIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired javax.sql.DataSource dataSource;
     @MockBean StorageService storage;
+    @MockBean GoogleTokenVerifier google;
 
     @Test
-    void confirmEmail() throws Exception {
-        JsonNode reg = register("confirm@mail.test", "confirm-me");
-        String token = reg.get("accessToken").asText();
-        get(token, "/api/v1/me").andExpect(jsonPath("$.emailVerified").value(false)).andExpect(jsonPath("$.hasPassword").value(true));
-        String link = TestMailbox.token("confirm@mail.test", CONFIRM);
-        assertThat(TestMailbox.last("confirm@mail.test", CONFIRM).orElseThrow().text()).contains("/verify-email?token=");
+    void usernameAccountsHaveNoEmailAndGoogleOnesAreConfirmed() throws Exception {
+        String plain = register("no_mail_user", "no-mail").get("accessToken").asText();
+        get(plain, "/api/v1/me").andExpect(jsonPath("$.email").doesNotExist()).andExpect(jsonPath("$.emailVerified").value(false))
+                .andExpect(jsonPath("$.hasPassword").value(true));
+        post(plain, "/api/v1/me/email/verification", Map.of()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("NO_EMAIL"));
 
-        post(null, "/api/v1/auth/email/verify", Map.of("token", "nope")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
-        // asking again replaces the first link
-        post(token, "/api/v1/me/email/verification", Map.of()).andExpect(status().isNoContent());
-        String second = TestMailbox.token("confirm@mail.test", CONFIRM);
-        assertThat(second).isNotEqualTo(link);
-        post(null, "/api/v1/auth/email/verify", Map.of("token", link)).andExpect(status().isBadRequest());
-
-        // the link works without being signed in, once
-        post(null, "/api/v1/auth/email/verify", Map.of("token", second)).andExpect(status().isNoContent());
-        get(token, "/api/v1/me").andExpect(jsonPath("$.emailVerified").value(true));
-        post(null, "/api/v1/auth/email/verify", Map.of("token", second)).andExpect(status().isBadRequest());
-        post(token, "/api/v1/me/email/verification", Map.of()).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_VERIFIED"));
-
-        // the admin sees it in the user list
-        String admin = body(post(null, "/api/v1/auth/login", Map.of("email", "admin@mail.test", "password", "admin-pass-123"))).get("accessToken").asText();
-        assertThat(body(get(admin, "/api/v1/admin/users?q=confirm@mail.test")).get("content").get(0).get("emailVerified").asBoolean()).isTrue();
+        String g = googleSignUp("g-confirm", "confirm@mail.test", "confirm-me").get("accessToken").asText();
+        get(g, "/api/v1/me").andExpect(jsonPath("$.emailVerified").value(true)).andExpect(jsonPath("$.hasPassword").value(false));
+        assertThat(TestMailbox.last("confirm@mail.test", CONFIRM)).isEmpty();
     }
 
     @Test
-    void forgotAndResetPassword() throws Exception {
-        JsonNode reg = register("forgot@mail.test", "forgot-me");
+    void confirmLinkStillWorksForAnUnconfirmedAddress() throws Exception {
+        String token = googleSignUp("g-relink", "relink@mail.test", "relink-me").get("accessToken").asText();
+        try (var c = dataSource.getConnection(); var st = c.prepareStatement(
+                "update users set email_verified = false where email = 'relink@mail.test'")) {
+            st.executeUpdate();
+        }
+        post(token, "/api/v1/me/email/verification", Map.of()).andExpect(status().isNoContent());
+        String link = TestMailbox.token("relink@mail.test", CONFIRM);
+        assertThat(TestMailbox.last("relink@mail.test", CONFIRM).orElseThrow().text()).contains("/verify-email?token=");
+        post(null, "/api/v1/auth/email/verify", Map.of("token", "nope")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+        post(null, "/api/v1/auth/email/verify", Map.of("token", link)).andExpect(status().isNoContent());
+        get(token, "/api/v1/me").andExpect(jsonPath("$.emailVerified").value(true));
+        post(null, "/api/v1/auth/email/verify", Map.of("token", link)).andExpect(status().isBadRequest());
+
+        // the admin sees it in the user list
+        String admin = body(login("admin_mail.test", "admin-pass-123")).get("accessToken").asText();
+        assertThat(body(get(admin, "/api/v1/admin/users?q=relink")).get("content").get(0).get("emailVerified").asBoolean()).isTrue();
+    }
+
+    @Test
+    void googleAccountSetsAPasswordThenResetsIt() throws Exception {
+        JsonNode reg = googleSignUp("g-forgot", "forgot@mail.test", "forgot-me");
+        String access = reg.get("accessToken").asText();
+        String username = reg.get("user").get("username").asText();
+        assertThat(username).isEqualTo("forgot");
+        // no password yet: set one without the current one, then the username signs in too
+        post(access, "/api/v1/me/password", Map.of("newPassword", "password123")).andExpect(status().isNoContent());
+        login(username, "password123").andExpect(status().isOk());
         String oldRefresh = reg.get("refreshToken").asText();
 
         // the same answer for an unknown email, and nothing is sent
@@ -84,14 +104,13 @@ class AccountEmailIntegrationTest {
         post(null, "/api/v1/auth/password/reset", Map.of("token", link, "newPassword", "brand-new-pass")).andExpect(status().isNoContent());
         post(null, "/api/v1/auth/password/reset", Map.of("token", link, "newPassword", "another-pass-1")).andExpect(status().isBadRequest());
 
-        // old password out, new one in; every old session ended; the owner is told; the email counts as confirmed
-        login("forgot@mail.test", "password123").andExpect(status().isUnauthorized());
-        String token = body(login("forgot@mail.test", "brand-new-pass").andExpect(status().isOk())).get("accessToken").asText();
+        // old password out, new one in; every old session ended; the owner is told
+        login(username, "password123").andExpect(status().isUnauthorized());
+        login(username, "brand-new-pass").andExpect(status().isOk());
         mvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/refresh").header("X-Client", "mobile")
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("refreshToken", oldRefresh))))
                 .andExpect(status().isUnauthorized());
         assertThat(TestMailbox.last("forgot@mail.test", CHANGED)).isPresent();
-        get(token, "/api/v1/me").andExpect(jsonPath("$.emailVerified").value(true));
 
         // a link older than an hour doesn't work
         post(null, "/api/v1/auth/password/forgot", Map.of("email", "forgot@mail.test")).andExpect(status().isNoContent());
@@ -108,27 +127,35 @@ class AccountEmailIntegrationTest {
 
     @Test
     void changePassword() throws Exception {
-        String token = register("change@mail.test", "change-me").get("accessToken").asText();
+        String token = register("change_me_user", "change-me").get("accessToken").asText();
         post(token, "/api/v1/me/password", Map.of("currentPassword", "wrong-one", "newPassword", "changed-pass-1"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("WRONG_PASSWORD"));
         post(token, "/api/v1/me/password", Map.of("currentPassword", "password123", "newPassword", "changed-pass-1"))
                 .andExpect(status().isNoContent());
-        login("change@mail.test", "changed-pass-1").andExpect(status().isOk());
-        assertThat(TestMailbox.last("change@mail.test", CHANGED)).isPresent();
+        login("change_me_user", "changed-pass-1").andExpect(status().isOk());
         post(null, "/api/v1/me/password", Map.of("newPassword", "x-pass-1234")).andExpect(status().isUnauthorized());
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private JsonNode register(String email, String linkedin) throws Exception {
+    private JsonNode register(String username, String linkedin) throws Exception {
         return body(mvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/register").header("X-Client", "mobile")
-                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("email", email, "password", "password123",
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("username", username, "password", "password123",
                         "role", "CANDIDATE", "fullName", "Mail Tester", "linkedinUrl", "linkedin.com/in/" + linkedin))))
                 .andExpect(status().isCreated()));
     }
 
-    private ResultActions login(String email, String password) throws Exception {
-        return post(null, "/api/v1/auth/login", Map.of("email", email, "password", password));
+    private JsonNode googleSignUp(String sub, String email, String linkedin) throws Exception {
+        String idToken = "tok-" + sub;
+        when(google.verify(idToken)).thenReturn(new GoogleIdentity(sub, email, "Mail Tester"));
+        return body(mvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/google").header("X-Client", "mobile")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("idToken", idToken, "role", "CANDIDATE",
+                        "fullName", "Mail Tester", "linkedinUrl", "linkedin.com/in/" + linkedin))))
+                .andExpect(status().isOk()));
+    }
+
+    private ResultActions login(String username, String password) throws Exception {
+        return post(null, "/api/v1/auth/login", Map.of("username", username, "password", password));
     }
 
     private JsonNode body(ResultActions r) throws Exception {

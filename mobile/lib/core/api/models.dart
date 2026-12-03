@@ -105,7 +105,8 @@ class Me {
     required this.id,
     required this.role,
     this.roles = const [],
-    required this.email,
+    required this.username,
+    this.email,
     this.linkedinUrl,
     this.approvalStatus = Approval.approved,
     this.approvalReason,
@@ -124,8 +125,11 @@ class Me {
   /// Every role the account holds (an account can be both job seeker and referrer).
   final List<Role> roles;
 
-  /// Sign-in email.
-  final String email;
+  /// Sign-in name (lowercase); made from the Gmail address for Google accounts.
+  final String username;
+
+  /// Only Google accounts have one (Google confirmed it).
+  final String? email;
   final String? linkedinUrl;
 
   /// Until approved, a job seeker can't send requests and a referrer can't post or accept.
@@ -148,13 +152,14 @@ class Me {
   bool holds(Role r) => (roles.isEmpty ? [role] : roles).contains(r);
 
   /// One of the two sign-up steps is still open.
-  bool get setupOpen => !emailVerified || linkedinStatus != LinkedinStatus.verified;
+  bool get setupOpen => (email != null && !emailVerified) || linkedinStatus != LinkedinStatus.verified;
 
   factory Me.fromJson(Json j) => Me(
     id: _int(j['id']),
     role: _enum(Role.values, j['role'], Role.candidate),
     roles: [for (final r in (j['roles'] as List? ?? const [])) ?_enumN(Role.values, r)],
-    email: '${j['email'] ?? ''}',
+    username: '${j['username'] ?? ''}',
+    email: _str(j['email']),
     linkedinUrl: _str(j['linkedinUrl']),
     approvalStatus: _enum(Approval.values, j['approvalStatus'], Approval.approved),
     approvalReason: _str(j['approvalReason']),
@@ -169,6 +174,7 @@ class Me {
     'id': id,
     'role': role.wire,
     'roles': [for (final r in roles) r.wire],
+    'username': username,
     'email': email,
     'linkedinUrl': linkedinUrl,
     'approvalStatus': approvalStatus.wire,
@@ -224,9 +230,17 @@ class TokenResponse {
 
 /// Sign-up step 1 (email). LinkedIn is step 2, done separately (/me/linkedin).
 class RegisterRequest {
-  const RegisterRequest({required this.email, required this.password, required this.role, required this.fullName, this.bothRoles = false});
+  const RegisterRequest({
+    required this.username,
+    required this.password,
+    required this.role,
+    required this.fullName,
+    this.linkedinUrl,
+    this.bothRoles = false,
+  });
 
-  final String email, password, fullName;
+  final String username, password, fullName;
+  final String? linkedinUrl;
 
   /// The role the account starts in.
   final Role role;
@@ -234,19 +248,54 @@ class RegisterRequest {
   /// Also create the other role now (look for a job and refer, from one account).
   final bool bothRoles;
 
-  Json toJson() =>
-      _compact({'email': email, 'password': password, 'role': role.wire, 'fullName': fullName, if (bothRoles) 'bothRoles': true});
+  Json toJson() => _compact({
+    'username': username,
+    'password': password,
+    'role': role.wire,
+    'fullName': fullName,
+    'linkedinUrl': linkedinUrl,
+    if (bothRoles) 'bothRoles': true,
+  });
 }
 
-/// The details that finish a new Google sign-up (Google already proves the email).
+/// The details that finish a Google sign-up (Google already proves the email; the username is made from it).
+/// A referrer can add where they work (a company picked from the search, or a new name: the company code starts
+/// right away) and appear [anonymous] under a [nickname] they pick. Referrers can always look for a job too.
 class GoogleSignUp {
-  const GoogleSignUp({required this.role, required this.fullName, this.bothRoles = false});
+  const GoogleSignUp({
+    required this.role,
+    required this.fullName,
+    this.linkedinUrl,
+    this.bothRoles = false,
+    this.companyId,
+    this.companyName,
+    this.roleTitle,
+    this.showRoleTitle,
+    this.anonymous = false,
+    this.nickname,
+  });
 
   final Role role;
   final String fullName;
+  final String? linkedinUrl;
   final bool bothRoles;
+  final int? companyId;
+  final String? companyName, roleTitle, nickname;
+  final bool? showRoleTitle;
+  final bool anonymous;
 
-  Json toJson() => _compact({'role': role.wire, 'fullName': fullName, if (bothRoles) 'bothRoles': true});
+  Json toJson() => _compact({
+    'role': role.wire,
+    'fullName': fullName,
+    'linkedinUrl': linkedinUrl,
+    if (bothRoles) 'bothRoles': true,
+    'companyId': companyId,
+    'companyName': companyId == null ? companyName : null,
+    'roleTitle': roleTitle,
+    'showRoleTitle': showRoleTitle,
+    if (role == Role.referrer) 'anonymous': anonymous,
+    'nickname': anonymous ? nickname : null,
+  });
 }
 
 // ---------------------------------------------------------------- profiles

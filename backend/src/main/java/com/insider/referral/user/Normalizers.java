@@ -24,8 +24,21 @@ public final class Normalizers {
         return s;
     }
 
-    /** Egyptian mobile numbers to E.164: "010 1234 5678" -> "+201012345678". */
     public static String email(String email) {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** Usernames are case-insensitive: stored and compared in lowercase. */
+    public static String username(String username) {
+        return username == null ? null : username.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** 3-30 of a-z, 0-9, "." and "_", not starting or ending with "." (checked on the lowercase form). */
+    public static String validUsername(String raw) {
+        String u = username(raw);
+        if (u == null || !u.matches("[a-z0-9_](?:[a-z0-9._]{1,28})[a-z0-9_]")) {
+            throw ApiException.badRequest("INVALID_USERNAME", "Username: 3-30 letters, digits, '.' or '_'");
+        }
+        return u;
     }
 }

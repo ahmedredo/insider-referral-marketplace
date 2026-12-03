@@ -37,7 +37,8 @@ import { GoogleButtonComponent } from './google-sign-in';
       @if (welcome) { <div class="notice good">{{ 'setup.welcome' | t }}</div> }
 
       <div class="steps">
-        <!-- step 1: email -->
+        <!-- step 1: the Google email (username accounts, e.g. admins, have none) -->
+        @if (me()?.email) {
         <section class="card stack" aria-labelledby="step-email">
           <div class="head">
             <h2 id="step-email"><span class="num" [class.done]="emailDone()">{{ emailDone() ? '✓' : '1' }}</span>{{ 'setup.emailTitle' | t }}</h2>
@@ -57,6 +58,13 @@ import { GoogleButtonComponent } from './google-sign-in';
             <app-google-button [hint]="'setup.linkGoogleHint' | t" (credential)="linkGoogle($event)" />
           }
         </section>
+        } @else {
+          <section class="card stack" aria-labelledby="step-username">
+            <div class="head"><h2 id="step-username"><span class="num done">✓</span>{{ 'auth.username' | t }}</h2></div>
+            <div class="value" dir="ltr"><strong>&#64;{{ me()?.username }}</strong></div>
+            <p class="small muted">{{ 'setup.noEmailText' | t }}</p>
+          </section>
+        }
 
         <!-- step 2: LinkedIn -->
         <section class="card stack" aria-labelledby="step-linkedin">

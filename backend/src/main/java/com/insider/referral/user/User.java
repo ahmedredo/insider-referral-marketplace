@@ -26,6 +26,10 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Role role;
 
+    /** Sign-in name: lowercase, unique (see {@link Normalizers#username}). */
+    private String username;
+
+    /** Only Google accounts have one (it links the Google identity); password accounts sign in by username. */
     private String email;
     private String passwordHash;
     private String googleSub;

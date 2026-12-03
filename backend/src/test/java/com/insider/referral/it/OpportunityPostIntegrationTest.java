@@ -34,8 +34,8 @@ import com.insider.referral.file.StorageService;
  * Posting an opportunity: post details (internal roles, employment type, work mode, deadline) and who is
  * told about it: verified colleagues at the same company and candidates interested in the company.
  */
-@SpringBootTest(properties = {"app.accounts.auto-approve=true", 
-        "app.admin.email=admin@post.test",
+@SpringBootTest(properties = {"app.accounts.auto-approve=true",
+        "app.admin.username=admin_post.test",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
         "app.jobs.interview-confirm-delay=PT1H"
@@ -51,7 +51,7 @@ class OpportunityPostIntegrationTest {
     @Test
     void postDetailsAndWhoIsNotified() throws Exception {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
-        String admin = token(post(null, "/api/v1/auth/login", Map.of("email", "admin@post.test", "password", "admin-pass-123")));
+        String admin = token(post(null, "/api/v1/auth/login", Map.of("username", "admin_post.test", "password", "admin-pass-123")));
 
         String poster = verifiedReferrer(admin, "poster@post.test", "Umbrella");
         String colleague = verifiedReferrer(admin, "colleague@post.test", "Umbrella");
@@ -80,9 +80,7 @@ class OpportunityPostIntegrationTest {
         poster = json.readTree(post(posterAsCandidate, "/api/v1/auth/switch-role", Map.of("role", "REFERRER"))
                 .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
 
-        // a public role needs the job post link; a deadline can't be in the past
-        post(poster, "/api/v1/opportunities", Map.of("title", "Platform Engineer", "specialization", "software-engineering", "capacity", 2))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("JOB_LINK_REQUIRED"));
+        // the job link is optional on every post; a deadline can't be in the past
         post(poster, "/api/v1/opportunities", Map.of("title", "Platform Engineer", "specialization", "software-engineering", "capacity", 2,
                 "internal", true, "applicationDeadline", LocalDate.now().minusDays(3).toString()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DEADLINE_IN_PAST"));
@@ -126,6 +124,12 @@ class OpportunityPostIntegrationTest {
         get(null, "/api/v1/opportunities/" + oppId).andExpect(jsonPath("$.deadlinePassed").value(true));
         post(fan, "/api/v1/requests", Map.of("offerId", offer))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DEADLINE_PASSED"));
+
+        // the job link is optional for public roles too
+        JsonNode noLink = body(post(elsewhere, "/api/v1/opportunities",
+                Map.of("title", "Backend Engineer", "specialization", "software-engineering", "capacity", 1)).andExpect(status().isCreated()));
+        assertThat(noLink.get("internal").asBoolean()).isFalse();
+        assertThat(noLink.hasNonNull("jobLink")).isFalse();
     }
 
     // ------------------------------------------------------------------ helpers
@@ -140,11 +144,11 @@ class OpportunityPostIntegrationTest {
     }
 
     private String verifiedReferrer(String admin, String email, String company) throws Exception {
-        String t = token(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", "REFERRER",
+        String t = token(post(null, "/api/v1/auth/register", Map.of("username", email.replace("@", "_"), "password", "password123", "role", "REFERRER",
                 "fullName", "Ref " + email, "linkedinUrl", "linkedin.com/in/" + email.replace("@", "-").replace(".", "-"))));
         post(t, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());
         for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
-            if (v.get("email").asText().equals(email)) {
+            if (v.get("username").asText().equals(email.replace("@", "_"))) {
                 post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
             }
         }
@@ -154,7 +158,7 @@ class OpportunityPostIntegrationTest {
     }
 
     private String candidate(String email) throws Exception {
-        String t = token(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", "CANDIDATE",
+        String t = token(post(null, "/api/v1/auth/register", Map.of("username", email.replace("@", "_"), "password", "password123", "role", "CANDIDATE",
                 "fullName", "Cand " + email, "linkedinUrl", "linkedin.com/in/" + email.replace("@", "-").replace(".", "-"))));
         post(t, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/test-cv/view")).andExpect(status().isCreated());
         return t;

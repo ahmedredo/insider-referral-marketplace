@@ -46,18 +46,18 @@ import { Toast } from '../../shared/shared';
           </div>
         </div>
       }
-      @if (m.role !== 'ADMIN' && !onSetupPage() && (m.emailVerified === false || (m.linkedinStatus && m.linkedinStatus !== 'VERIFIED'))) {
+      @if (m.role !== 'ADMIN' && !onSetupPage() && ((m.email && m.emailVerified === false) || (m.linkedinStatus && m.linkedinStatus !== 'VERIFIED'))) {
         <div class="banner" role="status">
           <div class="notice">
             <span aria-hidden="true">📝</span>
             <div class="text"><strong>{{ 'setup.bannerTitle' | t }}</strong>
               <p class="small">
-                @if (m.emailVerified === false) { <span>✉️ {{ 'setup.bannerEmail' | t: { email: m.email } }}</span> }
-                @if (m.emailVerified === false && m.linkedinStatus && m.linkedinStatus !== 'VERIFIED') { <br> }
+                @if ((m.email && m.emailVerified === false)) { <span>✉️ {{ 'setup.bannerEmail' | t: { email: m.email } }}</span> }
+                @if ((m.email && m.emailVerified === false) && m.linkedinStatus && m.linkedinStatus !== 'VERIFIED') { <br> }
                 @if (m.linkedinStatus && m.linkedinStatus !== 'VERIFIED') { <span>🔗 {{ 'setup.bannerLi.' + m.linkedinStatus | t }}</span> }
               </p></div>
             <div class="row">
-              @if (m.emailVerified === false) {
+              @if ((m.email && m.emailVerified === false)) {
                 <button class="small secondary" (click)="resend()" [disabled]="busy()">{{ 'verifyEmail.resend' | t }}</button>
               }
               <a class="btn small" routerLink="/account">{{ 'setup.open' | t }}</a>

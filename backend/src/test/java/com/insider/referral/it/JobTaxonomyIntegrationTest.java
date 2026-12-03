@@ -25,7 +25,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insider.referral.file.StorageService;
 
 /** Jobs of any profession: field → specialization, industry, skills; filters, alerts, and the admin's categories. */
-@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.email=admin@taxo.test", "app.admin.password=admin-pass-123",
+@SpringBootTest(properties = {"app.accounts.auto-approve=true", "app.admin.username=admin_taxo.test", "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H", "app.jobs.interview-confirm-delay=PT1H"})
 @AutoConfigureMockMvc
 @Import(TestDatabase.class)
@@ -37,7 +37,7 @@ class JobTaxonomyIntegrationTest {
 
     @Test
     void anyProfessionCanBePostedFilteredAndFollowed() throws Exception {
-        String admin = body(post(null, "/api/v1/auth/login", Map.of("email", "admin@taxo.test", "password", "admin-pass-123"))).get("accessToken").asText();
+        String admin = body(post(null, "/api/v1/auth/login", Map.of("username", "admin_taxo.test", "password", "admin-pass-123"))).get("accessToken").asText();
 
         // ---- the categories are public and cover more than tech
         JsonNode tx = body(get(null, "/api/v1/taxonomy"));
@@ -167,18 +167,18 @@ class JobTaxonomyIntegrationTest {
 
     private String candidate() throws Exception {
         int n = ++seq;
-        return body(post(null, "/api/v1/auth/register", Map.of("email", "cand" + n + "@taxo.test", "password", "password123",
+        return body(post(null, "/api/v1/auth/register", Map.of("username", ("cand" + n + "@taxo.test").replace("@", "_"), "password", "password123",
                 "role", "CANDIDATE", "fullName", "Cand " + n, "linkedinUrl", "linkedin.com/in/taxo-cand-" + n))).get("accessToken").asText();
     }
 
     private String verifiedReferrer(String admin, String company) throws Exception {
         int n = ++seq;
         String email = "ref" + n + "@taxo.test";
-        String t = body(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", "REFERRER",
+        String t = body(post(null, "/api/v1/auth/register", Map.of("username", (email).replace("@", "_"), "password", "password123", "role", "REFERRER",
                 "fullName", "Ref " + n, "linkedinUrl", "linkedin.com/in/taxo-ref-" + n))).get("accessToken").asText();
         post(t, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());
         for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
-            if (v.get("email").asText().equals(email)) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
+            if (v.get("username").asText().equals((email).replace("@", "_"))) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
         }
         put(t, "/api/v1/referrer/profile", Map.of("displayMode", "PUBLIC", "payoutMode", "PLATFORM")).andExpect(status().isOk());
         return t;

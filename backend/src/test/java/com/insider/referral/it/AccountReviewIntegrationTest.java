@@ -32,7 +32,7 @@ import com.insider.referral.file.StorageService;
  * anonymous; job seekers show their photo; the admin lists people by role and approves or rejects with a reason.
  */
 @SpringBootTest(properties = {
-        "app.admin.email=admin@review.test",
+        "app.admin.username=admin_review.test",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
         "app.jobs.interview-confirm-delay=PT1H"
@@ -47,7 +47,7 @@ class AccountReviewIntegrationTest {
     @Test
     void reviewNicknamesPhotosAndAdminList() throws Exception {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
-        String admin = token(post(null, "/api/v1/auth/login", Map.of("email", "admin@review.test", "password", "admin-pass-123")));
+        String admin = token(post(null, "/api/v1/auth/login", Map.of("username", "admin_review.test", "password", "admin-pass-123")));
 
         // ---- a referrer: the LinkedIn check by the admin approves the account too
         String ref = register("ref@review.test", "REFERRER", "Mona Real-Name", "mona-real");
@@ -115,7 +115,9 @@ class AccountReviewIntegrationTest {
         JsonNode pending = body(get(admin, "/api/v1/admin/users?approval=PENDING")).get("content");
         assertThat(find(pending, "cand@review.test").get("candidatePhotoFileId").asLong()).isEqualTo(candPhoto);
         assertThat(pending.toString()).doesNotContain("ref@review.test");
-        assertThat(body(get(admin, "/api/v1/admin/users?both=true")).get("content")).isEmpty();
+        // every referrer can also look for a job, so referrers show up under "both"; a job seeker alone doesn't
+        assertThat(body(get(admin, "/api/v1/admin/users?both=true")).get("content").toString())
+                .contains("ref@review.test".replace("@", "_")).doesNotContain("cand@review.test".replace("@", "_"));
 
         // ---- reject with a reason; the user is told and sees why
         long candId = body(get(cand, "/api/v1/me")).get("id").asLong();
@@ -168,7 +170,7 @@ class AccountReviewIntegrationTest {
     }
 
     private static JsonNode find(JsonNode list, String email) {
-        for (JsonNode n : list) if (n.get("email").asText().equals(email)) return n;
+        for (JsonNode n : list) if (n.get("username").asText().equals(email.replace("@", "_"))) return n;
         throw new AssertionError("no user " + email + " in " + list);
     }
 
@@ -179,7 +181,7 @@ class AccountReviewIntegrationTest {
     }
 
     private String register(String email, String role, String name, String linkedin) throws Exception {
-        return token(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", role,
+        return token(post(null, "/api/v1/auth/register", Map.of("username", email.replace("@", "_"), "password", "password123", "role", role,
                 "fullName", name, "linkedinUrl", "linkedin.com/in/" + linkedin)));
     }
 

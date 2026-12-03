@@ -37,8 +37,8 @@ import com.insider.referral.payment.PaymentService;
  * Direct and Via-platform payments, commission dues (and the accept block when overdue),
  * reports + admin resolution, blocking (blacklist, refunds, login refused) and ratings.
  */
-@SpringBootTest(properties = {"app.accounts.auto-approve=true", 
-        "app.admin.email=admin@test.local",
+@SpringBootTest(properties = {"app.accounts.auto-approve=true",
+        "app.admin.username=admin_test.local",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
         "app.jobs.interview-confirm-delay=PT1H"
@@ -53,12 +53,12 @@ class Phases5to7IntegrationTest {
     @Autowired PaymentService paymentService;
     @MockBean StorageService storage;
 
-    record User(String token, String email, String linkedin) {}
+    record User(String token, String username, String linkedin) {}
 
     @Test
     void chatPaymentsReportsBlockingRatings() throws Exception {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
-        String admin = login("admin@test.local", "admin-pass-123");
+        String admin = login("admin_test.local", "admin-pass-123");
 
         // Two referrers at one company: Direct payout and Via-platform payout.
         User direct = verifiedReferrer(admin, "Globex", "DIRECT", "01099990001");
@@ -229,26 +229,26 @@ class Phases5to7IntegrationTest {
                 .andExpect(status().isOk());
 
         get(cand4.token, "/api/v1/me").andExpect(status().isUnauthorized());                 // access cut immediately
-        login(cand4.email, "password123", 403);                                               // ACCOUNT_BLOCKED
+        login(cand4.username, "password123", 403);                                               // ACCOUNT_BLOCKED
         get(platform.token, "/api/v1/requests/" + req4).andExpect(jsonPath("$.status").value("CANCELLED"));
         get(direct.token, "/api/v1/requests/" + req5).andExpect(jsonPath("$.status").value("CANCELLED"));
-        // the blocked email and LinkedIn can't sign up again
-        post(null, "/api/v1/auth/register", Map.of("email", cand4.email.toUpperCase(), "password", "password123",
+        // the blocked user's username stays taken (in any case) and their LinkedIn can't sign up again
+        post(null, "/api/v1/auth/register", Map.of("username", cand4.username.toUpperCase(), "password", "password123",
                 "role", "CANDIDATE", "fullName", "Again", "linkedinUrl", "linkedin.com/in/fresh-" + SEQ.incrementAndGet()))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BLACKLISTED"));
-        post(null, "/api/v1/auth/register", Map.of("email", "again" + SEQ.incrementAndGet() + "@test.local", "password", "password123",
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("USERNAME_TAKEN"));
+        post(null, "/api/v1/auth/register", Map.of("username", "again" + SEQ.incrementAndGet(), "password", "password123",
                 "role", "CANDIDATE", "fullName", "Again", "linkedinUrl", cand4.linkedin))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BLACKLISTED"));
 
-        long cand4Id = body(get(admin, "/api/v1/admin/users?q=" + cand4.email)).get("content").get(0).get("id").asLong();
+        long cand4Id = body(get(admin, "/api/v1/admin/users?q=" + cand4.username)).get("content").get(0).get("id").asLong();
         post(admin, "/api/v1/admin/users/" + cand4Id + "/unblock", Map.of()).andExpect(jsonPath("$.status").value("ACTIVE"));
-        login(cand4.email, "password123", 200);
+        login(cand4.username, "password123", 200);
 
         // Blocking a referrer closes their open offers and refunds pending candidates.
         User cand6 = candidate();
         long req6 = body(post(cand6.token, "/api/v1/requests", Map.of("offerId", offerPlatform))).get("id").asLong();
         get(cand6.token, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(9));
-        long platformId = body(get(admin, "/api/v1/admin/users?q=" + platform.email)).get("content").get(0).get("id").asLong();
+        long platformId = body(get(admin, "/api/v1/admin/users?q=" + platform.username)).get("content").get(0).get("id").asLong();
         post(admin, "/api/v1/admin/users/" + platformId + "/block", Map.of("reason", "Did not refer")).andExpect(jsonPath("$.status").value("BLOCKED"));
         get(cand6.token, "/api/v1/requests/" + req6).andExpect(jsonPath("$.status").value("OPPORTUNITY_DELETED"));
         get(cand6.token, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(10));
@@ -276,7 +276,7 @@ class Phases5to7IntegrationTest {
         post(u.token, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());
         JsonNode queue = body(get(admin, "/api/v1/admin/verifications"));
         for (JsonNode v : queue) {
-            if (v.get("email").asText().equals(u.email)) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
+            if (v.get("username").asText().equals(u.username)) post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of());
         }
         Map<String, Object> profile = new java.util.HashMap<>(Map.of("displayMode", "ANONYMOUS", "payoutMode", payout, "nickname", nick()));
         if (instapay != null) { profile.put("instapayNumber", instapay); profile.put("instapayName", "ahmed  r**** j****"); }
@@ -292,12 +292,12 @@ class Phases5to7IntegrationTest {
 
     private User register(String role) throws Exception {
         int n = SEQ.incrementAndGet();
-        String email = role.toLowerCase() + n + "@p57.test";
+        String username = role.toLowerCase() + n + "_p57";
         String linkedin = "linkedin.com/in/p57-" + n;
-        String token = body(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", role,
+        String token = body(post(null, "/api/v1/auth/register", Map.of("username", username, "password", "password123", "role", role,
                 "fullName", role + " " + n, "linkedinUrl", linkedin)).andExpect(status().isCreated()))
                 .get("accessToken").asText();
-        return new User(token, email, linkedin);
+        return new User(token, username, linkedin);
     }
 
     private long offerOf(long opportunityId, int index) throws Exception {
@@ -317,13 +317,13 @@ class Phases5to7IntegrationTest {
                 .header("Authorization", "Bearer " + token)).andExpect(status().isCreated())).get("id").asLong();
     }
 
-    private String login(String email, String password) throws Exception {
-        return body(post(null, "/api/v1/auth/login", Map.of("email", email, "password", password)).andExpect(status().isOk()))
+    private String login(String username, String password) throws Exception {
+        return body(post(null, "/api/v1/auth/login", Map.of("username", username, "password", password)).andExpect(status().isOk()))
                 .get("accessToken").asText();
     }
 
-    private void login(String email, String password, int expected) throws Exception {
-        post(null, "/api/v1/auth/login", Map.of("email", email, "password", password)).andExpect(status().is(expected));
+    private void login(String username, String password, int expected) throws Exception {
+        post(null, "/api/v1/auth/login", Map.of("username", username, "password", password)).andExpect(status().is(expected));
     }
 
     private ResultActions post(String token, String url, Object body) throws Exception {

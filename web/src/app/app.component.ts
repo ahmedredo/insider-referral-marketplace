@@ -139,7 +139,7 @@ import { Realtime } from './core/realtime.service';
               @if (accountOpen()) {
                 <div class="menu" role="menu" (click)="$event.stopPropagation()">
                   <div class="who">
-                    <strong>{{ auth.user()?.email }}</strong>
+                    <strong>{{ auth.user()?.username }}</strong>
                     <span class="muted small">{{ rolesLabel() }}</span>
                   </div>
                   @if (auth.role() !== 'ADMIN' && !both()) {
@@ -226,7 +226,7 @@ export class AppComponent {
   /** The role a single-role user can add. */
   missingRole = computed(() => (this.auth.holds('CANDIDATE') ? 'REFERRER' : 'CANDIDATE'));
   addRoleLabel = computed(() => (this.missingRole() === 'REFERRER' ? 'mode.becomeReferrer' : 'mode.becomeCandidate'));
-  initial = computed(() => (this.auth.user()?.email ?? '?').charAt(0).toUpperCase());
+  initial = computed(() => (this.auth.user()?.username ?? '?').charAt(0).toUpperCase());
   rolesLabel = computed(() => {
     const me = this.auth.user();
     if (!me) return '';

@@ -27,7 +27,7 @@ export class AuthService {
 
   get accessToken(): string | null { return this.token; }
 
-  login(email: string, password: string) { return this.api.login(email, password).pipe(tap(t => this.store(t))); }
+  login(username: string, password: string) { return this.api.login(username, password).pipe(tap(t => this.store(t))); }
   register(body: RegisterRequest) { return this.api.register(body).pipe(tap(t => this.store(t))); }
   /** Act as the other role (adding it on first use); the server returns tokens for that role. */
   switchRole(role: Role) { return this.api.switchRole(role).pipe(tap(t => this.store(t))); }

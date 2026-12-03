@@ -119,7 +119,7 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
   }
 
   /// The session continues in the role the user used last.
-  Future<void> login(String email, String password) => _signIn(_api.login(email, password));
+  Future<void> login(String username, String password) => _signIn(_api.login(username, password));
 
   Future<void> register(RegisterRequest body) => _signIn(_api.register(body));
 

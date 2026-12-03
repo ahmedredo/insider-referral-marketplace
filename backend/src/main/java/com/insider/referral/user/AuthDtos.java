@@ -1,6 +1,5 @@
 package com.insider.referral.user;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -10,7 +9,7 @@ public final class AuthDtos {
     private AuthDtos() {}
 
     public record RegisterRequest(
-            @NotBlank @Email String email,
+            @NotBlank @Size(max = 30) String username,
             @NotBlank @Size(min = 8, max = 100) String password,
             @NotNull Role role,
             @NotBlank @Size(max = 255) String fullName,
@@ -19,13 +18,26 @@ public final class AuthDtos {
             /** Also create the other role now: look for a job and refer, from one account. */
             Boolean bothRoles) {}
 
-    /** First call sends only idToken; a new user then sends it again with the sign-up fields. */
+    /**
+     * First call sends only idToken; a new user then sends it again with the sign-up fields.
+     * {@code username} is optional (made from the Google email when missing). A referrer can also send where
+     * they work ({@code companyId} picked from the search or a new {@code companyName}, {@code roleTitle},
+     * {@code showRoleTitle}: the work check starts right away when LinkedIn is given too) and appear
+     * {@code anonymous} under a {@code nickname} of their choice. A referrer always gets job search too.
+     */
     public record GoogleAuthRequest(
             @NotBlank String idToken,
             Role role,
+            @Size(max = 30) String username,
             @Size(max = 255) String fullName,
             String linkedinUrl,
-            Boolean bothRoles) {}
+            Boolean bothRoles,
+            Boolean anonymous,
+            @Size(max = 40) String nickname,
+            Long companyId,
+            @Size(max = 255) String companyName,
+            @Size(max = 255) String roleTitle,
+            Boolean showRoleTitle) {}
 
     public record GoogleConfigResponse(String clientId) {}
 
@@ -35,24 +47,25 @@ public final class AuthDtos {
     /** Switch to a role; the profile for it is created on first use. */
     public record SwitchRoleRequest(@NotNull Role role) {}
 
-    public record LoginRequest(@NotBlank String email, @NotBlank String password) {}
+    public record LoginRequest(@NotBlank String username, @NotBlank String password) {}
 
     public record RefreshRequest(@NotBlank String refreshToken) {}
 
     public record TokenResponse(String accessToken, String refreshToken, long expiresIn, MeResponse user) {}
 
-    /** {@code role} is the role this session acts as; {@code roles} every role the user holds. */
-    /** {@code approvalStatus}: the admin review of the account; reason and note are shown when rejected. */
     /**
+     * {@code role} is the role this session acts as; {@code roles} every role the user holds.
+     * {@code username} is how admins sign in and how accounts are shown; {@code email} comes from Google.
+     * {@code approvalStatus}: the admin review of the account; reason and note are shown when rejected.
      * The two sign-up steps, each with its own status: {@code emailVerified} (+ {@code googleLinked}) and
      * {@code linkedinStatus}. Neither waits for the other.
      */
-    public record MeResponse(Long id, Role role, java.util.List<Role> roles, String email,
+    public record MeResponse(Long id, Role role, java.util.List<Role> roles, String username, String email,
                              String linkedinUrl, User.Approval approvalStatus, String approvalReason, String approvalNote,
                              boolean emailVerified, boolean hasPassword, boolean googleLinked,
                              User.LinkedinStatus linkedinStatus) {
         public static MeResponse of(User u, Role role, java.util.List<Role> roles) {
-            return new MeResponse(u.getId(), role, roles, u.getEmail(),
+            return new MeResponse(u.getId(), role, roles, u.getUsername(), u.getEmail(),
                     u.getLinkedinUrl(), u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote(),
                     u.isEmailVerified(), u.getPasswordHash() != null, u.getGoogleSub() != null, u.getLinkedinStatus());
         }

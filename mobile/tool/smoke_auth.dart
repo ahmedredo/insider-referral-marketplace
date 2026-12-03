@@ -14,14 +14,15 @@ Future<void> main(List<String> args) async {
   final anon = s.anon;
 
   // ---- candidate: register, refresh rotation, reuse detection
-  final email = 'smoke.c${s.stamp}@test.dev';
-  RegisterRequest reg0(String e) => RegisterRequest(email: e, password: 'secret123', role: Role.candidate, fullName: 'Smoke Candidate');
-  final reg = await anon.register(reg0(email));
+  // username + password accounts (people use Google; tools and admins use this) have no email
+  final username = 'smoke.c${s.stamp}';
+  RegisterRequest reg0(String u) => RegisterRequest(username: u, password: 'secret123', role: Role.candidate, fullName: 'Smoke Candidate');
+  final reg = await anon.register(reg0(username));
   s.check(reg.refreshToken != null, 'register returns the refresh token in the body (X-Client: mobile)');
-  s.check(!reg.user.emailVerified && reg.user.hasPassword, 'new account: email not confirmed yet, has a password');
+  s.check(reg.user.email == null && reg.user.hasPassword, 'new account: no email, has a password');
   s.check(reg.user.approvalStatus == Approval.pending, 'new account waits for review');
   s.check(reg.user.linkedinStatus == LinkedinStatus.notAdded, 'no LinkedIn yet');
-  await s.expectCode(() => anon.register(reg0(email.toUpperCase())), 'EMAIL_TAKEN', 'duplicate email (any case) -> EMAIL_TAKEN');
+  await s.expectCode(() => anon.register(reg0(username.toUpperCase())), 'USERNAME_TAKEN', 'duplicate username (any case) -> USERNAME_TAKEN');
 
   final r2 = await anon.refresh(reg.refreshToken!);
   s.check(r2.refreshToken != null && r2.refreshToken != reg.refreshToken, 'refresh rotates the refresh token');
@@ -29,14 +30,13 @@ Future<void> main(List<String> args) async {
   s.check((await anon.refresh(reg.refreshToken!)).accessToken.isNotEmpty, 'a just-rotated token still works for a moment');
   await s.expectStatus(() => anon.refresh('not-a-token'), 401, 'an unknown refresh token is refused');
 
-  await s.expectCode(() => anon.login(email, 'nope-nope'), 'BAD_CREDENTIALS', 'wrong password -> BAD_CREDENTIALS');
-  final login = await anon.login(email, 'secret123');
+  await s.expectCode(() => anon.login(username, 'nope-nope'), 'BAD_CREDENTIALS', 'wrong password -> BAD_CREDENTIALS');
+  final login = await anon.login(username, 'secret123');
   final cand = Api(s.client(login.accessToken));
 
   // ---- account steps
-  await cand.resendVerification();
-  s.check(true, 'resend the confirmation email');
-  await anon.forgotPassword(email);
+  await s.expectCode(cand.resendVerification, 'NO_EMAIL', 'no email to confirm on a username account -> NO_EMAIL');
+  await anon.forgotPassword('smoke.c${s.stamp}@test.dev');
   await anon.forgotPassword('nobody.${s.stamp}@test.dev');
   s.check(true, 'forgot password answers the same for known and unknown emails');
   await s.expectStatus(() => anon.resetPassword('not-a-token', 'newsecret123'), 400, 'reset with a bad token is refused');
@@ -46,7 +46,7 @@ Future<void> main(List<String> args) async {
     'change password with the wrong current one is refused',
   );
   await cand.changePassword(currentPassword: 'secret123', newPassword: 'newsecret123');
-  s.check((await anon.login(email, 'newsecret123')).accessToken.isNotEmpty, 'change password -> the new one signs in');
+  s.check((await anon.login(username, 'newsecret123')).accessToken.isNotEmpty, 'change password -> the new one signs in');
 
   final li = await cand.setLinkedin('https://www.linkedin.com/in/smoke-c${s.stamp}');
   s.check(li.status == LinkedinStatus.unverified && li.linkedinUrl != null, 'save LinkedIn -> unverified');
@@ -61,7 +61,7 @@ Future<void> main(List<String> args) async {
 
   // ---- referrer: register, work check, admin approval
   final rReg = await anon.register(
-    RegisterRequest(email: 'smoke.r${s.stamp}@test.dev', password: 'secret123', role: Role.referrer, fullName: 'Smoke Referrer'),
+    RegisterRequest(username: 'smoke.r${s.stamp}', password: 'secret123', role: Role.referrer, fullName: 'Smoke Referrer'),
   );
   await s.approve(rReg.user.id);
   final ref = Api(s.client(rReg.accessToken));

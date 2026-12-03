@@ -213,20 +213,20 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
             const SizedBox(height: 4),
             Text(t.t('post.dedupHint'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
-            // public roles need the link to the job post; internal roles don't have one, so the field is hidden
+            // the job link is optional; internal roles don't have one, so the field is hidden for them
             if (!_internal) ...[
               TextFormField(
                 controller: _link,
                 keyboardType: TextInputType.url,
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
-                  labelText: t.t('post.jobLink'),
+                  labelText: '${t.t('post.jobLink')} (${t.t('common.optional')})',
                   hintText: 'https://',
                   errorText: fieldError(_error, 'jobLink', t),
                 ),
                 validator: (v) {
                   final s = (v ?? '').trim();
-                  if (s.isEmpty) return t.t('err.JOB_LINK_REQUIRED');
+                  if (s.isEmpty) return null;
                   return RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
                 },
                 textInputAction: TextInputAction.next,

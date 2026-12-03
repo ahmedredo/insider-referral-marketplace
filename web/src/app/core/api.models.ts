@@ -20,7 +20,7 @@ export interface ErrorBody { code: string; message: string; fields?: Record<stri
 
 export interface Me {
   /** role: the role this session acts as; roles: every role the account holds. */
-  id: number; role: Role; roles?: Role[]; email: string; linkedinUrl?: string;
+  id: number; role: Role; roles?: Role[]; username: string; /** only for Google accounts */ email?: string; linkedinUrl?: string;
   /** Admin review of the account; reason and note are shown when it was not approved. */
   approvalStatus?: Approval; approvalReason?: AccountRejectReason; approvalNote?: string;
   /** Confirmed from the emailed link; emails are sent only to confirmed addresses. */
@@ -40,7 +40,7 @@ export type AccountRejectReason = 'NAME_MISMATCH' | 'COMPANY_MISMATCH' | 'PHOTO_
   | 'NICKNAME_INAPPROPRIATE' | 'NICK_PHOTO_INAPPROPRIATE' | 'FAKE_ACCOUNT' | 'OTHER';
 export interface TokenResponse { accessToken: string; refreshToken: string; expiresIn: number; user: Me; }
 export interface RegisterRequest {
-  email: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
+  username: string; password: string; role: 'CANDIDATE' | 'REFERRER'; fullName: string;
   /** Optional: LinkedIn is its own step after sign-up. */
   linkedinUrl?: string;
   /** Also create the other role: look for a job and refer from one account. */
@@ -49,7 +49,9 @@ export interface RegisterRequest {
 
 /** First call: idToken only. A new user sends it again with the sign-up fields. */
 export interface GoogleAuthRequest {
-  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; fullName?: string; linkedinUrl?: string; bothRoles?: boolean;
+  idToken: string; role?: 'CANDIDATE' | 'REFERRER'; username?: string; fullName?: string; linkedinUrl?: string; bothRoles?: boolean;
+  /** Referrer sign-up: where they work (company code starts right away) and an optional anonymous nickname. */
+  companyId?: number; companyName?: string; roleTitle?: string; showRoleTitle?: boolean; anonymous?: boolean; nickname?: string;
 }
 
 export interface CandidateProfile { userId: number; fullName: string; photoFileId?: number; pointsBalance: number; cvs: Cv[]; }
@@ -97,7 +99,7 @@ export interface Verification {
   createdAt: string;
 }
 export interface AdminVerification {
-  id: number; userId: number; fullName: string; email: string; otp: string; linkedinUrl: string; companyName?: string;
+  id: number; userId: number; fullName: string; username: string; email?: string; otp: string; linkedinUrl: string; companyName?: string;
   roleTitle?: string; expiresAt: string; expired: boolean; createdAt: string; newCompany?: boolean; }
 
 export interface CreateOpportunity {
@@ -193,7 +195,7 @@ export interface ReportCase {
 export interface Rating { requestId: number; stars: number; comment?: string; createdAt: string; }
 
 export interface AdminUser {
-  id: number; role: Role; roles?: Role[]; fullName?: string; email: string; linkedinUrl?: string;
+  id: number; role: Role; roles?: Role[]; fullName?: string; username: string; /** only for Google accounts */ email?: string; linkedinUrl?: string;
   candidateName?: string; candidatePhotoFileId?: number; referrerName?: string; referrerPhotoFileId?: number;
   nickname?: string; nickPhotoFileId?: number;
   approvalStatus: Approval; approvalReason?: AccountRejectReason; approvalNote?: string; approvalDecidedAt?: string;

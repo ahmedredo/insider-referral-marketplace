@@ -185,7 +185,7 @@ class _NameCardState extends ConsumerState<_NameCard> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: Ltr(me.email, style: Theme.of(context).textTheme.bodySmall)),
+                  Expanded(child: Ltr(me.email ?? '@${me.username}', style: Theme.of(context).textTheme.bodySmall)),
                   TextButton.icon(
                     onPressed: () => context.push(Paths.account),
                     icon: const Icon(Icons.manage_accounts_outlined, size: 18),

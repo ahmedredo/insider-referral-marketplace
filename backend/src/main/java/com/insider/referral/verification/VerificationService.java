@@ -48,7 +48,7 @@ public class VerificationService {
                                   boolean expired, String reason, Instant createdAt) {}
 
     /** What the admin queue shows. */
-    public record AdminVerificationDto(Long id, Long userId, String fullName, String email, String otp,
+    public record AdminVerificationDto(Long id, Long userId, String fullName, String username, String email, String otp,
                                        String linkedinUrl, String companyName, String roleTitle,
                                        Instant expiresAt, boolean expired, Instant createdAt,
                                        /** The company was added by this person and isn't approved yet. */
@@ -213,7 +213,7 @@ public class VerificationService {
 
     private String displayName(Long userId, User u) {
         return candidates.findById(userId).map(c -> c.getFullName())
-                .or(() -> referrers.findById(userId).map(ReferrerProfile::getFullName)).orElse(u.getEmail());
+                .or(() -> referrers.findById(userId).map(ReferrerProfile::getFullName)).orElse(u.getUsername());
     }
 
     public List<AdminVerificationDto> queue(int page, int size) {
@@ -302,7 +302,7 @@ public class VerificationService {
     private AdminVerificationDto toAdminDto(VerificationRequest v) {
         User u = users.findById(v.getUserId()).orElseThrow();
         String name = displayName(v.getUserId(), u);
-        return new AdminVerificationDto(v.getId(), v.getUserId(), name, u.getEmail(), v.getOtp(),
+        return new AdminVerificationDto(v.getId(), v.getUserId(), name, u.getUsername(), u.getEmail(), v.getOtp(),
                 "https://www." + v.getLinkedinUrl(), companyName(v.getCompanyId()), v.getRoleTitle(),
                 v.getExpiresAt(), v.getExpiresAt().isBefore(Instant.now(clock)), v.getCreatedAt(),
                 v.getCompanyId() != null && companies.findById(v.getCompanyId()).map(c -> c.getStatus() == Company.Status.PENDING).orElse(false));

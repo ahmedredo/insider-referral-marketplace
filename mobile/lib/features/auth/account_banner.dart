@@ -109,7 +109,7 @@ class _AccountBannerState extends ConsumerState<AccountBanner> with WidgetsBindi
           title: t.t('setup.bannerTitle'),
           lines: _setupLines(m, t),
           actions: [
-            if (!m.emailVerified) TextButton(onPressed: _busy ? null : _resend, child: Text(t.t('verifyEmail.resend'))),
+            if (m.email != null && !m.emailVerified) TextButton(onPressed: _busy ? null : _resend, child: Text(t.t('verifyEmail.resend'))),
             FilledButton(onPressed: () => context.push(Paths.account), child: Text(t.t('setup.open'))),
           ],
         ),
@@ -118,7 +118,7 @@ class _AccountBannerState extends ConsumerState<AccountBanner> with WidgetsBindi
   }
 
   static List<String> _setupLines(Me m, I18n t) => [
-    if (!m.emailVerified) t.t('setup.bannerEmail', {'email': m.email}),
+    if (m.email != null && !m.emailVerified) t.t('setup.bannerEmail', {'email': m.email}),
     if (m.linkedinStatus != LinkedinStatus.verified) t.t('setup.bannerLi.${m.linkedinStatus.wire}'),
   ];
 }

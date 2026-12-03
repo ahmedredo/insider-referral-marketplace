@@ -29,7 +29,7 @@ npm install
 API_TARGET=http://localhost:8090 npm start     # http://localhost:4200
 ```
 
-Admin login: `admin@local.test` / `admin12345`.
+Admin login: username `admin` / `admin12345`.
 
 ## Run locally with Docker
 
@@ -41,15 +41,18 @@ docker compose up --build
 - API: http://localhost:8080 (health: `/actuator/health`)
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 - Mailpit (dev inbox for notification emails): http://localhost:8025
-- Seeded admin: `admin@local.test` / `admin12345` (set via `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
-- Accounts have no phone number: sign up with email + password or with Google.
-- Sign-up has **two independent steps**, each with its own status (both shown on the **Account** page, `/account`):
-  1. **Email** (`emailVerified`): sign up with Gmail/Google (confirmed at once) or email + password (confirmed from the
-     emailed link). An email/password account can link Google later (`POST /me/google`, same address).
-  2. **LinkedIn** (`linkedinStatus`: NOT_ADDED → UNVERIFIED → PENDING → VERIFIED / REJECTED): added after sign-up
-     (`PUT /me/linkedin`), then a code is sent from that profile to our page and an admin confirms it
-     (`POST /me/linkedin/verification`, same queue as referrer checks). A referrer's work check verifies LinkedIn too.
-  Either step can be done first; finishing or failing one never changes the other. A verified LinkedIn is locked.
+- Seeded admin: `admin` / `admin12345` (set via `ADMIN_USERNAME` / `ADMIN_PASSWORD`)
+- People sign in with **Google only** (no phone, no password); the username is made from the Gmail address
+  (`sara.ali@gmail.com` → `sara.ali`). Admins sign in with a **username + password** ("Admin sign-in" on the login
+  page, `/login?admin=1`). `POST /auth/register` (username + password, no email) remains for tools and tests.
+- A Google account may also set a password from the account menu (then its username signs in too); "forgot password"
+  sends the reset link to its Google address. Username accounts have no email: no reset link and no notification emails.
+- Sign-up: choose *look for a job* or *refer people* (referrers can always look for a job too) → Continue with Google →
+  one page about you (name, LinkedIn; referrers also where they work, job title and *show my name* / *stay anonymous*
+  with a nickname). The referrer's company code is on the next page.
+- **LinkedIn** (`linkedinStatus`: NOT_ADDED → UNVERIFIED → PENDING → VERIFIED / REJECTED): a code is sent from that
+  profile to our page and an admin confirms it (`POST /me/linkedin/verification`, same queue as referrer checks).
+  A referrer's work check verifies LinkedIn too. A verified LinkedIn is locked. Shown on the **Account** page (`/account`).
 - Every new account is reviewed by an admin (name, company and photo must match LinkedIn). Until it is approved, a job
   seeker can't send requests and a referrer can't post or accept; a rejected user sees the reason, fixes their profile and
   asks again. Approving a referrer's LinkedIn code also approves the account. Set `app.accounts.auto-approve=true` to skip
@@ -165,7 +168,7 @@ embedded PostgreSQL binaries (so they run on a machine without Docker too).
 - **Disputes**: candidate can dispute a referrer's interview claim (stops auto-confirm). Either party can
   report from ACCEPTED onward. Admin case file = request, timeline, chat, proofs; actions: dismiss,
   block reported / reporter, confirm interview, close without payment. All audit-logged.
-- **Blocking**: login refused immediately, tokens revoked, email + LinkedIn blacklisted. A blocked referrer's
+- **Blocking**: login refused immediately, tokens revoked, LinkedIn (and Google email, if any) blacklisted. A blocked referrer's
   offers close (pending candidates refunded); a blocked candidate's pending requests become `CANCELLED`
   (new terminal status, no refund). Unblock removes the blacklist entries.
 - **Ratings**: after COMPLETED / NOT_SELECTED; candidate→referrer feeds the public track record,
@@ -192,4 +195,4 @@ Every `[CONFIG]` value from the spec is a runtime setting (`SettingKey`), editab
 - **Points** reset at 00:00 Africa/Cairo and are also lazily reset on access; refunds are capped at the daily allowance and happen once per request.
 - **Capacity** counts accepted requests; an accepted request that expires frees its slot.
 - Blocked users lose access immediately (checked on every request, not only at token expiry).
-- Emails and LinkedIn URLs are normalized before uniqueness/blacklist checks.
+- Usernames (lowercase), emails and LinkedIn URLs are normalized before uniqueness/blacklist checks. Migration V12 gave every existing account a username from its email (`sara@x.com` -> `sara`, `sara2` if taken).

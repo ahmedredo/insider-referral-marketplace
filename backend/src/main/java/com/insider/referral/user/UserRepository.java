@@ -11,6 +11,9 @@ import org.springframework.data.jpa.repository.Query;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmailIgnoreCase(String email);
     Optional<User> findByGoogleSub(String googleSub);
+    /** {@code username} must already be lowercase ({@link Normalizers#username}). */
+    Optional<User> findByUsername(String username);
+    boolean existsByUsername(String username);
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByLinkedinUrl(String linkedinUrl);
     boolean existsByRole(Role role);
@@ -28,7 +31,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
                                     and exists (select 1 from ReferrerProfile r2 where r2.userId = u.id)))
              and (:status is null or u.status = :status)
              and (:approval is null or u.approvalStatus = :approval)
-             and (:q is null or lower(u.email) like lower(concat('%', cast(:q as string), '%'))
+             and (:q is null or u.username like lower(concat('%', cast(:q as string), '%'))
+                  or lower(u.email) like lower(concat('%', cast(:q as string), '%'))
                   or lower(u.linkedinUrl) like lower(concat('%', cast(:q as string), '%'))
                   or exists (select 1 from CandidateProfile c3 where c3.userId = u.id
                              and lower(c3.fullName) like lower(concat('%', cast(:q as string), '%')))

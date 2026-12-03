@@ -81,8 +81,8 @@ public class ProfileController {
         return points.balance(me.id());
     }
 
+    /** Public: the sign-up page offers these before the account exists (random unused names, nothing personal). */
     @GetMapping("/referrer/nickname-suggestions")
-    @PreAuthorize("hasRole('REFERRER')")
     public List<String> nicknameSuggestions() {
         return profiles.nicknameSuggestions();
     }

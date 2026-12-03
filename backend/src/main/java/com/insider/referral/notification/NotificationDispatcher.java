@@ -83,8 +83,10 @@ public class NotificationDispatcher {
         });
 
         // Chat messages are too chatty for email; the in-app badge and push cover them.
-        // Only confirmed addresses: a typo at sign-up must not send someone else our emails.
-        if (mailEnabled && user.isEmailVerified() && e.type() != NotificationType.NEW_CHAT_MESSAGE) {
+        // Only confirmed addresses (Google ones are): a typo must not send someone else our emails.
+        // Username accounts have no email and get in-app + push only.
+        if (mailEnabled && user.isEmailVerified() && user.getEmail() != null && !user.getEmail().isBlank()
+                && e.type() != NotificationType.NEW_CHAT_MESSAGE) {
             JavaMailSender sender = mail.getIfAvailable();
             if (sender == null) return;
             String url = link == null ? null : webBaseUrl + link;

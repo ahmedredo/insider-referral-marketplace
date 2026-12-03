@@ -68,7 +68,8 @@ paths:
       description: >
         Sign in with a Google ID token. A known Google account, or an account with the same Google-verified
         email (which gets linked), is signed in. A new account gets 404 GOOGLE_SIGNUP_REQUIRED; send the token
-        again with role and fullName to create it. LinkedIn is a separate step after sign-up (/me/linkedin).
+        again with role and fullName to create it (username optional: made from the Google email). A referrer can
+        also send companyId / companyName, roleTitle, showRoleTitle, anonymous and nickname in the same call.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GoogleAuthRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
@@ -110,7 +111,8 @@ paths:
     get:
       tags: [profile]
       operationId: nicknameSuggestions
-      description: A few unique nicknames nobody uses yet, like "Ginger Cat".
+      security: []
+      description: A few unique nicknames nobody uses yet, like "Ginger Cat". Public (the sign-up page uses it).
       responses: { '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: string } } } } } }
   /api/v1/admin/users/{id}/approve:
     post:
@@ -896,7 +898,7 @@ paths:
       tags: [admin]
       operationId: adminSearchUsers
       parameters:
-        - { name: q, in: query, schema: { type: string }, description: 'email / LinkedIn contains' }
+        - { name: q, in: query, schema: { type: string }, description: 'username / email / LinkedIn contains' }
         - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
         - { name: status, in: query, schema: { type: string, enum: [ACTIVE, BLOCKED] } }
         - { $ref: '#/components/parameters/Page' }
@@ -913,7 +915,7 @@ paths:
     post:
       tags: [admin]
       operationId: adminBlockUser
-      description: Login refused, tokens revoked, email + LinkedIn blacklisted, open offers/requests closed (candidates refunded).
+      description: Login refused, tokens revoked, LinkedIn (and Google email) blacklisted, open offers/requests closed (candidates refunded).
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } } }
       responses: { '200': { $ref: '#/components/responses/AdminUser' } }
@@ -984,10 +986,10 @@ components:
 
     RegisterRequest:
       type: object
-      required: [email, password, role, fullName]
-      description: Sign-up step 1 (email). LinkedIn is step 2, done separately with /me/linkedin.
+      required: [username, password, role, fullName]
+      description: Username + password account (admins, tools and tests; people sign up with Google). No email.
       properties:
-        email: { type: string, format: email }
+        username: { type: string, pattern: '^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$', description: 'Sign-in name; case-insensitive, stored lowercase. USERNAME_TAKEN / INVALID_USERNAME.' }
         password: { type: string, minLength: 8 }
         role: { type: string, enum: [CANDIDATE, REFERRER] }
         fullName: { type: string }
@@ -999,8 +1001,16 @@ components:
       properties:
         idToken: { type: string, description: Google ID token (credential) from Google Identity Services }
         role: { type: string, enum: [CANDIDATE, REFERRER] }
-        fullName: { type: string }
-        linkedinUrl: { type: string }
+        username: { type: string, description: 'Optional; made from the Google email when missing' }
+        fullName: { type: string, description: Required to finish a new Google sign-up }
+        linkedinUrl: { type: string, description: 'Optional at sign-up (the referrer work check needs it); otherwise added later with /me/linkedin' }
+        bothRoles: { type: boolean, description: 'Also create the other role. Referrers always get job search too.' }
+        anonymous: { type: boolean, description: 'Referrer: appear anonymously under nickname (NICKNAME_REQUIRED / NICKNAME_TAKEN / INVALID_NICKNAME)' }
+        nickname: { type: string, maxLength: 40 }
+        companyId: { type: integer, format: int64, description: 'Referrer: a company picked from GET /companies' }
+        companyName: { type: string, description: 'Referrer: a new company (when no companyId); with roleTitle and LinkedIn, the work check starts right away' }
+        roleTitle: { type: string }
+        showRoleTitle: { type: boolean, description: 'Referrer: whether job seekers see the job title (default true)' }
     Cv:
       type: object
       properties:
@@ -1016,8 +1026,8 @@ components:
         url: { type: string, maxLength: 1024, description: Full https link }
     LoginRequest:
       type: object
-      required: [email, password]
-      properties: { email: { type: string }, password: { type: string } }
+      required: [username, password]
+      properties: { username: { type: string, description: case-insensitive }, password: { type: string } }
     RefreshRequest:
       type: object
       required: [refreshToken]
@@ -1029,7 +1039,8 @@ components:
         id: { type: integer, format: int64 }
         role: { $ref: '#/components/schemas/Role' }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' }, description: Every role the account holds }
-        email: { type: string }
+        username: { type: string }
+        email: { type: string, description: Only for Google accounts }
         linkedinUrl: { type: string }
         emailVerified: { type: boolean, description: Confirmed from the emailed link (or by Google); emails go only to confirmed addresses }
         hasPassword: { type: boolean, description: false for Google accounts that never set a password }
@@ -1197,7 +1208,8 @@ components:
         id: { type: integer, format: int64 }
         userId: { type: integer, format: int64 }
         fullName: { type: string }
-        email: { type: string }
+        username: { type: string }
+        email: { type: string, description: Only for Google accounts }
         otp: { type: string }
         linkedinUrl: { type: string }
         companyName: { type: string }
@@ -1243,7 +1255,7 @@ components:
       required: [title, specialization, capacity]
       properties:
         title: { type: string }
-        jobLink: { type: string, description: 'Link to the job post. Required unless internal is true; used for dedup' }
+        jobLink: { type: string, description: 'Link to the job post. Optional (internal roles usually have none); used for dedup' }
         jobExternalId: { type: string, description: Recommended; used for dedup }
         specialization: { type: string, example: mechanical-engineering, description: Profession (code from GET /taxonomy) }
         industry: { type: string, example: automotive, description: Defaults to the company's industry }
@@ -1254,7 +1266,7 @@ components:
         price: { type: number, description: 'EGP; defaults to offer.defaultPrice (200)' }
         capacity: { type: integer, minimum: 1, maximum: 500 }
         capacityMode: { type: string, enum: [TOTAL, AT_A_TIME], default: TOTAL, description: 'TOTAL - stop after capacity candidates accepted; AT_A_TIME - at most capacity in progress, each one marked referred frees a spot' }
-        internal: { type: boolean, description: 'Not publicly advertised (referral only); the job link becomes optional' }
+        internal: { type: boolean, description: 'Not publicly advertised (referral only); the job link is optional on every post and clients hide it for internal roles' }
         employmentType: { type: string, enum: [FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP] }
         workMode: { type: string, enum: [ONSITE, HYBRID, REMOTE] }
         applicationDeadline: { type: string, format: date, description: 'Last day to request (Cairo); not in the past' }
@@ -1504,7 +1516,8 @@ components:
         id: { type: integer, format: int64 }
         role: { $ref: '#/components/schemas/Role' }
         fullName: { type: string }
-        email: { type: string }
+        username: { type: string }
+        email: { type: string, description: Only for Google accounts }
         linkedinUrl: { type: string }
         status: { type: string, enum: [ACTIVE, BLOCKED] }
         createdAt: { type: string, format: date-time }

@@ -55,7 +55,7 @@ class Smoke {
   Future<Api> newUser(Role role, String name, {bool bothRoles = false}) async {
     final t = await anon.register(
       RegisterRequest(
-        email: 'smoke.${role.wire.toLowerCase()}${_seq++}.$stamp@test.dev',
+        username: 'smoke.${role.wire.toLowerCase()}${_seq++}.$stamp',
         password: 'secret123',
         role: role,
         fullName: name,
@@ -77,7 +77,7 @@ class Smoke {
   Dio? _admin;
 
   /// One admin login per run (login is rate limited).
-  Future<Dio> admin() async => _admin ??= client((await anon.login('admin@local.test', 'admin12345')).accessToken);
+  Future<Dio> admin() async => _admin ??= client((await anon.login('admin', 'admin12345')).accessToken);
 
   /// A referrer whose work check (company + LinkedIn code) the dev admin approved.
   Future<Api> newVerifiedReferrer(String company, String roleTitle) async {

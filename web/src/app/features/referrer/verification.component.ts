@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { Verification } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
@@ -12,7 +13,7 @@ import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-pick
 @Component({
   selector: 'app-verification',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, CompanyPickerComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, CompanyPickerComponent],
   styles: [`.code { font-size: 2.2rem; font-weight: 700; color: var(--brand); }`],
   template: `
     <main class="container narrow stack">
@@ -34,6 +35,11 @@ import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-pick
               <p>{{ 'verify.instructions' | t: { linkedin: v.linkedinUrl } }}</p>
               <a class="btn" [href]="v.platformLinkedinUrl" target="_blank" rel="noopener">{{ 'verify.openPage' | t }} ↗</a>
               <span class="muted small">{{ 'verify.expires' | t: { t: i18n.date(v.expiresAt) } }}</span>
+            }
+            @if (auth.holds('CANDIDATE')) {
+              <hr>
+              <span class="muted small">{{ 'verify.skipNote' | t }}</span>
+              <a class="btn secondary" routerLink="/opportunities">{{ 'verify.skip' | t }}</a>
             }
           }
           @if (v.status === 'REJECTED' && v.reason) { <div class="notice bad">{{ 'verify.reason' | t: { reason: v.reason } }}</div> }

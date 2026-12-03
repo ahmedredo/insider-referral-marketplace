@@ -16,7 +16,7 @@ import com.insider.referral.user.Role;
 import com.insider.referral.user.User;
 import com.insider.referral.user.UserRepository;
 
-/** Admins can't self-register (spec 2). The first admin comes from ADMIN_EMAIL / ADMIN_PASSWORD. */
+/** Admins can't self-register (spec 2). The first admin comes from ADMIN_USERNAME (default "admin") / ADMIN_PASSWORD. */
 @Component
 public class AdminSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(AdminSeeder.class);
@@ -24,29 +24,31 @@ public class AdminSeeder implements ApplicationRunner {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final Clock clock;
-    private final String email;
+    private final String username;
     private final String password;
 
     public AdminSeeder(UserRepository users, PasswordEncoder encoder, Clock clock,
-                       @Value("${app.admin.email:}") String email,
+                       @Value("${app.admin.username:admin}") String username,
                        @Value("${app.admin.password:}") String password) {
         this.users = users;
         this.encoder = encoder;
         this.clock = clock;
-        this.email = email;
-        this.password = password;
+        this.username = username == null ? "" : username;
+        this.password = password == null ? "" : password;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        if (email.isBlank() || password.isBlank() || users.existsByEmailIgnoreCase(email)) return;
+        if (username.isBlank() || password.isBlank()) return;
+        String name = Normalizers.validUsername(username);
+        if (users.existsByUsername(name)) return;
         User admin = new User();
         admin.setRole(Role.ADMIN);
-        admin.setApprovalStatus(com.insider.referral.user.User.Approval.APPROVED);
-        admin.setEmail(Normalizers.email(email));
+        admin.setUsername(name);
+        admin.setApprovalStatus(User.Approval.APPROVED);
         admin.setPasswordHash(encoder.encode(password));
         admin.setCreatedAt(Instant.now(clock));
         users.save(admin);
-        log.info("Seeded admin account {}", email);
+        log.info("Seeded admin account {}", name);
     }
 }

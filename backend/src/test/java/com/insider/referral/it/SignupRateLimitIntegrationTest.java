@@ -30,7 +30,7 @@ class SignupRateLimitIntegrationTest {
     private ResultActions register(String ip, int n) throws Exception {
         return mvc.perform(post("/api/v1/auth/register").with(r -> { r.setRemoteAddr(ip); return r; })
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("email", "rl" + n + "@" + ip.replace('.', '-') + ".test", "password", "password123",
+                .content(json.writeValueAsBytes(Map.of("username", "rl" + n + "_" + ip.replace(".", ""), "password", "password123",
                         "role", "CANDIDATE", "fullName", "Rate Limit", "linkedinUrl", "linkedin.com/in/rl-" + ip.replace('.', '-') + "-" + n))));
     }
 

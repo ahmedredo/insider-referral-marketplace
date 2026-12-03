@@ -28,7 +28,7 @@ const REJECT_REASONS: AccountRejectReason[] = ['NAME_MISMATCH', 'COMPANY_MISMATC
       <form class="stack" (ngSubmit)="reject()">
         <div>
           <h2>{{ 'review.rejectTitle' | t }}</h2>
-          <p class="muted small" style="margin:0">{{ 'review.rejectIntro' | t: { name: user().fullName || user().email } }}</p>
+          <p class="muted small" style="margin:0">{{ 'review.rejectIntro' | t: { name: user().fullName || user().username } }}</p>
         </div>
         <div class="stack" style="gap:.4rem" role="radiogroup">
           @for (r of reasons; track r) {
@@ -140,7 +140,7 @@ type Kind = '' | 'CANDIDATE' | 'REFERRER' | 'BOTH';
               </div>
               <div class="who">
                 <div class="line">
-                  <a [routerLink]="['/admin/users', u.id]"><strong>{{ u.fullName || u.email }}</strong></a>
+                  <a [routerLink]="['/admin/users', u.id]"><strong>{{ u.fullName || u.username }}</strong></a>
                   @if (u.candidateName && u.referrerName && u.candidateName !== u.referrerName) { <span class="muted small">/ {{ u.candidateName }}</span> }
                   @if (u.nickname) { <span class="badge" data-tone="muted">🎭 {{ u.nickname }}</span> }
                 </div>
@@ -148,7 +148,7 @@ type Kind = '' | 'CANDIDATE' | 'REFERRER' | 'BOTH';
                   @for (r of (u.roles ?? [u.role]); track r) { <span class="badge" data-tone="muted">{{ 'mode.' + r | t }}</span> }
                   @if (u.companyName) { <span class="muted">{{ u.roleTitle }} · <strong style="color:var(--text)">{{ u.companyName }}</strong></span> }
                 </div>
-                <div class="line small muted"><span dir="ltr">{{ u.email }}</span></div>
+                <div class="line small muted"><span dir="ltr">&#64;{{ u.username }}@if (u.email) { · {{ u.email }} }</span></div>
                 @if (u.linkedinUrl) {
                   <a class="linkedin" [href]="'https://www.' + u.linkedinUrl" target="_blank" rel="noopener noreferrer" dir="ltr">in/ {{ linkedinSlug(u.linkedinUrl) }} ↗</a>
                 }
@@ -207,7 +207,7 @@ export class AdminUsersComponent implements OnInit {
     this.page.update(p => (p ? { ...p, content: p.content.map(x => (x.id === u.id ? u : x)) } : p));
   }
 
-  initial(u: AdminUser) { return (u.fullName || u.email || '?').trim().charAt(0).toUpperCase(); }
+  initial(u: AdminUser) { return (u.fullName || u.username || '?').trim().charAt(0).toUpperCase(); }
   tone(a: Approval) { return a === 'APPROVED' ? 'good' : a === 'REJECTED' ? 'bad' : 'warn'; }
   linkedinSlug(url: string) { return url.replace(/^.*linkedin\.com\/in\//, '').replace(/\/$/, ''); }
 }
@@ -229,7 +229,7 @@ export class AdminUsersComponent implements OnInit {
       @if (u(); as x) {
         <section class="card stack">
           <div class="row spread">
-            <h1 style="margin:0">{{ x.fullName || x.email }}</h1>
+            <h1 style="margin:0">{{ x.fullName || x.username }}</h1>
             <div class="row" style="gap:.35rem">
               <span class="badge" [attr.data-tone]="x.approvalStatus === 'APPROVED' ? 'good' : x.approvalStatus === 'REJECTED' ? 'bad' : 'warn'">{{ 'approval.' + x.approvalStatus | t }}</span>
               <span class="badge" [attr.data-tone]="x.status === 'BLOCKED' ? 'bad' : 'good'">{{ 'admin.userStatus.' + x.status | t }}</span>
@@ -251,8 +251,9 @@ export class AdminUsersComponent implements OnInit {
             @if (x.companyName) { <dt>{{ 'ref.company' | t }}</dt><dd>{{ x.roleTitle }} · {{ x.companyName }} <span class="muted small">({{ x.verificationStatus }})</span></dd> }
             <dt>LinkedIn</dt><dd>@if (x.linkedinUrl) { <a [href]="'https://www.' + x.linkedinUrl" target="_blank" rel="noopener noreferrer" dir="ltr">{{ x.linkedinUrl }} ↗</a> }
               <span class="muted small">({{ 'setup.li.' + (x.linkedinStatus ?? 'NOT_ADDED') | t }})</span></dd>
-            <dt>{{ 'auth.email' | t }}</dt><dd><span dir="ltr">{{ x.email }}</span>
-              <span class="muted small">({{ (x.emailVerified ? 'setup.email.VERIFIED' : 'setup.email.UNVERIFIED') | t }})</span></dd>
+            <dt>{{ 'auth.username' | t }}</dt><dd dir="ltr">&#64;{{ x.username }}</dd>
+            @if (x.email) { <dt>{{ 'auth.email' | t }}</dt><dd><span dir="ltr">{{ x.email }}</span>
+              <span class="muted small">({{ (x.emailVerified ? 'setup.email.VERIFIED' : 'setup.email.UNVERIFIED') | t }})</span></dd> }
             <dt>{{ 'review.roles' | t }}</dt><dd>@for (r of (x.roles ?? [x.role]); track r; let last = $last) {{{ 'mode.' + r | t }}@if (!last) { + }}</dd>
             <dt>{{ 'review.joined' | t }}</dt><dd>{{ i18n.date(x.createdAt, false) }}</dd>
             @if (x.displayMode) { <dt>{{ 'ref.displayMode' | t }}</dt><dd>{{ (x.displayMode === 'ANONYMOUS' ? 'ref.anonymous' : 'ref.public') | t }}</dd> }

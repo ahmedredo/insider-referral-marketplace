@@ -27,7 +27,7 @@ public final class OpportunityDtos {
             @NotNull @Min(1) @Max(500) Integer capacity,
             /** TOTAL (default): stop after {@code capacity} candidates; AT_A_TIME: that many in progress at once. */
             ReferrerOffer.CapacityMode capacityMode,
-            /** Internal role: not publicly posted, so the job link is optional. Public roles need the link. */
+            /** Internal role: not publicly posted (referral only). The job link is optional for every post. */
             Boolean internal,
             @Pattern(regexp = "FULL_TIME|PART_TIME|CONTRACT|INTERNSHIP") String employmentType,
             @Pattern(regexp = "ONSITE|HYBRID|REMOTE") String workMode,

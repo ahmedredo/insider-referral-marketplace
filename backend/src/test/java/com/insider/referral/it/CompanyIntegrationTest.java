@@ -24,7 +24,7 @@ import com.insider.referral.file.StorageService;
 /** Company search ignores case, a new company waits for an admin, and admins approve or fix names. */
 @SpringBootTest(properties = {
         "app.accounts.auto-approve=true",
-        "app.admin.email=admin@company.test",
+        "app.admin.username=admin_company.test",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
         "app.jobs.interview-confirm-delay=PT1H"
@@ -38,7 +38,7 @@ class CompanyIntegrationTest {
 
     @Test
     void searchAddApproveRename() throws Exception {
-        String admin = token(post(null, "/api/v1/auth/login", Map.of("email", "admin@company.test", "password", "admin-pass-123")));
+        String admin = token(post(null, "/api/v1/auth/login", Map.of("username", "admin_company.test", "password", "admin-pass-123")));
 
         // someone adds a company that doesn't exist yet: it waits for approval
         String first = referrer("first@company.test", "first-co");
@@ -88,7 +88,7 @@ class CompanyIntegrationTest {
         // approving a referrer's LinkedIn check approves their new company too
         long quanta = body(get(null, "/api/v1/companies?q=quanta")).get(0).get("id").asLong();
         for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
-            if (v.get("email").asText().equals("other@company.test")) {
+            if (v.get("username").asText().equals(("other@company.test").replace("@", "_"))) {
                 post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
             }
         }
@@ -107,7 +107,7 @@ class CompanyIntegrationTest {
     // ------------------------------------------------------------------ helpers
 
     private String referrer(String email, String linkedin) throws Exception {
-        return token(post(null, "/api/v1/auth/register", Map.of("email", email, "password", "password123", "role", "REFERRER",
+        return token(post(null, "/api/v1/auth/register", Map.of("username", (email).replace("@", "_"), "password", "password123", "role", "REFERRER",
                 "fullName", "Ref " + linkedin, "linkedinUrl", "linkedin.com/in/" + linkedin)));
     }
 

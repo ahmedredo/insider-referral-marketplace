@@ -28,8 +28,8 @@ import com.insider.referral.file.StorageService;
 import jakarta.servlet.http.Cookie;
 
 /** One account can look for a job and refer: switch roles, keep the role across refresh, no self-referral. */
-@SpringBootTest(properties = {"app.accounts.auto-approve=true", 
-        "app.admin.email=admin@dual.test",
+@SpringBootTest(properties = {"app.accounts.auto-approve=true",
+        "app.admin.username=admin_dual.test",
         "app.admin.password=admin-pass-123",
         "app.jobs.expiry-delay=PT1H",
         "app.jobs.interview-confirm-delay=PT1H"
@@ -44,10 +44,10 @@ class DualRoleIntegrationTest {
     @Test
     void oneAccountCanBeCandidateAndReferrer() throws Exception {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
-        String admin = token(post(null, "/api/v1/auth/login", Map.of("email", "admin@dual.test", "password", "admin-pass-123")));
+        String admin = token(post(null, "/api/v1/auth/login", Map.of("username", "admin_dual.test", "password", "admin-pass-123")));
 
         // signs up looking for a job
-        String cand = token(post(null, "/api/v1/auth/register", Map.of("email", "dual@dual.test", "password", "password123",
+        String cand = token(post(null, "/api/v1/auth/register", Map.of("username", "dual_dual.test", "password", "password123",
                 "role", "CANDIDATE", "fullName", "Dual Person", "linkedinUrl", "linkedin.com/in/dual-person")));
         get(cand, "/api/v1/me").andExpect(jsonPath("$.role").value("CANDIDATE")).andExpect(jsonPath("$.roles.length()").value(1));
         get(cand, "/api/v1/referrer/profile").andExpect(status().isForbidden());
@@ -65,7 +65,7 @@ class DualRoleIntegrationTest {
         // verified by the admin, then posts an opportunity
         post(ref, "/api/v1/referrer/verification", Map.of("companyName", "Initech", "roleTitle", "Engineer")).andExpect(status().isCreated());
         for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
-            if (v.get("email").asText().equals("dual@dual.test")) {
+            if (v.get("username").asText().equals("dual_dual.test")) {
                 post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
             }
         }
@@ -87,14 +87,14 @@ class DualRoleIntegrationTest {
         String cookie = refreshCookie(back);
         mvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/refresh").cookie(new Cookie("ir_refresh", cookie)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.user.role").value("CANDIDATE"));
-        post(null, "/api/v1/auth/login", Map.of("email", "dual@dual.test", "password", "password123"))
+        post(null, "/api/v1/auth/login", Map.of("username", "dual_dual.test", "password", "password123"))
                 .andExpect(jsonPath("$.user.role").value("CANDIDATE"));
 
         // admin sees the account under both roles
-        assertThat(get(admin, "/api/v1/admin/users?role=REFERRER&q=dual@dual.test").andReturn().getResponse().getContentAsString())
-                .contains("dual@dual.test");
-        assertThat(get(admin, "/api/v1/admin/users?role=CANDIDATE&q=dual@dual.test").andReturn().getResponse().getContentAsString())
-                .contains("dual@dual.test");
+        assertThat(get(admin, "/api/v1/admin/users?role=REFERRER&q=dual_dual.test").andReturn().getResponse().getContentAsString())
+                .contains("\"username\":\"dual_dual.test\"");
+        assertThat(get(admin, "/api/v1/admin/users?role=CANDIDATE&q=dual_dual.test").andReturn().getResponse().getContentAsString())
+                .contains("\"username\":\"dual_dual.test\"");
 
         // admins don't switch
         post(admin, "/api/v1/auth/switch-role", Map.of("role", "CANDIDATE")).andExpect(status().isForbidden());
@@ -106,10 +106,10 @@ class DualRoleIntegrationTest {
     @Test
     void bothRolesFromOneLoginWithoutSwitching() throws Exception {
         when(storage.presignedGetUrl(anyString(), any())).thenReturn("https://files.local/signed");
-        String admin = token(post(null, "/api/v1/auth/login", Map.of("email", "admin@dual.test", "password", "admin-pass-123")));
+        String admin = token(post(null, "/api/v1/auth/login", Map.of("username", "admin_dual.test", "password", "admin-pass-123")));
 
         // "both" at sign-up: one token holds both roles
-        Map<String, Object> signup = new java.util.HashMap<>(Map.of("email", "both@dual.test", "password", "password123",
+        Map<String, Object> signup = new java.util.HashMap<>(Map.of("username", "both_dual.test", "password", "password123",
                 "role", "CANDIDATE", "fullName", "Both Ways", "linkedinUrl", "linkedin.com/in/both-ways"));
         signup.put("bothRoles", true);
         String me = token(post(null, "/api/v1/auth/register", signup));
@@ -124,7 +124,7 @@ class DualRoleIntegrationTest {
         long myOffer = body(get(null, "/api/v1/opportunities/" + myOpp + "/offers")).get(0).get("offerId").asLong();
 
         // someone else's opportunity elsewhere
-        String other = token(post(null, "/api/v1/auth/register", Map.of("email", "other@dual.test", "password", "password123",
+        String other = token(post(null, "/api/v1/auth/register", Map.of("username", "other_dual.test", "password", "password123",
                 "role", "REFERRER", "fullName", "Other Ref", "linkedinUrl", "linkedin.com/in/other-ref")));
         verify(admin, other, "other@dual.test", "Pied Piper");
         long theirOpp = body(post(other, "/api/v1/opportunities", Map.of("title", "Backend Engineer", "specialization", "backend-development",
@@ -136,7 +136,7 @@ class DualRoleIntegrationTest {
         long mine = body(post(me, "/api/v1/requests", Map.of("offerId", theirOffer)).andExpect(status().isCreated())).get("id").asLong();
 
         // a candidate asks me for a referral; I open and accept it, same token
-        String cand = token(post(null, "/api/v1/auth/register", Map.of("email", "seeker@dual.test", "password", "password123",
+        String cand = token(post(null, "/api/v1/auth/register", Map.of("username", "seeker_dual.test", "password", "password123",
                 "role", "CANDIDATE", "fullName", "Seeker", "linkedinUrl", "linkedin.com/in/seeker-dual")));
         post(cand, "/api/v1/candidate/cvs", Map.of("label", "Backend", "url", "https://drive.google.com/file/d/test-cv/view")).andExpect(status().isCreated());
         long incoming = body(post(cand, "/api/v1/requests", Map.of("offerId", myOffer))).get("id").asLong();
@@ -170,7 +170,7 @@ class DualRoleIntegrationTest {
     private void verify(String admin, String token, String email, String company) throws Exception {
         post(token, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());
         for (JsonNode v : body(get(admin, "/api/v1/admin/verifications"))) {
-            if (v.get("email").asText().equals(email)) {
+            if (v.get("username").asText().equals(email.replace("@", "_"))) {
                 post(admin, "/api/v1/admin/verifications/" + v.get("id").asLong() + "/approve", Map.of()).andExpect(status().isOk());
             }
         }

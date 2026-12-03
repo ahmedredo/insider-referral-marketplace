@@ -35,8 +35,8 @@ class Api {
   Future<TokenResponse> register(RegisterRequest body) =>
       _call(_dio.post('$_b/auth/register', data: body.toJson()), (d) => TokenResponse.fromJson(_j(d)));
 
-  Future<TokenResponse> login(String email, String password) =>
-      _call(_dio.post('$_b/auth/login', data: {'email': email, 'password': password}), (d) => TokenResponse.fromJson(_j(d)));
+  Future<TokenResponse> login(String username, String password) =>
+      _call(_dio.post('$_b/auth/login', data: {'username': username, 'password': password}), (d) => TokenResponse.fromJson(_j(d)));
   Future<TokenResponse> refresh(String refreshToken) =>
       _call(_dio.post('$_b/auth/refresh', data: {'refreshToken': refreshToken}), (d) => TokenResponse.fromJson(_j(d)));
 

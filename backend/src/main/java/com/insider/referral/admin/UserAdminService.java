@@ -39,9 +39,9 @@ public class UserAdminService {
     /** {@code role}: the role used last; {@code roles}: every role held. */
     /**
      * Everything an admin needs to review an account: both names (job seeker / referrer), the nickname, the
-     * company, all photos and the LinkedIn link, plus the review status.
+     * company, all photos and the LinkedIn link, plus the review status. {@code email} only for Google accounts.
      */
-    public record AdminUserDto(Long id, Role role, java.util.List<Role> roles, String fullName, String email,
+    public record AdminUserDto(Long id, Role role, java.util.List<Role> roles, String fullName, String username, String email,
                                String candidateName, Long candidatePhotoFileId,
                                String referrerName, Long referrerPhotoFileId, String nickname, Long nickPhotoFileId,
                                User.Approval approvalStatus, String approvalReason, String approvalNote, Instant approvalDecidedAt,
@@ -140,8 +140,8 @@ public class UserAdminService {
     }
 
     /**
-     * Block = can't log in (tokens revoked, every request rejected by the auth filter), email + LinkedIn
-     * blacklisted against re-registration, open offers / requests closed with refunds and notifications.
+     * Block = can't log in (tokens revoked, every request rejected by the auth filter), LinkedIn (and the Google
+     * email, if any) blacklisted against re-registration, open offers / requests closed with refunds and notifications.
      */
     @Transactional
     public AdminUserDto block(Long adminId, Long userId, String reason) {
@@ -218,7 +218,7 @@ public class UserAdminService {
             if (withStats) stats = presenter.stats(u.getId());
         }
         ReferrerProfile rp = referrers.findById(u.getId()).orElse(null);
-        return new AdminUserDto(u.getId(), u.getRole(), roles, name, u.getEmail(),
+        return new AdminUserDto(u.getId(), u.getRole(), roles, name, u.getUsername(), u.getEmail(),
                 cp == null ? null : cp.getFullName(), cp == null ? null : cp.getPhotoFileId(),
                 rp == null ? null : rp.getFullName(), refPhoto, nickname, nickPhoto,
                 u.getApprovalStatus(), u.getApprovalReason(), u.getApprovalNote(), u.getApprovalDecidedAt(),

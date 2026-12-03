@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 
-const USER = { id: 1, role: 'CANDIDATE', email: 'a@b.c' };
+const USER = { id: 1, role: 'CANDIDATE', username: 'sara' };
 
 describe('authInterceptor', () => {
   let http: HttpClient;

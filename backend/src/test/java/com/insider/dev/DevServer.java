@@ -7,9 +7,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Clock;
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -21,9 +24,22 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.insider.referral.ReferralApplication;
+import com.insider.referral.common.AuditService;
+import com.insider.referral.common.RateLimiter;
+import com.insider.referral.company.CompanyRepository;
+import com.insider.referral.company.CompanyService;
 import com.insider.referral.file.StorageService;
 import com.insider.referral.it.TestDatabase;
 import com.insider.referral.it.TestMailbox;
+import com.insider.referral.notification.NotificationService;
+import com.insider.referral.profile.CandidateProfileRepository;
+import com.insider.referral.profile.ReferrerProfileRepository;
+import com.insider.referral.settings.SettingsService;
+import com.insider.referral.user.BlacklistRepository;
+import com.insider.referral.user.GoogleTokenVerifier;
+import com.insider.referral.user.UserRepository;
+import com.insider.referral.verification.VerificationRequestRepository;
+import com.insider.referral.verification.VerificationService;
 
 /**
  * Local dev without Docker: embedded PostgreSQL + files on local disk.
@@ -31,8 +47,12 @@ import com.insider.referral.it.TestMailbox;
  */
 public class DevServer {
     public static void main(String[] args) {
-        System.setProperty("app.admin.email", System.getProperty("app.admin.email", "admin@local.test"));
+        System.setProperty("app.admin.username", System.getProperty("app.admin.username", "admin"));
         System.setProperty("app.admin.password", System.getProperty("app.admin.password", "admin12345"));
+        // local testing: new accounts skip the admin review too (same switch as the LinkedIn skip)
+        if (!"false".equalsIgnoreCase(System.getenv("DEV_AUTOVERIFY"))) {
+            System.setProperty("app.accounts.auto-approve", System.getProperty("app.accounts.auto-approve", "true"));
+        }
         SpringApplication.from(ReferralApplication::main).with(DevConfig.class).run(args);
     }
 
@@ -68,10 +88,35 @@ public class DevServer {
 
         @Bean
         DevMailController devMailController() { return new DevMailController(); }
+
+        /** Google sign-in locally: the real one when GOOGLE_CLIENT_ID is set, otherwise "dev Google" (any email). */
+        @Bean
+        @Primary
+        GoogleTokenVerifier devGoogle(@Value("${app.google.client-id:}") String clientId) {
+            if (clientId != null && !clientId.isBlank()) return new GoogleTokenVerifier.Default(clientId);
+            System.out.println("[dev] Google sign-in is SIMULATED: the apps ask for an email (set GOOGLE_CLIENT_ID for real Google)");
+            return new DevGoogleVerifier();
+        }
+
+        /** Skips LinkedIn verification locally. Off with env DEV_AUTOVERIFY=false. */
+        @Bean
+        @Primary
+        @ConditionalOnProperty(name = "dev.autoverify", havingValue = "true", matchIfMissing = true)
+        VerificationService autoApproveVerification(VerificationRequestRepository repo, ReferrerProfileRepository referrers,
+                                                    UserRepository users, CompanyService companyService,
+                                                    CompanyRepository companies, SettingsService settings,
+                                                    NotificationService notifications, AuditService audit,
+                                                    RateLimiter rateLimiter, Clock clock,
+                                                    CandidateProfileRepository candidates, BlacklistRepository blacklist,
+                                                    @Value("${app.admin.username:admin}") String adminUsername) {
+            System.out.println("[dev] LinkedIn verification is AUTO-APPROVED (set DEV_AUTOVERIFY=false for the real flow)");
+            return new AutoApproveVerificationService(repo, referrers, users, companyService, companies, settings,
+                    notifications, audit, rateLimiter, clock, candidates, blacklist, adminUsername);
+        }
     }
 
     /**
-     * Dev inbox: the account emails (confirm address, reset password) that would have been sent, newest first.
+     * Dev inbox: the account emails that would have been sent, newest first.
      * GET /dev-mail?to=someone@x.test. Unauthenticated: dev only.
      */
     @RestController

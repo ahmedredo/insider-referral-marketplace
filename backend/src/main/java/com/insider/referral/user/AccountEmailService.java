@@ -57,7 +57,7 @@ public class AccountEmailService {
     /** Sends (or re-sends) the confirmation link. */
     @Transactional
     public void sendVerification(User u) {
-        if (u.isEmailVerified()) return;
+        if (u.isEmailVerified() || u.getEmail() == null) return;   // username accounts have no email
         String token = issue(u.getId(), AccountToken.Purpose.VERIFY_EMAIL, VERIFY_TTL);
         String url = webBaseUrl + "/verify-email?token=" + token;
         mail(u.getEmail(), "Confirm your email",
@@ -71,6 +71,7 @@ public class AccountEmailService {
         rateLimiter.check("verify-email:" + userId, 3, Duration.ofHours(1));
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         if (u.isEmailVerified()) throw ApiException.conflict("EMAIL_ALREADY_VERIFIED", "Your email is already confirmed");
+        if (u.getEmail() == null) throw ApiException.badRequest("NO_EMAIL", "This account has no email address");
         sendVerification(u);
     }
 
@@ -156,6 +157,7 @@ public class AccountEmailService {
 
     /** After the transaction commits: no email for a change that was rolled back, and a slow mail server doesn't hold the DB. */
     private void mail(String to, String subject, String body, String button, String url) {
+        if (to == null) return;                                     // username accounts have no email
         Runnable send = () -> mailer.send(to, subject, body + "\n\n" + url, Mailer.html(subject, body, button, url));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

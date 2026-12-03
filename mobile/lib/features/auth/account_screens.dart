@@ -559,7 +559,19 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
             if (widget.welcome) ...[const SizedBox(height: 12), NoticeBanner(t.t('setup.welcome'), tone: Tone.good)],
             const SizedBox(height: 16),
 
-            // step 1: email
+            // step 1: the Google email (username accounts, e.g. admins, have none)
+            if (me.email == null)
+              _StepCard(
+                number: 1,
+                done: true,
+                title: t.t('auth.username'),
+                badge: const SizedBox.shrink(),
+                children: [
+                  Ltr('@${me.username}', style: theme.textTheme.titleSmall),
+                  Text(t.t('setup.noEmailText'), style: theme.textTheme.bodySmall?.copyWith(color: context.colors.muted)),
+                ],
+              )
+            else
             _StepCard(
               number: 1,
               done: me.emailVerified,
@@ -569,7 +581,7 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
                 me.emailVerified ? Tone.good : Tone.warn,
               ),
               children: [
-                Ltr(me.email, style: theme.textTheme.titleSmall),
+                Ltr(me.email!, style: theme.textTheme.titleSmall),
                 if (me.googleLinked) Text(t.t('setup.googleLinked'), style: theme.textTheme.bodySmall),
                 if (!me.emailVerified) ...[
                   Text(t.t('setup.emailPending'), style: theme.textTheme.bodySmall),
