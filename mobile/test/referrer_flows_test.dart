@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/files.dart';
+import 'package:insider_referral/features/referrer/privacy_screen.dart';
 import 'package:insider_referral/features/requests/request_list_screen.dart';
 
 import 'support/app_harness.dart';
@@ -479,34 +480,46 @@ void main() {
     expect(find.text(en.t('post.join')), findsWidgets, reason: 'verified referrer of the same company can join');
   });
 
-  testWidgets('profile: live preview follows nickname, anonymity and job title; InstaPay checks', (tester) async {
+  testWidgets('settings › how job seekers see you: the preview follows nickname, anonymity and job title', (tester) async {
     final b = Backend();
-    final c = await pumpApp(
-      tester,
-      adapter: b.adapter,
-      store: signedInStore(role: 'REFERRER'),
-    );
-    c.read(routerProvider).go('/referrer/profile');
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(role: 'REFERRER'));
+    c.read(routerProvider).go('/settings/privacy');
     await tester.pumpAndSettle();
 
-    Finder preview(String text) => find.descendant(of: find.byType(Card), matching: find.text(text));
+    Finder preview(String text) => find.descendant(of: find.byType(SeenAsCard), matching: find.text(text));
     expect(preview('Quiet Owl'), findsOneWidget, reason: 'anonymous: shown by nickname');
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, en.t('common.save'))).onPressed, isNull,
+        reason: 'nothing to save yet');
     await tester.tap(find.text('Brave Fox'));
     await tester.pump();
     expect(preview('Brave Fox'), findsOneWidget, reason: 'a suggested nickname fills the field');
 
-    await tester.tap(find.text(en.t('ref.public')));
-    await tester.pump();
+    await tester.tap(find.text(en.t('m.privacy.public')));
+    await tester.pumpAndSettle();
     expect(preview('Mona Referrer'), findsOneWidget);
     expect(find.widgetWithText(TextField, en.t('ref.nickname')), findsNothing, reason: 'nickname only when anonymous');
 
-    await tester.ensureVisible(find.text(en.t('ref.showRoleTitle', {'role': 'Backend Engineer'})));
-    await tester.pumpAndSettle();
     expect(preview('Backend Engineer · Acme'), findsOneWidget);
-    await tester.tap(find.text(en.t('ref.showRoleTitle', {'role': 'Backend Engineer'})));
-    await tester.pump();
+    await tester.tap(find.text(en.t('m.privacy.showTitle')));
+    await tester.pumpAndSettle();
     expect(preview('Acme'), findsOneWidget, reason: 'job title hidden from job seekers');
-    expect(find.text(en.t('ref.netPreview', {'price': '200', 'net': '160'})), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, en.t('common.save')));
+    await tester.pumpAndSettle();
+    final sent = b.bodies['PUT /referrer/profile'] as Map;
+    expect(sent['displayMode'], 'PUBLIC');
+    expect(sent['showRoleTitle'], isFalse);
+    expect(sent.containsKey('payoutMode'), isFalse, reason: 'only the privacy choices are sent');
+  });
+
+  testWidgets('profile: payout net amount; InstaPay name checked while typing', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(role: 'REFERRER'));
+    c.read(routerProvider).go('/referrer/profile');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('m.payout.net', {'price': '200', 'net': '160'})), findsOneWidget);
+    expect(find.widgetWithText(TextField, en.t('ref.nickname')), findsNothing, reason: 'privacy lives in Settings now');
 
     await tester.enterText(find.widgetWithText(TextField, en.t('ref.instapayName')), 'mona reda');
     await tester.pump();
@@ -521,12 +534,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(en.t('err.INSTAPAY_REQUIRED')), findsOneWidget);
     final sent = b.bodies['PUT /referrer/profile'] as Map;
-    expect(sent['displayMode'], 'PUBLIC');
     expect(sent['instapayName'], 'MONA R****');
-    expect(sent['showRoleTitle'], isFalse);
+    expect(sent['payoutMode'], 'DIRECT');
   });
 
-  testWidgets('profile: choose a nickname picture (uploaded as PHOTO, saved as the nickname picture)', (tester) async {
+  testWidgets('settings › how job seekers see you: choose a nickname picture (uploaded as PHOTO)', (tester) async {
     final b = Backend();
     final picker = FakePicker()..next = const PickedFile(name: 'cat.jpg', size: 2048, bytes: [255, 216, 255, 0]);
     final c = await pumpApp(
@@ -535,7 +547,7 @@ void main() {
       store: signedInStore(role: 'REFERRER'),
       overrides: [filePickingProvider.overrideWithValue(picker)],
     );
-    c.read(routerProvider).go('/referrer/profile');
+    c.read(routerProvider).go('/settings/privacy');
     await tester.pumpAndSettle();
 
     final row = find.ancestor(of: find.text(en.t('ref.nickPhoto')), matching: find.byType(Row)).first;

@@ -18,7 +18,6 @@ import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
 import '../common/brand.dart';
-import '../common/mode_switch.dart';
 import 'cv_links.dart';
 
 /// Interests (saved on every change, optimistically).
@@ -60,7 +59,7 @@ class CandidateProfileScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: brandAppBar(title: t.t('candidate.profileTitle')),
+      appBar: brandAppBar(title: t.t('candidate.profileTitle'), settings: true),
       body: profile.when(
         skipLoadingOnRefresh: true,
         loading: () => const SkeletonList(count: 3, cardHeight: 120),
@@ -70,7 +69,6 @@ class CandidateProfileScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsetsDirectional.all(16),
             children: [
-              const ModeCard(),
               _NameCard(p),
               const SizedBox(height: 12),
               const ReferringCard(),
@@ -243,13 +241,11 @@ class _PointsCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.t('candidate.points'), style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 4),
+                    TitleWithInfo(
+                      t.t('candidate.points'),
+                      info: [t.t('m.points.info'), if (p.nextResetAt != null) t.t('m.points.nextReset', {'t': t.date(p.nextResetAt)})].join('\n\n'),
+                    ),
                     Text(t.t('candidate.pointsText', {'balance': t.number(p.balance), 'daily': t.number(p.dailyAllowance)})),
-                    if (p.nextResetAt != null) ...[
-                      const SizedBox(height: 4),
-                      Text(t.t('m.points.nextReset', {'t': t.date(p.nextResetAt)}), style: theme.textTheme.bodySmall),
-                    ],
                   ],
                 ),
               ),
@@ -323,7 +319,6 @@ class _InterestsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
     final interests = ref.watch(interestsProvider);
     final companies = ref.watch(companiesProvider).valueOrNull ?? const <Company>[];
     final tx = ref.watch(taxonomyProvider).valueOrNull;
@@ -334,10 +329,8 @@ class _InterestsCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(t.t('candidate.interests'), style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(t.t('candidate.interestsText'), style: theme.textTheme.bodySmall),
-            const SizedBox(height: 12),
+            TitleWithInfo(t.t('candidate.interests'), info: t.t('candidate.interestsText')),
+            const SizedBox(height: 8),
             interests.when(
               loading: () => const Skeleton(height: 40),
               error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(interestsProvider)),

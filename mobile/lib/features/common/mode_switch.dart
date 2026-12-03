@@ -158,25 +158,3 @@ class _ModeSwitchState extends ConsumerState<ModeSwitch> {
           );
   }
 }
-
-/// Top of the Profile tab: "What are you here for?" with the full switch (icons and words).
-class ModeCard extends ConsumerWidget {
-  const ModeCard({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final me = ref.watch(meProvider);
-    if (me == null || me.role == Role.admin) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(ref.watch(i18nProvider).t('m.mode.title'), style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          const ModeSwitch(labels: true),
-        ],
-      ),
-    );
-  }
-}

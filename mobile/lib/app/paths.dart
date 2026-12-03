@@ -6,6 +6,7 @@ abstract final class Paths {
   static const login = '/login';
   static const register = '/register';
   static const settings = '/settings';
+  static const privacy = '/settings/privacy';
 
   // password and email links (the same paths as the website's emailed links: /reset-password?token=…)
   static const forgotPassword = '/forgot-password';

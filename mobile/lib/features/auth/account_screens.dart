@@ -548,7 +548,7 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
     final status = li.valueOrNull?.status ?? me.linkedinStatus;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.t('setup.title'))),
+      appBar: AppBar(title: Text(t.t('setup.title')), actions: [InfoTip(t.t('setup.independent'), title: t.t('setup.title'))]),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(_linkedinProvider);
@@ -557,8 +557,7 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
         child: ListView(
           padding: const EdgeInsetsDirectional.all(16),
           children: [
-            Text(t.t('setup.intro'), style: theme.textTheme.bodyMedium?.copyWith(color: context.colors.muted)),
-            if (widget.welcome) ...[const SizedBox(height: 12), NoticeBanner(t.t('setup.welcome'), tone: Tone.good)],
+            if (widget.welcome) ...[NoticeBanner(t.t('setup.welcome'), tone: Tone.good), const SizedBox(height: 4)],
             const SizedBox(height: 16),
 
             // step 1: the Google email (username accounts, e.g. admins, have none)
@@ -625,8 +624,6 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
                 child: TextButton(onPressed: () => context.push(Paths.referrerVerification), child: Text(t.t('setup.workCheck'))),
               ),
             ],
-            const SizedBox(height: 8),
-            Text(t.t('setup.independent'), style: theme.textTheme.bodySmall?.copyWith(color: context.colors.muted)),
             const SizedBox(height: 16),
             ListTile(
               contentPadding: EdgeInsets.zero,

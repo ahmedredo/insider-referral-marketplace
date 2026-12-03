@@ -26,6 +26,7 @@ import '../features/common/placeholder_screens.dart';
 import '../features/common/profile_tab.dart';
 import '../features/common/role_switch.dart';
 import '../features/common/settings_screen.dart';
+import '../features/referrer/privacy_screen.dart';
 import '../features/common/splash_screen.dart';
 import '../features/common/widgets.dart';
 import 'paths.dart';
@@ -100,7 +101,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => AccountSetupScreen(welcome: s.uri.queryParameters.containsKey('welcome')),
         routes: [GoRoute(path: 'password', builder: (_, _) => const ChangePasswordScreen())],
       ),
-      GoRoute(path: Paths.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: Paths.settings,
+        builder: (_, _) => const SettingsScreen(),
+        routes: [GoRoute(path: 'privacy', builder: (_, _) => const PrivacyScreen())],
+      ),
       GoRoute(path: Paths.webOnly, builder: (_, _) => const WebOnlyScreen()),
 
       // one app for job seekers and referrers: Jobs · Requests · My posts (referrers) · Alerts · Profile

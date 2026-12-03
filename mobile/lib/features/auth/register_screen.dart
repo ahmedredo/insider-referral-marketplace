@@ -321,8 +321,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 value: _showRoleTitle,
                 onChanged: (on) => setState(() => _showRoleTitle = on),
                 title: Text(t.t('verify.showRoleTitle')),
-                subtitle: Text(t.t('ref.showRoleTitleHint')),
-              ),
+                ),
               const SizedBox(height: 8),
 
               section('signup.howToShow'),

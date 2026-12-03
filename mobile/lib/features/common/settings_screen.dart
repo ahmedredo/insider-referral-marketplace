@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../app/paths.dart';
+import '../../core/api/models.dart';
 import '../../core/auth/apple_auth.dart';
 import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
+import '../../core/theme/app_theme.dart';
+import '../referrer/referrer_providers.dart';
 import 'sheets.dart' show showToast;
 
+/// Settings as a few calm groups: who you are, how job seekers see you (referrers), your account,
+/// how the app looks, and signing out.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -14,48 +22,109 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final mode = ref.watch(themeModeProvider);
-    final signedIn = ref.watch(meProvider) != null;
+    final me = ref.watch(meProvider);
     final theme = Theme.of(context);
+    final c = context.colors;
+    final refers = me?.holds(Role.referrer) ?? false;
+    final referrer = refers ? ref.watch(referrerProfileProvider).valueOrNull : null;
 
-    Widget header(String key) => Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 16, 8),
-      child: Semantics(header: true, child: Text(t.t(key), style: theme.textTheme.titleSmall)),
+    Widget group(String? key, List<Widget> rows) => Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (key != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 8),
+              child: Semantics(
+                header: true,
+                child: Text(t.t(key).toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(color: c.muted, letterSpacing: .8)),
+              ),
+            ),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, indent: 56, color: c.line), rows[i]],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
+
+    Widget row(IconData icon, String title, {String? subtitle, VoidCallback? onTap, Color? color}) => ListTile(
+      leading: Icon(icon, color: color ?? c.brand),
+      title: Text(title, style: color == null ? null : TextStyle(color: color)),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: onTap == null || color != null ? null : Icon(Icons.chevron_right_rounded, color: c.faint),
+      onTap: onTap,
+    );
+
+    final seenAs = referrer == null
+        ? null
+        : referrer.displayMode == DisplayMode.anonymous
+        ? '${t.t('m.privacy.anonymous')} · ${referrer.nickname ?? ''}'
+        : t.t('m.privacy.public');
 
     return Scaffold(
       appBar: AppBar(title: Text(t.t('m.settings.title'))),
       body: ListView(
+        padding: const EdgeInsetsDirectional.only(top: 8, bottom: 24),
         children: [
-          header('m.settings.theme'),
-          RadioGroup<ThemeMode>(
-            groupValue: mode,
-            onChanged: (m) => ref.read(themeModeProvider.notifier).set(m ?? ThemeMode.system),
-            child: Column(
-              children: [
-                for (final (m, key) in [
-                  (ThemeMode.system, 'm.theme.system'),
-                  (ThemeMode.light, 'm.theme.light'),
-                  (ThemeMode.dark, 'm.theme.dark'),
-                ])
-                  RadioListTile<ThemeMode>(value: m, title: Text(t.t(key))),
-              ],
+          if (me != null)
+            group(null, [
+              ListTile(
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
+                leading: CircleAvatar(
+                  backgroundColor: c.brandSoft,
+                  child: Text(
+                    (me.username.isNotEmpty ? me.username : me.email ?? '?').characters.first.toUpperCase(),
+                    style: TextStyle(color: c.brandSoftInk, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                title: Text(me.username.isNotEmpty ? '@${me.username}' : me.email ?? '', style: theme.textTheme.titleMedium),
+                subtitle: me.username.isNotEmpty && me.email != null ? Text(me.email!) : null,
+              ),
+            ]),
+          if (refers)
+            group('m.settings.referring', [
+              row(Icons.visibility_outlined, t.t('ref.displayMode'), subtitle: seenAs, onTap: () => context.push(Paths.privacy)),
+            ]),
+          if (me != null)
+            group('m.settings.account', [
+              row(Icons.mark_email_read_outlined, t.t('m.settings.emailLinkedin'), onTap: () => context.push(Paths.account)),
+            ]),
+          group('m.settings.theme', [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: ThemeMode.system, icon: const Icon(Icons.brightness_auto_outlined), label: Text(t.t('m.theme.auto'))),
+                    ButtonSegment(value: ThemeMode.light, icon: const Icon(Icons.light_mode_outlined), label: Text(t.t('m.theme.light'))),
+                    ButtonSegment(value: ThemeMode.dark, icon: const Icon(Icons.dark_mode_outlined), label: Text(t.t('m.theme.dark'))),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (m) => ref.read(themeModeProvider.notifier).set(m.first),
+                ),
+              ),
             ),
-          ),
-          if (signedIn) ...[
-            const Divider(height: 32),
-            const SizedBox(height: 8),
-            ListTile(
-              leading: Icon(Icons.logout, color: theme.colorScheme.error),
-              title: Text(t.t('nav.logout'), style: TextStyle(color: theme.colorScheme.error)),
-              onTap: () => confirmLogout(context, ref),
-            ),
-            // App Store rule 5.1.1(v): an account made in the app can be deleted in the app
-            ListTile(
-              leading: Icon(Icons.delete_forever_outlined, color: theme.colorScheme.error),
-              title: Text(t.t('m.deleteAccount.action'), style: TextStyle(color: theme.colorScheme.error)),
-              onTap: () => confirmDeleteAccount(context, ref),
-            ),
-          ],
+          ]),
+          if (me != null)
+            group(null, [
+              row(Icons.logout_rounded, t.t('nav.logout'), color: theme.colorScheme.error, onTap: () => confirmLogout(context, ref)),
+              // App Store rule 5.1.1(v): an account made in the app can be deleted in the app
+              row(
+                Icons.delete_forever_outlined,
+                t.t('m.deleteAccount.action'),
+                color: theme.colorScheme.error,
+                onTap: () => confirmDeleteAccount(context, ref),
+              ),
+            ]),
         ],
       ),
     );
