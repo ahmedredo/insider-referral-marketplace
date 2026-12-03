@@ -9,6 +9,7 @@ import 'package:insider_referral/core/auth/session.dart';
 import 'package:insider_referral/core/auth/token_store.dart';
 import 'package:insider_referral/core/i18n/i18n.dart';
 import 'package:insider_referral/core/preferences.dart';
+import 'package:insider_referral/core/realtime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
@@ -45,6 +46,8 @@ Future<ProviderContainer> pumpApp(
       useGoogleFontsProvider.overrideWithValue(false),
       httpAdapterProvider.overrideWithValue(adapter),
       tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
+      // no sockets in tests; tests push live events with Realtime.debugEmit
+      realtimeEnabledProvider.overrideWithValue(false),
     ],
   );
   addTearDown(c.dispose);

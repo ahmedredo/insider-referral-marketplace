@@ -97,8 +97,10 @@ class Api {
 
   // ---- profiles
   Future<CandidateProfile> getCandidateProfile() => _call(_dio.get('$_b/candidate/profile'), (d) => CandidateProfile.fromJson(_j(d)));
-  Future<CandidateProfile> updateCandidateProfile({String? fullName}) =>
-      _call(_dio.put('$_b/candidate/profile', data: _q({'fullName': fullName})), (d) => CandidateProfile.fromJson(_j(d)));
+  Future<CandidateProfile> updateCandidateProfile({String? fullName, int? photoFileId}) => _call(
+    _dio.put('$_b/candidate/profile', data: _q({'fullName': fullName, 'photoFileId': photoFileId})),
+    (d) => CandidateProfile.fromJson(_j(d)),
+  );
 
   // ---- CV links (listCvs / addCv / updateCv / deleteCv)
   Future<List<Cv>> listCvs() => _call(_dio.get('$_b/candidate/cvs'), (d) => _l(d, Cv.fromJson));
@@ -143,6 +145,7 @@ class Api {
   // ---- companies, verification
   Future<List<Company>> searchCompanies({String? q}) =>
       _call(_dio.get('$_b/companies', queryParameters: _q({'q': q})), (d) => _l(d, Company.fromJson));
+  Future<Company> getCompany(int id) => _call(_dio.get('$_b/companies/$id'), (d) => Company.fromJson(_j(d)));
   Future<Verification> currentVerification() => _call(_dio.get('$_b/referrer/verification'), (d) => Verification.fromJson(_j(d)));
 
   /// Give [companyId] (picked from the search) or [companyName] (added as a new, waiting company if none matches).
@@ -177,6 +180,10 @@ class Api {
   );
   Future<SkillCheck> checkSkill(String name) =>
       _call(_dio.get('$_b/skills/check', queryParameters: {'name': name}), (d) => SkillCheck.fromJson(_j(d)));
+
+  /// Broader, narrower and related skills, for the hint under a skill search.
+  Future<SkillGraph> skillGraph(String name) =>
+      _call(_dio.get('$_b/skills/graph', queryParameters: {'name': name}), (d) => SkillGraph.fromJson(_j(d)));
 
   // ---- opportunities & offers
   Future<Page<Opportunity>> searchOpportunities({
@@ -285,6 +292,14 @@ class Api {
     _dio.post('$_b/requests/$requestId/chat', data: _q({'body': body, 'attachmentFileId': attachmentFileId})),
     (d) => ChatMessage.fromJson(_j(d)),
   );
+  Future<ChatMessage> editChat(int requestId, int messageId, String body) =>
+      _call(_dio.patch('$_b/requests/$requestId/chat/$messageId', data: {'body': body}), (d) => ChatMessage.fromJson(_j(d)));
+  Future<ChatMessage> deleteChat(int requestId, int messageId) =>
+      _call(_dio.delete('$_b/requests/$requestId/chat/$messageId'), (d) => ChatMessage.fromJson(_j(d)));
+  Future<void> markChatRead(int requestId, int lastMessageId) =>
+      _void(_dio.post('$_b/requests/$requestId/chat/read', data: {'lastMessageId': lastMessageId}));
+  Future<List<ChatSummary>> listChats() => _call(_dio.get('$_b/chats'), (d) => _l(d, ChatSummary.fromJson));
+  Future<int> chatUnreadCount() => _call(_dio.get('$_b/chats/unread-count'), (d) => ((d as Json)['count'] as num? ?? 0).toInt());
   Future<List<Proof>> listProofs(int requestId) => _call(_dio.get('$_b/requests/$requestId/proofs'), (d) => _l(d, Proof.fromJson));
 
   /// Only REFERRAL and INTERVIEW proofs go through here; payment/commission proofs have their own calls.

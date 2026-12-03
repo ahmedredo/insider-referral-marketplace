@@ -6,25 +6,39 @@ import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
+import '../../core/realtime.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/brand.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 
 /// The latest notifications (newest first).
-final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>(
-  (ref) => ref.watch(apiProvider).listNotifications(size: 50),
-);
+final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>((ref) {
+  _refreshOnLive(ref);
+  return ref.watch(apiProvider).listNotifications(size: 50);
+});
 
-/// Unread notifications, for the tab badge. Refreshed when the list changes; 0 when it can't be loaded.
+/// Unread notifications, for the tab badge. Refreshed when the list changes or one arrives live; 0 when it can't be loaded.
 final unreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
   if (ref.watch(meProvider) == null) return 0;
+  _refreshOnLive(ref);
   try {
     return await ref.watch(apiProvider).unreadCount();
   } catch (_) {
     return 0;
   }
 });
+
+/// Loads again when a notification arrives over the live connection (or it reconnected).
+void _refreshOnLive(Ref ref) {
+  final rt = ref.watch(realtimeProvider);
+  final subs = [rt.notifications.listen((_) => ref.invalidateSelf()), rt.reconnected.listen((_) => ref.invalidateSelf())];
+  ref.onDispose(() {
+    for (final s in subs) {
+      s.cancel();
+    }
+  });
+}
 
 /// The text of a notification, the same way the website builds it: `notif.<TYPE>` (or its variant, e.g.
 /// `notif.ACCOUNT_APPROVED.REFERRER`) filled from the payload; `notif.default` for types this app doesn't know.

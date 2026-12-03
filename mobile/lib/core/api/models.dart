@@ -252,10 +252,13 @@ class GoogleSignUp {
 // ---------------------------------------------------------------- profiles
 
 class CandidateProfile {
-  const CandidateProfile({required this.userId, required this.fullName, this.cvs = const [], required this.pointsBalance});
+  const CandidateProfile({required this.userId, required this.fullName, this.photoFileId, this.cvs = const [], required this.pointsBalance});
 
   final int userId;
   final String fullName;
+
+  /// The job seeker's photo; referrers see it on their requests.
+  final int? photoFileId;
 
   /// Links to the job seeker's CVs (up to [Cv.max]); one is picked for each request.
   final List<Cv> cvs;
@@ -264,6 +267,7 @@ class CandidateProfile {
   factory CandidateProfile.fromJson(Json j) => CandidateProfile(
     userId: _int(j['userId']),
     fullName: '${j['fullName'] ?? ''}',
+    photoFileId: _intN(j['photoFileId']),
     cvs: _list(j['cvs'], Cv.fromJson),
     pointsBalance: _int(j['pointsBalance']),
   );
@@ -561,7 +565,7 @@ class DownloadUrl {
 }
 
 class Company {
-  const Company({required this.id, required this.name, this.approved = true});
+  const Company({required this.id, required this.name, this.approved = true, this.industry});
 
   final int id;
   final String name;
@@ -569,7 +573,11 @@ class Company {
   /// False while our team hasn't checked a company someone added.
   final bool approved;
 
-  factory Company.fromJson(Json j) => Company(id: _int(j['id']), name: '${j['name'] ?? ''}', approved: j['approved'] != false);
+  /// The company's usual industry (set by our team or by earlier posts).
+  final Label? industry;
+
+  factory Company.fromJson(Json j) =>
+      Company(id: _int(j['id']), name: '${j['name'] ?? ''}', approved: j['approved'] != false, industry: Label.fromJson(j['industry']));
 }
 
 // ---------------------------------------------------------------- job categories, skills
@@ -1022,9 +1030,10 @@ class OpportunitySummary {
 
 /// Only present for the referrer (and admins).
 class CandidateSummary {
-  const CandidateSummary({required this.fullName, this.linkedinUrl, this.cvLabel, this.cvUrl});
+  const CandidateSummary({required this.fullName, this.photoFileId, this.linkedinUrl, this.cvLabel, this.cvUrl});
 
   final String fullName;
+  final int? photoFileId;
   final String? linkedinUrl;
 
   /// The CV link as sent with the request, and its name.
@@ -1032,6 +1041,7 @@ class CandidateSummary {
 
   factory CandidateSummary.fromJson(Json j) => CandidateSummary(
     fullName: '${j['fullName'] ?? ''}',
+    photoFileId: _intN(j['photoFileId']),
     linkedinUrl: _str(j['linkedinUrl']),
     cvLabel: _str(j['cvLabel']),
     cvUrl: _str(j['cvUrl']),
@@ -1164,6 +1174,9 @@ class ChatMessage {
     this.body,
     this.attachmentFileId,
     required this.createdAt,
+    this.editedAt,
+    this.deleted = false,
+    this.seen = false,
   });
 
   final int id, requestId;
@@ -1174,6 +1187,24 @@ class ChatMessage {
   final String? body;
   final int? attachmentFileId;
   final DateTime createdAt;
+  final DateTime? editedAt;
+  final bool deleted;
+
+  /// Your own message has been read by the other party.
+  final bool seen;
+
+  ChatMessage withSeen() => ChatMessage(
+    id: id,
+    requestId: requestId,
+    senderRole: senderRole,
+    mine: mine,
+    body: body,
+    attachmentFileId: attachmentFileId,
+    createdAt: createdAt,
+    editedAt: editedAt,
+    deleted: deleted,
+    seen: true,
+  );
 
   factory ChatMessage.fromJson(Json j) => ChatMessage(
     id: _int(j['id']),
@@ -1183,7 +1214,50 @@ class ChatMessage {
     body: _str(j['body']),
     attachmentFileId: _intN(j['attachmentFileId']),
     createdAt: _dtReq(j['createdAt']),
+    editedAt: _dt(j['editedAt']),
+    deleted: j['deleted'] == true,
+    seen: j['seen'] == true,
   );
+}
+
+/// One row of the chat inbox.
+class ChatSummary {
+  const ChatSummary({required this.request, this.lastMessage, required this.unread, required this.writable, required this.side});
+
+  final RequestView request;
+  final ChatMessage? lastMessage;
+  final int unread;
+  final bool writable;
+
+  /// Which side of the request I am on (CANDIDATE or REFERRER).
+  final ActorType side;
+
+  factory ChatSummary.fromJson(Json j) => ChatSummary(
+    request: RequestView.fromJson(j['request'] as Json),
+    lastMessage: j['lastMessage'] == null ? null : ChatMessage.fromJson(j['lastMessage'] as Json),
+    unread: _int(j['unread']),
+    writable: j['writable'] == true,
+    side: _enum(ActorType.values, j['side'], ActorType.candidate),
+  );
+}
+
+/// The other party read my messages up to [lastReadId].
+class ReadReceipt {
+  const ReadReceipt(this.requestId, this.lastReadId);
+
+  final int requestId, lastReadId;
+
+  factory ReadReceipt.fromJson(Json j) => ReadReceipt(_int(j['requestId']), _int(j['lastReadId']));
+}
+
+/// The other party is typing.
+class TypingSignal {
+  const TypingSignal(this.requestId, this.role);
+
+  final int requestId;
+  final ActorType role;
+
+  factory TypingSignal.fromJson(Json j) => TypingSignal(_int(j['requestId']), _enum(ActorType.values, j['role'], ActorType.system));
 }
 
 class Proof {
@@ -1361,4 +1435,16 @@ class Rating {
 
   factory Rating.fromJson(Json j) =>
       Rating(requestId: _int(j['requestId']), stars: _int(j['stars']), comment: _str(j['comment']), createdAt: _dt(j['createdAt']));
+}
+
+/// How a skill relates to others, for "Includes …" and "Also try" under a skill search.
+class SkillGraph {
+  const SkillGraph({this.broader = const [], this.narrower = const [], this.related = const []});
+
+  final List<String> broader, narrower, related;
+
+  static List<String> _names(Object? v) => [for (final x in (v as List? ?? const [])) if (x is Map) '${x['name'] ?? ''}'];
+
+  factory SkillGraph.fromJson(Json j) =>
+      SkillGraph(broader: _names(j['broader']), narrower: _names(j['narrower']), related: _names(j['related']));
 }

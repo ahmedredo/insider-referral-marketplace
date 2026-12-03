@@ -17,6 +17,7 @@ import '../candidate/cv_links.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'payment_card.dart';
+import 'request_extras.dart';
 import 'request_providers.dart';
 
 /// Loads a request; a referrer opening a REQUESTED one moves it to UNDER_REVIEW (the candidate sees it's being looked at).
@@ -166,6 +167,13 @@ class _DetailState extends ConsumerState<_Detail> {
     }
   }
 
+  Future<void> _report(I18n t) async {
+    final sent = await showReportSheet(context, requestId: r.id, asReferrer: _isReferrer);
+    if (!sent) return;
+    if (mounted) showToast(context, t.t('report.sent'));
+    await ref.read(requestDetailProvider(r.id).notifier).reload();
+  }
+
   Future<void> _confirmThen(
     I18n t, {
     required String title,
@@ -308,8 +316,28 @@ class _DetailState extends ConsumerState<_Detail> {
             const SizedBox(height: 12),
             Text(t.t('chat.opensOnReview'), style: theme.textTheme.bodySmall),
           ],
+          // after acceptance (the payout mode is locked then): proofs, the rating once it ended, "Report a problem"
+          if (r.payoutMode != null) ...[
+            const SizedBox(height: 16),
+            ProofsCard(requestId: r.id, status: r.status),
+          ],
+          if (ratingStage.contains(r.status)) ...[
+            const SizedBox(height: 16),
+            RatingCard(requestId: r.id, asReferrer: _isReferrer),
+          ],
           const SizedBox(height: 16),
           _Timeline(history),
+          if (r.payoutMode != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => _report(t),
+                icon: const Icon(Icons.flag_outlined),
+                label: Text(t.t('report.button')),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -399,7 +427,23 @@ class _PartyCardState extends ConsumerState<_PartyCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (widget.isReferrer && c != null) ...[
-              Text('${t.t('req.candidate')}: ${c.fullName}', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              Row(
+                children: [
+                  FileAvatar(
+                    fileId: c.photoFileId,
+                    size: 52,
+                    label: c.fullName,
+                    fallback: Text(c.fullName.isEmpty ? '?' : c.fullName.characters.first, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '${t.t('req.candidate')}: ${c.fullName}',
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -556,12 +600,19 @@ class _RejectSheetState extends ConsumerState<_RejectSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(t.t('req.rejectTitle'), style: theme.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(t.t('req.rejectIntro'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final reason in RejectionReason.values)
+                for (final reason in const [
+                  RejectionReason.roleNotApplicable,
+                  RejectionReason.cvNotMatch,
+                  RejectionReason.cvNeedsImprovement,
+                  RejectionReason.other,
+                ])
                   ChoiceChip(
                     label: Text(t.t('reason.${reason.wire}')),
                     selected: reason == _reason,
@@ -569,6 +620,8 @@ class _RejectSheetState extends ConsumerState<_RejectSheet> {
                   ),
               ],
             ),
+            const SizedBox(height: 8),
+            Text(t.t('reasonHint.${_reason.wire}'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 16),
             TextField(
               controller: _feedback,
@@ -578,11 +631,12 @@ class _RejectSheetState extends ConsumerState<_RejectSheet> {
               textDirection: _feedback.text.isEmpty ? null : textDirOf(_feedback.text),
               decoration: InputDecoration(
                 labelText: '${t.t('req.feedback')}${_needsFeedback ? '' : ' (${t.t('common.optional')})'}',
-                helperText: _needsFeedback ? t.t('err.FEEDBACK_REQUIRED') : null,
+                hintText: t.t('req.feedbackPlaceholder'),
+                helperText: t.t('req.feedbackHint'),
+                helperMaxLines: 3,
                 alignLabelWithHint: true,
               ),
             ),
-            Text(t.t('m.req.rejectNote'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 16),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),

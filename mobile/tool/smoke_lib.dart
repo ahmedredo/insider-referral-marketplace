@@ -63,8 +63,13 @@ class Smoke {
       ),
     );
     await approve(t.user.id);
-    return Api(client(t.accessToken));
+    final api = Api(client(t.accessToken));
+    tokenOf[api] = t.accessToken;
+    return api;
   }
+
+  /// The access token behind each user's Api (for the WebSocket check; never printed).
+  final tokenOf = Expando<String>();
 
   /// The dev admin approves the account (what our team does after reviewing a new sign-up).
   Future<void> approve(int userId) async => (await admin()).post<dynamic>('/api/v1/admin/users/$userId/approve');

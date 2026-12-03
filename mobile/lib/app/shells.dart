@@ -7,6 +7,7 @@ import '../core/auth/session.dart';
 import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/account_banner.dart';
+import '../features/chat/chat_inbox_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 
 /// One app for everyone — like the website, nothing to switch. The branches are always:
@@ -17,6 +18,7 @@ class AppShell extends ConsumerWidget {
 
   final StatefulNavigationShell shell;
 
+  static const requestsTab = 1;
   static const posts = 2;
   static const alerts = 3;
 
@@ -35,8 +37,12 @@ class AppShell extends ConsumerWidget {
     ];
     final selected = all.indexWhere((d) => d.$1 == shell.currentIndex);
     final unread = me == null ? 0 : ref.watch(unreadCountProvider).valueOrNull ?? 0;
+    final chats = me == null ? 0 : ref.watch(chatUnreadProvider).valueOrNull ?? 0;
     Widget icon(int branch, IconData data) => branch == alerts && unread > 0
         ? Badge(label: Text(unread > 99 ? '99+' : '$unread'), child: Icon(data, semanticLabel: t.t('m.notif.unreadCount', {'n': unread})))
+        // unread chat messages: a dot on Requests (the inbox button there shows the count)
+        : branch == requestsTab && chats > 0
+        ? Badge(child: Icon(data, semanticLabel: t.t('inbox.unread', {'n': chats})))
         : Icon(data);
     return Scaffold(
       // the account review and the open sign-up steps show above every tab, like the website's banner
@@ -60,7 +66,9 @@ class AppShell extends ConsumerWidget {
             final branch = all[i].$1;
             // fresh list and badge every time the alerts tab is opened
             if (branch == alerts) ref.invalidate(notificationsProvider);
-            ref.invalidate(unreadCountProvider);
+            ref
+              ..invalidate(unreadCountProvider)
+              ..invalidate(chatUnreadProvider);
             shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
           },
           destinations: [

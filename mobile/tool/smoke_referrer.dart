@@ -2,6 +2,7 @@
 // offers, profile, commissions) against a running dev backend.
 //
 //   cd mobile && dart run tool/smoke_referrer.dart [http://localhost:8090]
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,8 @@ import 'package:dio/dio.dart';
 import 'package:insider_referral/core/api/api.dart';
 import 'package:insider_referral/core/api/api_error.dart';
 import 'package:insider_referral/core/api/models.dart';
+import 'package:insider_referral/core/config.dart';
+import 'package:insider_referral/core/stomp.dart';
 
 import 'smoke_lib.dart';
 
@@ -182,6 +185,47 @@ Future<void> main(List<String> args) async {
   s.check((await c1.listOffers(opp2.id)).single.referrer.photoFileId == pic.id, 'anonymous card shows the nickname picture');
   s.check((await c1.fileDownloadUrl(pic.id)).url.isNotEmpty, 'job seekers can open it (signed URL)');
 
+  // chat, live over the WebSocket like the app: messages, typing, read receipts, edit, delete, inbox
+  final liveA = await _Live.open(s.base, s.tokenOf[a]!);
+  final liveC = await _Live.open(s.base, s.tokenOf[c1]!);
+  s.check(true, 'both sides connect to the live socket (STOMP, no browser origin)');
+  final hello = await c1.sendChat(r1.id, body: 'Hello, thanks for referring me');
+  final got = await liveA.next('chat', (m) => m['id'] == hello.id);
+  s.check(got['mine'] == false && got['body'] == 'Hello, thanks for referring me', 'the referrer gets the message live');
+  liveA.send(stompFrame('SEND', {'destination': '/app/chat/${r1.id}/typing', 'content-type': 'application/json'}, '{}'));
+  final typing = await liveC.next('typing', (m) => m['requestId'] == r1.id);
+  s.check(typing['role'] == 'REFERRER', 'the job seeker sees "referrer is typing"');
+  s.check(await a.chatUnreadCount() >= 1, 'unread chat count for the referrer');
+  final inboxA = await a.listChats();
+  s.check(inboxA.any((x) => x.request.id == r1.id && x.unread >= 1 && x.lastMessage?.id == hello.id), 'the inbox lists the chat with its unread count');
+  await a.markChatRead(r1.id, hello.id);
+  final receipt = await liveC.next('read', (m) => m['requestId'] == r1.id);
+  s.check(receipt['lastReadId'] == hello.id, 'the job seeker gets the read receipt live');
+  s.check((await c1.listChat(r1.id)).firstWhere((m) => m.id == hello.id).seen, 'my message shows as seen');
+  final editedMsg = await c1.editChat(r1.id, hello.id, 'Hello, thank you for referring me');
+  s.check(editedMsg.editedAt != null && editedMsg.body == 'Hello, thank you for referring me', 'edit my message');
+  s.check((await liveA.next('chat', (m) => m['id'] == hello.id && m['editedAt'] != null))['body'] == editedMsg.body, 'the edit arrives live');
+  final attachment = await a.uploadFile(
+    FilePurpose.chatAttachment,
+    MultipartFile.fromBytes(_png, filename: 'note.png', contentType: DioMediaType.parse('image/png')),
+  );
+  final withFile = await a.sendChat(r1.id, attachmentFileId: attachment.id);
+  s.check(withFile.attachmentFileId == attachment.id, 'send an attachment');
+  s.check((await c1.fileDownloadUrl(attachment.id)).url.isNotEmpty, 'the other side can open the attachment');
+  final gone = await c1.deleteChat(r1.id, hello.id);
+  s.check(gone.deleted, 'delete my message');
+  await liveA.close();
+  await liveC.close();
+
+  // proofs from the job seeker, the skill hint, the company's industry
+  final invite = await c1.uploadFile(FilePurpose.proof, MultipartFile.fromBytes(_png, filename: 'invite.png', contentType: DioMediaType.parse('image/png')));
+  s.check((await c1.addProof(r1.id, ProofType.interview, invite.id)).type == ProofType.interview, 'job seeker adds an interview proof');
+  s.check((await a.listProofs(r1.id)).length >= 2, 'both proofs are listed for the referrer');
+  final graph = await a.skillGraph('Java');
+  s.check(graph.narrower.length + graph.related.length + graph.broader.length >= 0, 'skill graph answers (${graph.narrower.length} narrower, ${graph.related.length} related)');
+  final companyId = (await a.getReferrerProfile()).companyId!;
+  s.check((await a.getCompany(companyId)).id == companyId, 'company details (its industry fills the post form)');
+
   // payment: the job seeker confirms the interview, pays, the referrer confirms
   s.check((await a.myCommissions()).isEmpty, 'no commissions yet');
   await s.expectStatus(() => c1.getPayment(r1.id), 404, 'no payment before the interview is confirmed');
@@ -210,5 +254,78 @@ Future<void> main(List<String> args) async {
   await c1.markAllNotificationsRead();
   s.check(await c1.unreadCount() == 0, 'mark all read -> 0 unread');
 
+  // report a problem and the rating, once it ended
+  final report = await c1.createReport(r1.id, ReportReason.other, 'Smoke test report, please ignore');
+  s.check(report.status == ReportStatus.open, 'job seeker reports a problem');
+  final ended = (await c1.getRequest(r1.id)).status;
+  if (ended == RequestStatus.completed || ended == RequestStatus.notSelected) {
+    await s.expectStatus(() => c1.myRating(r1.id), 404, 'no rating yet');
+    s.check((await c1.rate(r1.id, 5, comment: 'Quick and kind')).stars == 5, 'job seeker rates the referrer');
+    s.check((await c1.myRating(r1.id)).stars == 5, 'the rating is saved');
+    s.check((await a.rate(r1.id, 4)).stars == 4, 'referrer rates the job seeker');
+  } else {
+    stdout.writeln('      (request is ${ended.wire}: rating needs COMPLETED or NOT_SELECTED, skipped)');
+  }
+
   s.done();
+}
+
+/// A raw STOMP session over the WebSocket, the way the app's Realtime client talks to the server.
+class _Live {
+  _Live._(this._ws);
+
+  final WebSocket _ws;
+  final _frames = <StompFrame>[];
+
+  static Future<_Live> open(String base, String token) async {
+    final ws = await WebSocket.connect(AppConfig.wsUrlFor(base));
+    final live = _Live._(ws);
+    final connected = Completer<void>();
+    ws.listen((data) {
+      for (final raw in '$data'.split('\u0000')) {
+        final f = parseStompFrame(raw);
+        if (f == null) continue;
+        if (f.command == 'CONNECTED' && !connected.isCompleted) {
+          connected.complete();
+        } else if (f.command == 'ERROR' && !connected.isCompleted) {
+          connected.completeError(StateError('STOMP ERROR: ${f.headers['message']}'));
+        } else {
+          live._frames.add(f);
+        }
+      }
+    });
+    ws.add(stompFrame('CONNECT', {'accept-version': '1.2', 'host': Uri.parse(base).host, 'heart-beat': '0,0', 'Authorization': 'Bearer $token'}));
+    await connected.future.timeout(const Duration(seconds: 5));
+    for (final (id, dest) in const [
+      ('chat', '/user/queue/chat'),
+      ('notif', '/user/queue/notifications'),
+      ('read', '/user/queue/chat-read'),
+      ('typing', '/user/queue/chat-typing'),
+    ]) {
+      ws.add(stompFrame('SUBSCRIBE', {'id': id, 'destination': dest}));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300)); // let the subscriptions register
+    return live;
+  }
+
+  void send(String frame) => _ws.add(frame);
+
+  /// The first message on [subscription] matching [where], waiting up to 5 seconds.
+  Future<Map<String, dynamic>> next(String subscription, bool Function(Map<String, dynamic>) where) async {
+    final until = DateTime.now().add(const Duration(seconds: 5));
+    while (DateTime.now().isBefore(until)) {
+      for (final f in _frames) {
+        if (f.command != 'MESSAGE' || f.headers['subscription'] != subscription) continue;
+        final body = (jsonDecode(f.body) as Map).cast<String, dynamic>();
+        if (where(body)) {
+          _frames.remove(f);
+          return body;
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    throw TimeoutException('no $subscription message');
+  }
+
+  Future<void> close() => _ws.close();
 }

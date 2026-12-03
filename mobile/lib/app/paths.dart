@@ -46,6 +46,9 @@ abstract final class Paths {
   static String request(int id) => '/requests/$id';
   static String requestChat(int id) => '/requests/$id/chat';
 
+  /// All chats (the website's /chats inbox).
+  static const chats = '/chats';
+
   /// Screens reachable without an account.
   static const guest = {onboarding, login, register, forgotPassword, resetPassword, verifyEmail};
 

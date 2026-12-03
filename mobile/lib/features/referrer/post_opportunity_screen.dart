@@ -63,6 +63,24 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
   Object? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _prefillIndustry();
+  }
+
+  /// The company's usual industry (set by our team or by earlier posts), like the website; only while none is picked.
+  Future<void> _prefillIndustry() async {
+    try {
+      final p = await ref.read(referrerProfileProvider.future);
+      if (p.companyId == null) return;
+      final c = await ref.read(apiProvider).getCompany(p.companyId!);
+      if (mounted && _industry == null && c.industry != null) setState(() => _industry = c.industry!.code);
+    } catch (_) {
+      // optional: the referrer picks it themselves
+    }
+  }
+
+  @override
   void dispose() {
     for (final c in [_title, _link, _jobId, _location, _description, _price, _capacity]) {
       c.dispose();

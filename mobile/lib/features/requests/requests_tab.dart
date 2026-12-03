@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
+import '../chat/chat_inbox_screen.dart';
 import '../common/brand.dart';
 import '../referrer/incoming_requests_screen.dart';
 import '../referrer/verified_gate.dart';
@@ -25,10 +26,10 @@ class RequestsTab extends ConsumerWidget {
     final seeks = me?.holds(Role.candidate) ?? true;
 
     if (!refers) {
-      return Scaffold(appBar: brandAppBar(title: t.t('m.nav.requests')), body: const MyRequestsBody());
+      return Scaffold(appBar: brandAppBar(title: t.t('m.nav.requests'), actions: const [ChatInboxButton()]), body: const MyRequestsBody());
     }
     if (!seeks) {
-      return Scaffold(appBar: brandAppBar(title: t.t('m.nav.requests')), body: const VerifiedGate(child: IncomingRequestsBody()));
+      return Scaffold(appBar: brandAppBar(title: t.t('m.nav.requests'), actions: const [ChatInboxButton()]), body: const VerifiedGate(child: IncomingRequestsBody()));
     }
     return DefaultTabController(
       length: 2,
@@ -36,6 +37,7 @@ class RequestsTab extends ConsumerWidget {
       child: Scaffold(
         appBar: brandAppBar(
           title: t.t('m.nav.requests'),
+          actions: const [ChatInboxButton()],
           bottom: TabBar(
             tabs: [
               Tab(text: t.t('m.req.toReview')),

@@ -870,7 +870,6 @@
  "m.logout.text": "You'll be logged out on all your devices and won't get notifications until you log in again.",
  "m.common.retry": "Try again",
  "m.common.offline": "You're offline — showing what we saved last.",
- "m.common.soon": "This screen is coming soon.",
  "m.common.copy": "Copy",
  "m.common.copied": "Copied",
  "m.common.refresh": "Refresh",
@@ -982,5 +981,9 @@
  "m.auth.hidePassword": "Hide password",
  "m.ref.choosePhoto": "Choose",
  "m.notif.unread": "Unread",
- "m.notif.unreadCount": "{n} unread"
+ "m.notif.unreadCount": "{n} unread",
+ "m.chat.placeholder": "Write a message…",
+ "m.chat.deleteQuestion": "The other person will see that a message was deleted.",
+ "m.cand.photoHint": "Referrers see it on your requests.",
+ "m.rate.stars": "{n} of 5 stars"
 }

@@ -4,29 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/preferences.dart';
 import 'settings_screen.dart';
 import 'widgets.dart';
-import 'brand.dart';
-
-/// Stand-in for screens built in later steps.
-class ComingSoonScreen extends ConsumerWidget {
-  const ComingSoonScreen({super.key, required this.titleKey, this.showSettings = false, this.inShell = false});
-
-  final String titleKey;
-  final bool showSettings;
-
-  /// Tabs inside a bottom-nav shell have no back button.
-  final bool inShell;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    return Scaffold(
-      appBar: inShell
-          ? brandAppBar(title: t.t(titleKey), settings: showSettings)
-          : AppBar(title: Text(t.t(titleKey))),
-      body: MessageView(icon: Icons.construction_outlined, text: t.t('m.common.soon')),
-    );
-  }
-}
 
 /// Admin accounts are web-only.
 class WebOnlyScreen extends ConsumerWidget {

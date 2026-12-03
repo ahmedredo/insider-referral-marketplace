@@ -349,3 +349,36 @@ class FileAvatar extends ConsumerWidget {
     );
   }
 }
+
+/// A picture with its title and hint, and a "Choose" button (profile photos).
+class PhotoPickerRow extends ConsumerWidget {
+  const PhotoPickerRow({super.key, required this.fileId, required this.title, required this.hint, required this.busy, required this.onPick, this.fallback});
+
+  final int? fileId;
+  final String title, hint;
+  final bool busy;
+  final VoidCallback onPick;
+  final Widget? fallback;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        FileAvatar(fileId: fileId, size: 56, fallback: fallback, label: title),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              Text(hint, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+        TextButton(onPressed: busy ? null : onPick, child: Text(t.t('m.ref.choosePhoto'))),
+      ],
+    );
+  }
+}

@@ -161,6 +161,15 @@ class OpportunityFeed extends AsyncNotifier<Feed<Opportunity>> {
 final opportunityFeedProvider = AsyncNotifierProvider<OpportunityFeed, Feed<Opportunity>>(OpportunityFeed.new);
 
 /// Approved companies for the filter and the alerts editor (rarely changes; kept while the app runs).
+/// Broader / narrower / related skills of the skill being searched (the hint under the filters); null without one.
+final skillGraphProvider = FutureProvider.autoDispose.family<SkillGraph?, String>((ref, name) async {
+  try {
+    return await ref.watch(apiProvider).skillGraph(name);
+  } catch (_) {
+    return null;
+  }
+});
+
 final companiesProvider = FutureProvider<List<Company>>((ref) => ref.watch(apiProvider).searchCompanies());
 
 final opportunityProvider = FutureProvider.autoDispose.family<Opportunity, int>((ref, id) => ref.watch(apiProvider).getOpportunity(id));

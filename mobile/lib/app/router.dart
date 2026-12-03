@@ -6,6 +6,8 @@ import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/preferences.dart';
 import '../features/auth/account_screens.dart';
+import '../features/chat/chat_inbox_screen.dart';
+import '../features/chat/chat_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/onboarding_screen.dart';
 import '../features/auth/register_screen.dart';
@@ -128,10 +130,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'chat',
-            builder: (_, _) => const ComingSoonScreen(titleKey: 'chat.title'),
+            builder: (_, s) => ChatScreen(requestId: _id(s)!),
           ),
         ],
       ),
+      GoRoute(path: Paths.chats, builder: (_, _) => const ChatInboxScreen()),
       GoRoute(path: Paths.referrerVerification, builder: (_, _) => const VerificationScreen()),
       GoRoute(path: Paths.referrerProfile, builder: (_, _) => const ReferrerProfileScreen()),
       GoRoute(path: Paths.referrerPost, builder: (_, _) => const PostOpportunityScreen()),

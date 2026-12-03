@@ -82,6 +82,8 @@ class Backend {
   ];
   final created = <Map<dynamic, dynamic>>[];
   final uploads = <FormData>[];
+  final profileUpdates = <Map<dynamic, dynamic>>[];
+  int? photoFileId;
   List<Object?> interests = [];
 
   /// Extra fields for opportunity 7 (internal, employmentType, applicationDeadline, deadlinePassed…).
@@ -122,7 +124,12 @@ class Backend {
         return (200, {'balance': points, 'dailyAllowance': 10, 'nextResetAt': '2026-11-30T22:00:00Z'});
       }
       if (p.endsWith('/candidate/profile') && o.method == 'GET') {
-        return (200, {'userId': 1, 'fullName': 'Sara', 'cvs': cvs, 'pointsBalance': points});
+        return (200, {'userId': 1, 'fullName': 'Sara', 'photoFileId': photoFileId, 'cvs': cvs, 'pointsBalance': points});
+      }
+      if (p.endsWith('/candidate/profile') && o.method == 'PUT') {
+        profileUpdates.add(o.data as Map);
+        photoFileId = (o.data as Map)['photoFileId'] as int? ?? photoFileId;
+        return (200, {'userId': 1, 'fullName': 'Sara', 'photoFileId': photoFileId, 'cvs': cvs, 'pointsBalance': points});
       }
       if (p.endsWith('/candidate/cvs') && o.method == 'POST') {
         final body = o.data as Map;
@@ -297,6 +304,22 @@ void main() {
     await tester.tap(find.widgetWithText(RequestCard, 'Engineer 3'));
     await tester.pumpAndSettle();
     expect(path(c), '/requests/3');
+  });
+
+  testWidgets('profile: choose my photo (uploaded as PHOTO, saved on the profile)', (tester) async {
+    final b = Backend();
+    final picker = FakePicker()..next = const PickedFile(name: 'me.jpg', size: 2048, bytes: [255, 216, 255, 0]);
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(), overrides: [filePickingProvider.overrideWithValue(picker)]);
+    c.read(routerProvider).go('/candidate/profile');
+    await tester.pumpAndSettle();
+
+    final row = find.ancestor(of: find.text(en.t('cand.photo')), matching: find.byType(Row)).first;
+    await tester.tap(find.descendant(of: row, matching: find.text(en.t('m.ref.choosePhoto'))));
+    await tester.pumpAndSettle();
+
+    expect(b.uploads.single.files.single.value.contentType.toString(), 'image/jpeg');
+    expect(b.profileUpdates.single, {'photoFileId': 51}, reason: 'only the photo changes');
+    expect(find.text(en.t('ref.photoSaved')), findsOneWidget);
   });
 
   testWidgets('profile: points ring, My CVs links (add), interests saved on change', (tester) async {

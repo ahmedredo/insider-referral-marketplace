@@ -105,15 +105,25 @@ class _JobCard extends ConsumerWidget {
             ),
             if (o.specialization != null || o.industry != null) ...[
               const SizedBox(height: 6),
-              Text(
-                [
-                  if (o.field != null && o.specialization != null)
-                    '${o.field!.name} › ${o.specialization!.name}'
-                  else
-                    ?o.specialization?.name,
-                  ?o.industry?.name,
-                ].join(' · '),
-                style: theme.textTheme.bodySmall,
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  // the profession opens more jobs like this one, like the website's badge
+                  if (o.specialization != null)
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: t.t('tx.moreLikeThis'),
+                      label: Text(o.field != null ? '${o.field!.name} › ${o.specialization!.name}' : o.specialization!.name),
+                      onPressed: () {
+                        ref
+                            .read(opportunityFilterProvider.notifier)
+                            .set(OpportunityFilter(profession: Profession(field: o.field?.code, specialization: o.specialization!.code)));
+                        context.go(Paths.opportunities);
+                      },
+                    ),
+                  if (o.industry != null) Text(o.industry!.name, style: theme.textTheme.bodySmall),
+                ],
               ),
             ],
             const SizedBox(height: 12),
@@ -203,15 +213,14 @@ class ReferrerOfferCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  child: r.anonymous
-                      ? Icon(Icons.person_outline, color: theme.colorScheme.onPrimaryContainer, semanticLabel: t.t('opp.anonymous'))
-                      : Text(
-                          label.isEmpty ? '?' : label.characters.first,
-                          style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onPrimaryContainer),
-                        ),
+                // the real photo, or the nickname picture for anonymous referrers (the server sends the right one)
+                FileAvatar(
+                  fileId: referrerPhotoId(r),
+                  size: 44,
+                  label: label,
+                  fallback: r.anonymous
+                      ? Icon(Icons.person_outline, semanticLabel: t.t('opp.anonymous'))
+                      : Text(label.isEmpty ? '?' : label.characters.first, style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

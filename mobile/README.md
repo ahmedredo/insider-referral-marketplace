@@ -17,7 +17,9 @@ flutter run                 # Android emulator -> http://10.0.2.2:8090, iOS simu
 flutter run --dart-define=API_BASE=https://staging.example.com   # any other backend
 ```
 
-The WebSocket URL is derived from `API_BASE` (`http` → `ws`, `https` → `wss`, path `/ws`).
+The WebSocket URL is derived from `API_BASE` (`http` → `ws`, `https` → `wss`, path `/ws`). While signed in the app keeps
+one STOMP connection there, like the website (`lib/core/realtime.dart`): chat messages, edits, deletes, read receipts,
+"typing…" and new notifications arrive live; screens also refresh now and then, so nothing depends on it.
 Debug Android builds allow plain HTTP only to `10.0.2.2`, `localhost` and `127.0.0.1`
 (`android/app/src/debug/res/xml/network_security_config.xml`); release builds are HTTPS-only.
 
@@ -29,7 +31,7 @@ flutter test
 # the app's Api class against a running dev backend (the dev admin approves the new accounts and work checks)
 dart run tool/smoke_auth.dart http://localhost:8090        # sign-up, tokens, password, LinkedIn code, review, work check
 dart run tool/smoke_candidate.dart http://localhost:8090   # taxonomy, skills, filters, offers, CV links, request, job alerts
-dart run tool/smoke_referrer.dart http://localhost:8090    # post, dedup + join, review, offers (withdraw / clear), profile
+dart run tool/smoke_referrer.dart http://localhost:8090    # post, dedup + join, review, offers, profile, live chat, proofs, payment, report, rating
 ```
 
 Login is rate limited (10 per email per 15 minutes); the scripts log in as the dev admin once per run.
@@ -65,6 +67,16 @@ assets/i18n/    en.json is generated; edit en.mobile.json for app-only strings
   (`/forgot-password`, `/reset-password?token=…`, `/verify-email?token=…`, `/account/password`).
   The links in the emails point to the website (`WEB_BASE_URL`). With app links / universal links set up for that
   domain they open these screens in the app: see [app_links/README.md](app_links/README.md).
+
+## Same as the website
+
+Everything a job seeker or referrer can do on the website is in the app (admin stays web-only): jobs and filters
+(with the related-skills hint), requests and their whole flow, chat (inbox, live messages, attachments, seen,
+typing, edit within 15 minutes, delete), proofs, payment, "Report a problem", ratings, notifications, profiles
+with photos, verification, posts, offers and commissions.
+
+Only in the app: `POST /devices` / `DELETE /devices/{token}` (push-notification tokens). The `Api` class has them,
+but push isn't wired yet (no Firebase / APNs setup), so nothing calls them.
 
 ## API gaps found while building the app
 

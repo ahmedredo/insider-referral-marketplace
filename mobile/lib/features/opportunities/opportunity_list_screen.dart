@@ -10,6 +10,7 @@ import '../../core/catalog.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../common/sheets.dart';
+import '../../core/theme/app_theme.dart';
 import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
 import 'opportunity_badges.dart';
@@ -251,6 +252,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
               ],
             ),
           ),
+          if (f.skill != null) _SkillHint(f.skill!, onPick: (s) => _set(f.copyWith(skill: () => s))),
           Expanded(
             child: feed.when(
               skipLoadingOnRefresh: true,
@@ -374,6 +376,41 @@ class OpportunityCard extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Under a skill search, like the website: "Includes Spring Boot, Hibernate…" and "Also try:" with related skills.
+class _SkillHint extends ConsumerWidget {
+  const _SkillHint(this.skill, {required this.onPick});
+
+  final String skill;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final g = ref.watch(skillGraphProvider(skill)).valueOrNull;
+    if (g == null) return const SizedBox.shrink();
+    final others = [...g.broader, ...g.related].take(6).toList();
+    if (g.narrower.isEmpty && others.isEmpty) return const SizedBox.shrink();
+    final muted = Theme.of(context).textTheme.bodySmall?.copyWith(color: context.colors.muted);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 4),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (g.narrower.isNotEmpty)
+            Text(t.t('skills.includes', {'list': '${g.narrower.take(5).join(', ')}${g.narrower.length > 5 ? ' …' : ''}'}), style: muted),
+          if (others.isNotEmpty) ...[
+            Text(t.t('skills.alsoTry'), style: muted),
+            for (final s in others)
+              ActionChip(label: Text(s), visualDensity: VisualDensity.compact, onPressed: () => onPick(s)),
+          ],
+        ],
       ),
     );
   }

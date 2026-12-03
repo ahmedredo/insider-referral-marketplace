@@ -8,6 +8,7 @@ import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
+import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
@@ -98,7 +99,7 @@ class _NameCard extends ConsumerStatefulWidget {
 
 class _NameCardState extends ConsumerState<_NameCard> {
   late final _name = TextEditingController(text: widget.p.fullName);
-  bool _busy = false;
+  bool _busy = false, _photoBusy = false;
 
   @override
   void initState() {
@@ -110,6 +111,25 @@ class _NameCardState extends ConsumerState<_NameCard> {
   void dispose() {
     _name.dispose();
     super.dispose();
+  }
+
+  Future<void> _uploadPhoto() async {
+    final t = ref.read(i18nProvider);
+    final file = await ref.read(filePickingProvider).pickPhoto();
+    if (file == null) return;
+    setState(() => _photoBusy = true);
+    try {
+      final api = ref.read(apiProvider);
+      final f = await uploadPhoto(api, file);
+      await api.updateCandidateProfile(photoFileId: f.id);
+      hapticSuccess();
+      ref.invalidate(candidateProfileProvider);
+      if (mounted) showToast(context, t.t('ref.photoSaved'));
+    } catch (e) {
+      if (mounted) showToast(context, t.error(e));
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
   }
 
   Future<void> _save() async {
@@ -138,9 +158,18 @@ class _NameCardState extends ConsumerState<_NameCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            PhotoPickerRow(
+              fileId: widget.p.photoFileId,
+              title: t.t('cand.photo'),
+              hint: t.t('m.cand.photoHint'),
+              busy: _photoBusy,
+              onPick: _uploadPhoto,
+              fallback: Text(widget.p.fullName.isEmpty ? '?' : widget.p.fullName.characters.first.toUpperCase()),
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _name,
-              decoration: InputDecoration(labelText: t.t('auth.fullName')),
+              decoration: InputDecoration(labelText: t.t('auth.fullName'), helperText: t.t('cand.realNameHint')),
             ),
             if (changed) ...[
               const SizedBox(height: 8),
