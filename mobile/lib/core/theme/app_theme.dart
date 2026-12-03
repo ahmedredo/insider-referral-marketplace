@@ -112,11 +112,90 @@ class AppColors extends ThemeExtension<AppColors> {
     Tone.muted => (muted, surface2),
   };
 
-  @override
-  AppColors copyWith() => this;
+  /// Referring mode: the same tokens with an indigo accent instead of teal, so the two modes never look alike.
+  static final referLight = light.copyWith(
+    brand: const Color(0xFF4F46E5),
+    brandHover: const Color(0xFF4338CA),
+    brandInk: const Color(0xFFFFFFFF),
+    brandSoft: const Color(0xFFECEBFD),
+    brandSoftInk: const Color(0xFF3730A3),
+    bubbleMine: const Color(0xFFE4E2FB),
+  );
+
+  static final referDark = dark.copyWith(
+    brand: const Color(0xFF8B85FF),
+    brandHover: const Color(0xFFA5A0FF),
+    brandInk: const Color(0xFF120F3A),
+    brandSoft: const Color(0x248B85FF), // .14
+    brandSoftInk: const Color(0xFFB9B5FF),
+    bubbleMine: const Color(0xFF27244A),
+  );
 
   @override
-  AppColors lerp(ThemeExtension<AppColors>? other, double t) => t < .5 ? this : (other as AppColors? ?? this);
+  AppColors copyWith({Color? brand, Color? brandHover, Color? brandInk, Color? brandSoft, Color? brandSoftInk, Color? bubbleMine}) =>
+      AppColors(
+        bg: bg,
+        surface: surface,
+        surface2: surface2,
+        surface3: surface3,
+        text: text,
+        muted: muted,
+        faint: faint,
+        line: line,
+        lineStrong: lineStrong,
+        brand: brand ?? this.brand,
+        brandHover: brandHover ?? this.brandHover,
+        brandInk: brandInk ?? this.brandInk,
+        brandSoft: brandSoft ?? this.brandSoft,
+        brandSoftInk: brandSoftInk ?? this.brandSoftInk,
+        good: good,
+        goodSoft: goodSoft,
+        bad: bad,
+        badSoft: badSoft,
+        info: info,
+        infoSoft: infoSoft,
+        warn: warn,
+        warnSoft: warnSoft,
+        star: star,
+        bubble: bubble,
+        bubbleMine: bubbleMine ?? this.bubbleMine,
+        bubblePlatform: bubblePlatform,
+      );
+
+  /// Colours glide between themes (light/dark, and the accent when the mode changes).
+  @override
+  AppColors lerp(ThemeExtension<AppColors>? other, double t) {
+    if (other is! AppColors) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppColors(
+      bg: l(bg, other.bg),
+      surface: l(surface, other.surface),
+      surface2: l(surface2, other.surface2),
+      surface3: l(surface3, other.surface3),
+      text: l(text, other.text),
+      muted: l(muted, other.muted),
+      faint: l(faint, other.faint),
+      line: l(line, other.line),
+      lineStrong: l(lineStrong, other.lineStrong),
+      brand: l(brand, other.brand),
+      brandHover: l(brandHover, other.brandHover),
+      brandInk: l(brandInk, other.brandInk),
+      brandSoft: l(brandSoft, other.brandSoft),
+      brandSoftInk: l(brandSoftInk, other.brandSoftInk),
+      good: l(good, other.good),
+      goodSoft: l(goodSoft, other.goodSoft),
+      bad: l(bad, other.bad),
+      badSoft: l(badSoft, other.badSoft),
+      info: l(info, other.info),
+      infoSoft: l(infoSoft, other.infoSoft),
+      warn: l(warn, other.warn),
+      warnSoft: l(warnSoft, other.warnSoft),
+      star: l(star, other.star),
+      bubble: l(bubble, other.bubble),
+      bubbleMine: l(bubbleMine, other.bubbleMine),
+      bubblePlatform: l(bubblePlatform, other.bubblePlatform),
+    );
+  }
 }
 
 extension AppColorsX on BuildContext {
@@ -131,9 +210,10 @@ abstract final class AppRadius {
 }
 
 /// Material 3 theme built from the web tokens. Inter, like the website. [fonts] is off in tests (no network).
-ThemeData buildTheme(Brightness brightness, {bool fonts = true}) {
+/// [referring]: the referring mode's indigo accent instead of teal.
+ThemeData buildTheme(Brightness brightness, {bool fonts = true, bool referring = false}) {
   final dark = brightness == Brightness.dark;
-  final c = dark ? AppColors.dark : AppColors.light;
+  final c = referring ? (dark ? AppColors.referDark : AppColors.referLight) : (dark ? AppColors.dark : AppColors.light);
 
   final scheme = ColorScheme(
     brightness: brightness,
@@ -187,8 +267,10 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true}) {
     labelMedium: tight(inter.labelMedium)?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
   );
 
-  OutlineInputBorder field(Color color, [double width = 1]) =>
-      OutlineInputBorder(borderRadius: AppRadius.sm, borderSide: BorderSide(color: color, width: width));
+  OutlineInputBorder field(Color color, [double width = 1]) => OutlineInputBorder(
+    borderRadius: AppRadius.sm,
+    borderSide: BorderSide(color: color, width: width),
+  );
   const buttonSize = Size(64, 48); // 48dp touch target; the look matches the web's 40px buttons
   const buttonPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 12);
 
@@ -218,7 +300,10 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true}) {
       color: c.surface,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.black.withValues(alpha: dark ? .35 : .05),
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.md, side: BorderSide(color: c.line)),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.md,
+        side: BorderSide(color: c.line),
+      ),
     ),
     listTileTheme: ListTileThemeData(iconColor: c.muted, textColor: c.text),
     inputDecorationTheme: InputDecorationTheme(
@@ -271,7 +356,10 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true}) {
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(foregroundColor: c.muted, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10)))),
+      style: IconButton.styleFrom(
+        foregroundColor: c.muted,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+      ),
     ),
     // web inputs: surface, strong line, radius-sm (not Material's pill search bar)
     searchBarTheme: SearchBarThemeData(
@@ -299,7 +387,9 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true}) {
       checkColor: WidgetStatePropertyAll(c.brandInk),
       side: BorderSide(color: c.lineStrong, width: 1.5),
     ),
-    radioTheme: RadioThemeData(fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.brand : c.lineStrong)),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.brand : c.lineStrong),
+    ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.brandInk : c.faint),
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.brand : c.surface3),
@@ -315,7 +405,11 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true}) {
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
       ),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.brand, linearTrackColor: c.surface3, circularTrackColor: Colors.transparent),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: c.brand,
+      linearTrackColor: c.surface3,
+      circularTrackColor: Colors.transparent,
+    ),
     // web dialogs / sheets: surface, line, radius-lg, dimmed backdrop
     bottomSheetTheme: BottomSheetThemeData(
       showDragHandle: true,
@@ -328,7 +422,10 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true}) {
     dialogTheme: DialogThemeData(
       backgroundColor: c.surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.lg, side: BorderSide(color: c.line)),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.lg,
+        side: BorderSide(color: c.line),
+      ),
     ),
     // web toasts: inverted (text colour background), errors in --bad
     snackBarTheme: SnackBarThemeData(
@@ -351,10 +448,7 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true}) {
         (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.brandSoftInk : c.muted, size: 22),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => text.labelMedium?.copyWith(
-          color: s.contains(WidgetState.selected) ? c.brandSoftInk : c.muted,
-          fontWeight: FontWeight.w600,
-        ),
+        (s) => text.labelMedium?.copyWith(color: s.contains(WidgetState.selected) ? c.brandSoftInk : c.muted, fontWeight: FontWeight.w600),
       ),
     ),
     tabBarTheme: TabBarThemeData(

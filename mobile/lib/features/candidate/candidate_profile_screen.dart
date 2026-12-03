@@ -18,6 +18,7 @@ import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
 import '../common/brand.dart';
+import '../common/mode_switch.dart';
 import 'cv_links.dart';
 
 /// Interests (saved on every change, optimistically).
@@ -69,6 +70,7 @@ class CandidateProfileScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsetsDirectional.all(16),
             children: [
+              const ModeCard(),
               _NameCard(p),
               const SizedBox(height: 12),
               const ReferringCard(),

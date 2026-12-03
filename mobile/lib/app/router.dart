@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/app_mode.dart';
 import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/preferences.dart';
@@ -56,7 +57,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     navigatorKey: rootNavigatorKey,
     initialLocation: Paths.splash,
     refreshListenable: refresh,
-    redirect: (_, state) => redirect(ref.read(sessionProvider), state.uri, onboardingSeen: ref.read(onboardingSeenProvider)),
+    redirect: (_, state) =>
+        redirect(ref.read(sessionProvider), state.uri, onboardingSeen: ref.read(onboardingSeenProvider), referring: _referring(ref)),
     errorBuilder: (_, _) => const _NotFound(),
     routes: [
       GoRoute(path: '/', redirect: (_, _) => Paths.splash),
@@ -147,6 +149,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+/// The app's mode, or null while signed out / loading (the mode needs the signed-in user).
+bool? _referring(Ref ref) => ref.read(sessionProvider) is SignedIn ? ref.read(appModeProvider) == AppMode.referring : null;
 
 class _NotFound extends ConsumerWidget {
   const _NotFound();

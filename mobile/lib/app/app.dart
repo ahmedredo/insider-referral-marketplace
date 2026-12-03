@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/app_mode.dart';
 import '../core/i18n/i18n.dart';
 import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
@@ -16,6 +17,8 @@ class App extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fonts = ref.watch(useGoogleFontsProvider);
+    // job hunting is teal, referring is indigo: switching the mode glides the whole app to the other colour
+    final referring = ref.watch(appModeProvider) == AppMode.referring;
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (_) => ref.read(i18nProvider).t('app.name'),
@@ -24,8 +27,10 @@ class App extends ConsumerWidget {
       locale: Lang.en.locale,
       supportedLocales: [Lang.en.locale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildTheme(Brightness.light, fonts: fonts),
-      darkTheme: buildTheme(Brightness.dark, fonts: fonts),
+      theme: buildTheme(Brightness.light, fonts: fonts, referring: referring),
+      darkTheme: buildTheme(Brightness.dark, fonts: fonts, referring: referring),
+      themeAnimationDuration: const Duration(milliseconds: 450),
+      themeAnimationCurve: Curves.easeOutCubic,
       themeMode: ref.watch(themeModeProvider),
     );
   }

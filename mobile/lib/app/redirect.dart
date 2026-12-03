@@ -7,7 +7,8 @@ import 'paths.dart';
 class AppRedirect {
   String? pending;
 
-  String? call(SessionState session, Uri uri, {required bool onboardingSeen}) {
+  /// [referring]: the app's mode (null = unknown: the old rule picks the home page).
+  String? call(SessionState session, Uri uri, {required bool onboardingSeen, bool? referring}) {
     final loc = uri.path;
     switch (session) {
       case SessionLoading():
@@ -38,13 +39,13 @@ class AppRedirect {
         if (Paths.entry.contains(loc)) {
           final next = pending;
           pending = null;
-          return next ?? homeFor(session);
+          return next ?? homeFor(session, referring: referring);
         }
 
         // one app for both sides: no switching. Referrer pages need the referrer side, and some a confirmed company
         // (unknown status, e.g. offline, doesn't gate; the server still checks).
         final referrerPage = loc.startsWith('/referrer/') && loc != Paths.referrerVerification;
-        if (referrerPage && !me.holds(Role.referrer)) return homeFor(session);
+        if (referrerPage && !me.holds(Role.referrer)) return homeFor(session, referring: referring);
         final unverified = referrerStatus != null && referrerStatus != VerificationStatus.verified;
         if (unverified && Paths.needsVerifiedReferrer.contains(loc)) return Paths.referrerVerification;
         return null;
@@ -58,7 +59,11 @@ class AppRedirect {
     }
   }
 
-  /// Referrers with a confirmed company start on the requests to review; everyone else on the jobs.
-  static String homeFor(SignedIn s) =>
-      s.me.holds(Role.referrer) && s.referrerStatus == VerificationStatus.verified ? Paths.toReview : Paths.opportunities;
+  /// The mode's home: referring starts on the requests to review, job hunting on the jobs. Without a mode:
+  /// referrers with a confirmed company start on the requests to review, everyone else on the jobs.
+  static String homeFor(SignedIn s, {bool? referring}) => switch (referring) {
+    true when s.me.holds(Role.referrer) => Paths.requests,
+    false => Paths.opportunities,
+    _ => s.me.holds(Role.referrer) && s.referrerStatus == VerificationStatus.verified ? Paths.toReview : Paths.opportunities,
+  };
 }

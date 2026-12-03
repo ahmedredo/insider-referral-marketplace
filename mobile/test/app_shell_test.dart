@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/app.dart';
 import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
+import 'package:insider_referral/core/app_mode.dart';
 import 'package:insider_referral/core/auth/session.dart';
 import 'package:insider_referral/core/i18n/i18n.dart';
 import 'package:insider_referral/core/preferences.dart';
@@ -77,12 +78,28 @@ void main() {
     expect(_dir(tester), TextDirection.ltr);
   });
 
-  testWidgets('someone who refers (job search included) gets My posts too and starts on requests to review', (tester) async {
+  testWidgets('someone who refers starts in referring mode: requests to review and My posts, no Jobs tab', (tester) async {
     await _pump(tester, _both(status: VerificationStatus.verified));
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
     expect(find.text(_dicts.en['m.nav.myPosts']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.nav.jobs']!), findsNothing);
     expect(find.text(_dicts.en['m.req.toReview']!), findsOneWidget);
-    expect(find.text(_dicts.en['m.req.myApplications']!), findsOneWidget);
+  });
+
+  testWidgets('the mode switch: one tap to job hunting reshapes the tabs, nothing asked, and is remembered', (tester) async {
+    final c = await _pump(tester, _both(status: VerificationStatus.verified));
+    await tester.tap(find.byTooltip(_dicts.en['m.mode.switchTo.seeking']!).first);
+    await tester.pumpAndSettle();
+    expect(c.read(appModeProvider), AppMode.seeking);
+    expect(find.text(_dicts.en['m.nav.jobs']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.nav.myPosts']!), findsNothing);
+    expect(find.text(_dicts.en['m.mode.now.seeking']!), findsOneWidget);
+    expect(c.read(sharedPrefsProvider).getString(AppModeController.key), 'seeking');
+
+    await tester.tap(find.byTooltip(_dicts.en['m.mode.switchTo.referring']!).first);
+    await tester.pumpAndSettle();
+    expect(c.read(appModeProvider), AppMode.referring);
+    expect(find.text(_dicts.en['m.nav.myPosts']!), findsOneWidget);
   });
 
   testWidgets('company not confirmed yet: starts on the jobs; the referrer tabs explain what to do', (tester) async {

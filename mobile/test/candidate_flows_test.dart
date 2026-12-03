@@ -332,6 +332,7 @@ void main() {
     expect(find.text(en.t('cv.title')), findsOneWidget);
     expect(find.text(en.t('cv.welcome')), findsOneWidget);
 
+    await tester.ensureVisible(find.text(en.t('cv.add')));
     await tester.tap(find.text(en.t('cv.add')));
     await tester.pumpAndSettle();
     await tester.enterText(inSheet(find.widgetWithText(TextFormField, en.t('cv.label'))), 'Backend Engineer');
@@ -342,6 +343,10 @@ void main() {
     expect(find.text('Backend Engineer'), findsOneWidget);
     expect(find.text(en.t('cv.addAnother')), findsOneWidget);
 
+    // let the "saved" message go away first: it covers the bottom of the screen
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(en.t('candidate.addInterest')));
     await tester.tap(find.text(en.t('candidate.addInterest')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(en.t('tx.profession')));

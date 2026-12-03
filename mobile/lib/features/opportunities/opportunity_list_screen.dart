@@ -13,6 +13,7 @@ import '../common/sheets.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
+import 'job_search_bar.dart';
 import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
 import '../common/brand.dart';
@@ -167,36 +168,27 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
-            child: SearchBar(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
+            child: JobSearchBar(
               controller: _search,
-              hintText: t.t('tx.searchPlaceholder'),
-              leading: const Icon(Icons.search),
-              elevation: const WidgetStatePropertyAll(0),
               onChanged: _onSearch,
               onSubmitted: (q) {
                 _debounce?.cancel();
                 _set(_f.copyWith(q: q));
               },
-              trailing: [
-                if (_search.text.isNotEmpty)
-                  IconButton(
-                    tooltip: t.t('common.cancel'),
-                    icon: const Icon(Icons.close),
-                    onPressed: () {
-                      _search.clear();
-                      _set(_f.copyWith(q: ''));
-                      setState(() {});
-                    },
-                  ),
-              ],
+              onClear: () {
+                _search.clear();
+                _set(_f.copyWith(q: ''));
+                setState(() {});
+              },
             ),
           ),
           SizedBox(
-            height: 56,
+            // grows with the phone's font size, so the chips never get cut
+            height: 52 + 14 * (MediaQuery.textScalerOf(context).scale(14) / 14 - 1).clamp(0, 2),
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 8),
               children: [
                 if (!f.isEmpty || _search.text.isNotEmpty)
                   Padding(
@@ -304,6 +296,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
   }
 }
 
+/// A filter: a soft pill with a small arrow; filled with the accent colour once something is picked.
 class _FilterChip extends StatelessWidget {
   const _FilterChip({required this.label, required this.active, required this.onTap});
 
@@ -312,16 +305,39 @@ class _FilterChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(end: 8),
-    child: FilterChip(
-      label: Text(label),
-      selected: active,
-      showCheckmark: false,
-      avatar: active ? null : const Icon(Icons.arrow_drop_down, size: 18),
-      onSelected: (_) => onTap(),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fg = active ? c.brandSoftInk : c.text;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: Semantics(
+        button: true,
+        selected: active,
+        child: Material(
+          color: active ? c.brandSoft : c.surface2,
+          shape: StadiumBorder(side: BorderSide(color: active ? c.brand.withValues(alpha: .5) : c.line)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 8, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (active) ...[Icon(Icons.check_rounded, size: 16, color: fg), const SizedBox(width: 4)],
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: fg, fontWeight: FontWeight.w600),
+                  ),
+                  Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: active ? fg : c.muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Opportunity row: company, title, role / level / location, referrer count.
@@ -407,8 +423,7 @@ class _SkillHint extends ConsumerWidget {
             Text(t.t('skills.includes', {'list': '${g.narrower.take(5).join(', ')}${g.narrower.length > 5 ? ' …' : ''}'}), style: muted),
           if (others.isNotEmpty) ...[
             Text(t.t('skills.alsoTry'), style: muted),
-            for (final s in others)
-              ActionChip(label: Text(s), visualDensity: VisualDensity.compact, onPressed: () => onPick(s)),
+            for (final s in others) ActionChip(label: Text(s), visualDensity: VisualDensity.compact, onPressed: () => onPick(s)),
           ],
         ],
       ),

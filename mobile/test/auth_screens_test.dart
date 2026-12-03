@@ -120,7 +120,13 @@ void main() {
       if (o.path.endsWith('/referrer/profile')) {
         return (
           200,
-          {'userId': 1, 'fullName': 'Omar', 'verificationStatus': 'PENDING_VERIFICATION', 'displayMode': 'ANONYMOUS', 'payoutMode': 'DIRECT'},
+          {
+            'userId': 1,
+            'fullName': 'Omar',
+            'verificationStatus': 'PENDING_VERIFICATION',
+            'displayMode': 'ANONYMOUS',
+            'payoutMode': 'DIRECT',
+          },
         );
       }
       return (404, null);
@@ -168,7 +174,7 @@ void main() {
     expect(loc(c), '/referrer/verification', reason: 'the company code is on the next page');
   });
 
-  testWidgets('start referring from the profile: explained first, then the company code (no switching around)', (tester) async {
+  testWidgets('start referring from the profile: one tap, then the company code', (tester) async {
     var switched = false;
     final adapter = FakeAdapter(
       withRefresh((o) async {
@@ -190,10 +196,6 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(en.t('m.referring.start')));
-    await tester.pumpAndSettle();
-    expect(find.text(en.t('mode.addText.REFERRER')), findsOneWidget);
-    expect(switched, isFalse, reason: 'nothing happens before confirming');
-    await tester.tap(find.widgetWithText(FilledButton, en.t('mode.add')));
     await tester.pumpAndSettle();
 
     expect(switched, isTrue);

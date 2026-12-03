@@ -16,6 +16,7 @@ import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
 import '../common/brand.dart';
+import '../common/mode_switch.dart';
 
 class ReferrerProfileScreen extends ConsumerWidget {
   const ReferrerProfileScreen({super.key, this.inTab = false});
@@ -175,6 +176,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         child: ListView(
           padding: const EdgeInsetsDirectional.all(16),
           children: [
+            if (widget.inTab) const ModeCard(),
             if (!p.verified) ...[
               NoticeBanner(t.t('ref.notVerified'), tone: Tone.info),
               const SizedBox(height: 8),

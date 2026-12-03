@@ -4,11 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
+import '../../core/app_mode.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../referrer/referrer_providers.dart';
-import 'sheets.dart';
 import 'widgets.dart';
 
 /// The referrer side of the profile, in one place (no switching):
@@ -18,23 +18,16 @@ import 'widgets.dart';
 class ReferringCard extends ConsumerWidget {
   const ReferringCard({super.key});
 
+  /// Start referring: one tap, no questions. Adds the referrer side, switches to referring mode,
+  /// and opens the company check (the only thing a new referrer still has to do).
   Future<void> _start(BuildContext context, WidgetRef ref) async {
     final t = ref.read(i18nProvider);
-    final ok = await confirmSheet(
-      context,
-      title: t.t('mode.addTitle.REFERRER'),
-      text: t.t('mode.addText.REFERRER'),
-      confirmLabel: t.t('mode.add'),
-      cancelLabel: t.t('common.cancel'),
-    );
-    if (!ok || !context.mounted) return;
-    // the profile reloads once the referrer side exists, which removes this card: keep the router and messenger
     final router = GoRouter.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      // the first switch to the referrer side creates it on the server; nothing else changes in the app
-      await ref.read(sessionProvider.notifier).switchRole(Role.referrer);
+      await ref.read(appModeProvider.notifier).set(AppMode.referring);
       hapticSuccess();
+      router.go(Paths.requests);
       router.push(Paths.referrerVerification);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(t.error(e))));
@@ -105,8 +98,11 @@ class ReferringCard extends ConsumerWidget {
             ),
           ),
           if (status != VerificationStatus.verified)
-            row(Icons.verified_user_outlined, status == VerificationStatus.pendingVerification ? 'm.gate.seeCode' : 'm.gate.verifyNow',
-                Paths.referrerVerification),
+            row(
+              Icons.verified_user_outlined,
+              status == VerificationStatus.pendingVerification ? 'm.gate.seeCode' : 'm.gate.verifyNow',
+              Paths.referrerVerification,
+            ),
           row(Icons.person_pin_outlined, 'm.referring.profile', Paths.referrerProfile),
           row(Icons.account_balance_wallet_outlined, 'comm.title', Paths.referrerCommissions),
           const SizedBox(height: 4),

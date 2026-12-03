@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/paths.dart';
 import '../../app/redirect.dart';
+import '../../core/app_mode.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/google_auth.dart';
@@ -21,7 +22,7 @@ import 'login_screen.dart' show GoogleButton;
 
 /// Where "Continue" goes: home when signed in, otherwise the login screen.
 String _homeOrLogin(WidgetRef ref) => switch (ref.read(sessionProvider)) {
-  final SignedIn s => AppRedirect.homeFor(s),
+  final SignedIn s => AppRedirect.homeFor(s, referring: ref.read(appModeProvider) == AppMode.referring),
   _ => Paths.login,
 };
 

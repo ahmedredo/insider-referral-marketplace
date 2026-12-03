@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/paths.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import 'mode_switch.dart';
 
 /// The website's logo mark: "IR" on a brand gradient, rounded square (app.component.ts `.mark`).
 class BrandMark extends StatelessWidget {
@@ -114,7 +115,8 @@ AppBar brandAppBar({required String title, List<Widget> actions = const [], Pref
       Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
     ],
   ),
-  actions: [...actions, const ThemeToggleButton(), if (settings) const SettingsButton(), const SizedBox(width: 6)],
+  // the mode switch (job hunting / referring) sits where the theme button was; the theme is in Settings
+  actions: [...actions, const ModeSwitch(), if (settings) const SettingsButton(), const SizedBox(width: 6)],
   bottom: bottom,
 );
 

@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
+import '../core/app_mode.dart';
 import '../features/auth/account_banner.dart';
 import '../features/chat/chat_inbox_screen.dart';
 import '../features/notifications/notifications_screen.dart';
@@ -26,12 +26,13 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final me = ref.watch(meProvider);
-    final refers = me?.holds(Role.referrer) ?? false;
+    // job hunting: Jobs · Requests · Alerts · Profile; referring: Requests · My posts · Alerts · Profile
+    final referring = ref.watch(appModeProvider) == AppMode.referring;
     final banner = AccountBanner.visible(me);
     final all = <(int, IconData, IconData, String)>[
-      (0, Icons.work_outline, Icons.work, t.t('m.nav.jobs')),
+      if (!referring) (0, Icons.work_outline, Icons.work, t.t('m.nav.jobs')),
       (1, Icons.inbox_outlined, Icons.inbox, t.t('m.nav.requests')),
-      if (refers) (posts, Icons.post_add_outlined, Icons.post_add, t.t('m.nav.myPosts')),
+      if (referring) (posts, Icons.post_add_outlined, Icons.post_add, t.t('m.nav.myPosts')),
       (alerts, Icons.notifications_outlined, Icons.notifications, t.t('m.nav.alerts')),
       (4, Icons.person_outline, Icons.person, t.t('nav.profile')),
     ];
