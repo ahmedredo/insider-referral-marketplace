@@ -6,6 +6,7 @@ import '../core/app_mode.dart';
 import '../core/i18n/i18n.dart';
 import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
+import '../ios/iphone_layer.dart';
 import 'router.dart';
 
 /// Turned off by tests (google_fonts would try to download).
@@ -23,6 +24,8 @@ class App extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (_) => ref.read(i18nProvider).t('app.name'),
       routerConfig: ref.watch(routerProvider),
+      // iPhone branch: quick actions and the Apple ID check (does nothing on Android)
+      builder: (context, child) => IPhoneLayer(child: child ?? const SizedBox.shrink()),
       // English only, left-to-right, like the website
       locale: Lang.en.locale,
       supportedLocales: [Lang.en.locale],

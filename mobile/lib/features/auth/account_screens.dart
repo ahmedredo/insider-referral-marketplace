@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/paths.dart';
 import '../../app/redirect.dart';
+import '../../ios/iphone_widgets.dart';
 import '../../core/app_mode.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
@@ -589,6 +590,7 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
                   OutlinedButton(onPressed: _busy ? null : _resend, child: Text(t.t('verifyEmail.resend'))),
                 ] else
                   Text(t.t('setup.emailDoneText'), style: theme.textTheme.bodySmall?.copyWith(color: context.colors.muted)),
+                IPhoneEmailHelp(email: me.email, verified: me.emailVerified),
                 if (!me.googleLinked && google) ...[
                   Text(t.t('setup.linkGoogleHint'), style: theme.textTheme.bodySmall),
                   GoogleButton(busy: _busy, onPressed: _linkGoogle),

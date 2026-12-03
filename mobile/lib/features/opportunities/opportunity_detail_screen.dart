@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/paths.dart';
+import '../../ios/iphone_widgets.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
@@ -37,7 +38,10 @@ class OpportunityDetailScreen extends ConsumerWidget {
     final isCandidate = ref.watch(meProvider)?.role == Role.candidate;
 
     return Scaffold(
-      appBar: AppBar(title: Text(opp.valueOrNull?.companyName ?? '')),
+      appBar: AppBar(
+        title: Text(opp.valueOrNull?.companyName ?? ''),
+        actions: [ShareJobButton(opportunity: opp.valueOrNull)],
+      ),
       body: opp.when(
         loading: () => const SkeletonList(count: 3, cardHeight: 140),
         error: (e, _) => ErrorView(error: e, onRetry: () => _refresh(ref)),

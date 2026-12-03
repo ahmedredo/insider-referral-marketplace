@@ -72,6 +72,42 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- iPhone branch: Home Screen quick actions (long-press the icon), handled in lib/ios/quick_actions.dart -->
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>jobs</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Find jobs</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>magnifyingglass</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>requests</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>My requests</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>tray</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>chats</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Chats</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>bubble.left.and.bubble.right</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>alerts</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Alerts</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>bell</string>
+		</dict>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

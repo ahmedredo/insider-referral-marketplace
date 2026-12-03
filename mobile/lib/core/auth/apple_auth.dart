@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ios/apple_id_watch.dart';
 import '../api/api_error.dart';
 import 'google_auth.dart';
 import 'session.dart';
@@ -79,6 +80,8 @@ class AppleAuth {
       final m = await _channel.invokeMapMethod<String, Object?>('signIn');
       final token = m?['identityToken'] as String?;
       if (token == null) throw const ApiError(status: 401, code: 'APPLE_TOKEN_INVALID');
+      // iPhone branch: kept once the sign-in succeeds, to check later that the Apple ID still allows the app
+      ref.read(appleIdWatchProvider).rememberFromSheet(m?['user'] as String?);
       return AppleCredential(
         identityToken: token,
         authorizationCode: m?['authorizationCode'] as String?,

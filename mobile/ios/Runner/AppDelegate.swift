@@ -16,6 +16,10 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppleSignInPlugin") {
       AppleSignInPlugin.register(with: registrar)
     }
+    // iPhone branch: quick actions, share sheet, Mail, Apple ID state (IPhoneFeatures.swift)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "IPhoneFeaturesPlugin") {
+      IPhoneFeaturesPlugin.register(with: registrar)
+    }
   }
 }
 

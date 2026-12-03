@@ -1054,5 +1054,11 @@
  "m.deleteAccount.text": "This can't be undone. Your profile, name, photos, email, LinkedIn, CV links, job alerts and notifications are erased, your open offers are withdrawn and requests that weren't referred yet are cancelled. You're signed out on every device.",
  "m.deleteAccount.inProgress": "Referrals that are already under way (referred, interview or payment) have to be finished or closed first.",
  "m.deleteAccount.confirm": "Delete my account",
- "m.deleteAccount.done": "Your account was deleted."
+ "m.deleteAccount.done": "Your account was deleted.",
+ "m.ios.appleRevoked": "You stopped using Sign in with Apple for this app, so you were signed out.",
+ "m.ios.openMail": "Open Mail",
+ "m.ios.noMailApp": "No Mail app on this iPhone. Open the email in the app you use for mail.",
+ "m.ios.relayEmail": "This is a Hide My Email address: Apple forwards our emails to your real inbox.",
+ "m.ios.share": "Share",
+ "m.ios.shareText": "{title} at {company}: insiders can refer you on Insider Referral."
 }
