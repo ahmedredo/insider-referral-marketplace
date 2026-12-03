@@ -1,0 +1,57 @@
+import '../core/api/models.dart';
+import '../core/auth/session.dart';
+import 'paths.dart';
+
+/// Pure routing rules (unit-tested). Remembers a deep link opened before sign-in / during start-up
+/// and sends the user there once they're signed in.
+class AppRedirect {
+  String? pending;
+
+  String? call(SessionState session, Uri uri, {required bool onboardingSeen}) {
+    final loc = uri.path;
+    switch (session) {
+      case SessionLoading():
+        if (loc == Paths.splash) return null;
+        _remember(uri);
+        return Paths.splash;
+
+      case SignedOut():
+        if (Paths.guest.contains(loc) || loc == Paths.settings) return null;
+        _remember(uri);
+        return onboardingSeen ? Paths.login : Paths.onboarding;
+
+      case SignedIn(:final me, :final referrerStatus):
+        if (me.role == Role.admin) return loc == Paths.webOnly ? null : Paths.webOnly;
+
+        if (loc == Paths.switchRole) return null;
+
+        // older tab paths (e.g. in push links) open the tab that has that page now
+        final alias = Paths.aliases[loc];
+        if (alias != null) return alias;
+
+        if (Paths.entry.contains(loc)) {
+          final next = pending;
+          pending = null;
+          return next ?? homeFor(session);
+        }
+
+        // one app for both sides: no switching. Referrer pages need the referrer side, and some a confirmed company
+        // (unknown status, e.g. offline, doesn't gate; the server still checks).
+        final referrerPage = loc.startsWith('/referrer/') && loc != Paths.referrerVerification;
+        if (referrerPage && !me.holds(Role.referrer)) return homeFor(session);
+        final unverified = referrerStatus != null && referrerStatus != VerificationStatus.verified;
+        if (unverified && Paths.needsVerifiedReferrer.contains(loc)) return Paths.referrerVerification;
+        return null;
+    }
+  }
+
+  void _remember(Uri uri) {
+    if (!Paths.entry.contains(uri.path) && !Paths.guest.contains(uri.path) && uri.path != Paths.settings) {
+      pending = uri.toString();
+    }
+  }
+
+  /// Referrers with a confirmed company start on the requests to review; everyone else on the jobs.
+  static String homeFor(SignedIn s) =>
+      s.me.holds(Role.referrer) && s.referrerStatus == VerificationStatus.verified ? Paths.toReview : Paths.opportunities;
+}

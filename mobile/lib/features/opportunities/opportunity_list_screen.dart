@@ -1,0 +1,331 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/paths.dart';
+import '../../core/api/models.dart';
+import '../../core/catalog.dart';
+import '../../core/i18n/i18n.dart';
+import '../../core/preferences.dart';
+import '../common/sheets.dart';
+import '../common/widgets.dart';
+import 'opportunity_badges.dart';
+import 'opportunity_providers.dart';
+import '../common/brand.dart';
+
+class OpportunityListScreen extends ConsumerStatefulWidget {
+  const OpportunityListScreen({super.key});
+
+  @override
+  ConsumerState<OpportunityListScreen> createState() => _OpportunityListScreenState();
+}
+
+class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
+  final _scroll = ScrollController();
+  late final _search = TextEditingController(text: ref.read(opportunityFilterProvider).q);
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_scroll.position.extentAfter < 600) ref.read(opportunityFeedProvider.notifier).loadMore();
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _scroll.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  OpportunityFilter get _f => ref.read(opportunityFilterProvider);
+  void _set(OpportunityFilter f) => ref.read(opportunityFilterProvider.notifier).set(f);
+
+  /// Reset: empty search box and no filters (all roles, all levels, any company, any location).
+  void _reset() {
+    _debounce?.cancel();
+    _search.clear();
+    ref.read(opportunityFilterProvider.notifier).clear();
+    setState(() {});
+  }
+
+  void _onSearch(String q) {
+    setState(() {}); // show / hide the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () => _set(_f.copyWith(q: q)));
+  }
+
+  Future<void> _pickRole(I18n t) async {
+    final v = await showChoiceSheet<String>(
+      context,
+      title: t.t('post.roleCategory'),
+      options: [for (final r in roleCategories) (r, t.t('roleCat.$r'))],
+      selected: _f.roleCategory,
+      anyLabel: t.t('opp.allRoles'),
+      clearValue: '',
+    );
+    if (v != null) _set(_f.copyWith(roleCategory: () => v.isEmpty ? null : v));
+  }
+
+  Future<void> _pickLevel(I18n t) async {
+    final v = await showChoiceSheet<String>(
+      context,
+      title: t.t('post.seniority'),
+      options: [for (final s in seniorities) (s, t.t('seniority.$s'))],
+      selected: _f.seniority,
+      anyLabel: t.t('opp.allSeniority'),
+      clearValue: '',
+    );
+    if (v != null) _set(_f.copyWith(seniority: () => v.isEmpty ? null : v));
+  }
+
+  Future<void> _pickCompany(I18n t) async {
+    final companies = await ref.read(companiesProvider.future).catchError((_) => <Company>[]);
+    if (!mounted) return;
+    const any = Company(id: -1, name: '');
+    final v = await showChoiceSheet<Company>(
+      context,
+      title: t.t('verify.company'),
+      options: [for (final c in companies) (c, c.name)],
+      selected: _f.company == null ? null : companies.where((c) => c.id == _f.company!.id).firstOrNull,
+      anyLabel: t.t('candidate.anyCompany'),
+      clearValue: any,
+    );
+    if (v != null) _set(_f.copyWith(company: () => v.id == -1 ? null : v));
+  }
+
+  Future<void> _pickLocation(I18n t) async {
+    final c = TextEditingController(text: _f.location);
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(ctx).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t.t('opp.location'), style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            TextField(
+              controller: c,
+              autofocus: true,
+              decoration: InputDecoration(hintText: t.t('m.opp.locationHint')),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (s) => Navigator.pop(ctx, s),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(t.t('m.opp.apply'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(t.t('m.opp.anyLocation'))),
+          ],
+        ),
+      ),
+    );
+    c.dispose();
+    if (v != null) _set(_f.copyWith(location: v.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    final f = ref.watch(opportunityFilterProvider);
+    final feed = ref.watch(opportunityFeedProvider);
+
+    return Scaffold(
+      appBar: brandAppBar(title: t.t('nav.opportunities')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
+            child: SearchBar(
+              controller: _search,
+              hintText: t.t('opp.searchPlaceholder'),
+              leading: const Icon(Icons.search),
+              elevation: const WidgetStatePropertyAll(0),
+              onChanged: _onSearch,
+              onSubmitted: (q) {
+                _debounce?.cancel();
+                _set(_f.copyWith(q: q));
+              },
+              trailing: [
+                if (_search.text.isNotEmpty)
+                  IconButton(
+                    tooltip: t.t('common.cancel'),
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _search.clear();
+                      _set(_f.copyWith(q: ''));
+                      setState(() {});
+                    },
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 56,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
+              children: [
+                if (!f.isEmpty || _search.text.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ActionChip(
+                      avatar: const Icon(Icons.restart_alt_rounded, size: 18),
+                      label: Text(t.t('m.opp.reset')),
+                      tooltip: t.t('m.opp.clearFilters'),
+                      onPressed: _reset,
+                    ),
+                  ),
+                _FilterChip(
+                  label: f.roleCategory == null ? t.t('opp.allRoles') : t.t('roleCat.${f.roleCategory}'),
+                  active: f.roleCategory != null,
+                  onTap: () => _pickRole(t),
+                ),
+                _FilterChip(
+                  label: f.seniority == null ? t.t('opp.allSeniority') : t.t('seniority.${f.seniority}'),
+                  active: f.seniority != null,
+                  onTap: () => _pickLevel(t),
+                ),
+                _FilterChip(label: f.company?.name ?? t.t('candidate.anyCompany'), active: f.company != null, onTap: () => _pickCompany(t)),
+                _FilterChip(
+                  label: f.location.isEmpty ? t.t('opp.location') : f.location,
+                  active: f.location.isNotEmpty,
+                  onTap: () => _pickLocation(t),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: feed.when(
+              skipLoadingOnRefresh: true,
+              skipLoadingOnReload: false,
+              loading: () => const SkeletonList(),
+              error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(opportunityFeedProvider)),
+              data: (d) => RefreshIndicator(
+                onRefresh: () => ref.read(opportunityFeedProvider.notifier).refresh(),
+                child: d.items.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          const SizedBox(height: 48),
+                          MessageView(
+                            icon: Icons.search_off_rounded,
+                            text: t.t('opp.noResults'),
+                            actionLabel: f.isEmpty ? null : t.t('m.opp.clearFilters'),
+                            onAction: f.isEmpty ? null : _reset,
+                          ),
+                        ],
+                      )
+                    : ListView.separated(
+                        controller: _scroll,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 24),
+                        itemCount: d.items.length + 1,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (_, i) {
+                          if (i < d.items.length) return OpportunityCard(d.items[i]);
+                          if (d.moreError != null) {
+                            return Center(
+                              child: TextButton.icon(
+                                onPressed: () => ref.read(opportunityFeedProvider.notifier).loadMore(),
+                                icon: const Icon(Icons.refresh),
+                                label: Text('${t.error(d.moreError!)} · ${t.t('m.common.retry')}'),
+                              ),
+                            );
+                          }
+                          if (d.loadingMore) return const Skeleton(height: 96, radius: 12);
+                          return const SizedBox(height: 8);
+                        },
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({required this.label, required this.active, required this.onTap});
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: 8),
+    child: FilterChip(
+      label: Text(label),
+      selected: active,
+      showCheckmark: false,
+      avatar: active ? null : const Icon(Icons.arrow_drop_down, size: 18),
+      onSelected: (_) => onTap(),
+    ),
+  );
+}
+
+/// Opportunity row: company, title, role / level / location, referrer count.
+class OpportunityCard extends ConsumerWidget {
+  const OpportunityCard(this.o, {super.key});
+
+  final Opportunity o;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push(Paths.opportunity(o.id)),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(o.companyName, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 4),
+              Text(
+                o.title,
+                textDirection: textDirOf(o.title),
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OpportunityBadges(o),
+                  if (o.location != null && o.location!.isNotEmpty)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.place_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 2),
+                        Text(o.location!, style: theme.textTheme.bodySmall),
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${o.openOffers == 1 ? t.t('opp.referrersOne') : t.t('opp.referrers', {'n': t.number(o.openOffers)})} · ${t.date(o.createdAt, withTime: false)}',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

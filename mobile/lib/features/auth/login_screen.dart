@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/paths.dart';
+import '../../core/api/api_error.dart';
+import '../../core/auth/google_auth.dart';
+import '../../core/auth/session.dart';
+import '../../core/preferences.dart';
+import '../../core/theme/app_theme.dart';
+import '../common/brand.dart';
+import '../common/widgets.dart';
+import 'auth_fields.dart';
+
+/// Sign in with Google — no username or password (like the website). A Google account we don't know yet is sent
+/// to sign-up to choose what they want to do.
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  bool _busy = false;
+  Object? _error;
+
+  Future<void> _google() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final id = await ref.read(googleAuthProvider).pick(context);
+      if (id == null) return;
+      try {
+        await ref.read(sessionProvider.notifier).google(id.idToken);
+        // signed in: the router opens home
+      } on ApiError catch (e) {
+        if (e.code != 'GOOGLE_SIGNUP_REQUIRED') rethrow;
+        ref.read(pendingGoogleProvider.notifier).state = id;
+        if (mounted) context.go(Paths.register);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        titleSpacing: 20,
+        title: const BrandLogo(),
+        actions: const [ThemeToggleButton(), SettingsAction()],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 24),
+          children: [
+            const Center(child: BrandMark(size: 64)),
+            const SizedBox(height: 24),
+            Semantics(
+              header: true,
+              child: Text(t.t('auth.loginTitle'), textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              t.t('app.slogan'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted),
+            ),
+            const SizedBox(height: 32),
+            if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
+            GoogleButton(busy: _busy, onPressed: _google),
+            const SizedBox(height: 12),
+            Text(t.t('auth.googleOnly'), textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 32),
+            TextButton(onPressed: () => context.go(Paths.register), child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Continue with Google": the website's secondary button look, with Google's "G".
+class GoogleButton extends ConsumerWidget {
+  const GoogleButton({super.key, required this.onPressed, this.busy = false});
+
+  final VoidCallback onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    return OutlinedButton(
+      onPressed: busy ? null : onPressed,
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      child: busy
+          ? SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, semanticsLabel: t.t('m.auth.google')))
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const _GoogleG(),
+                const SizedBox(width: 12),
+                Text(t.t('m.auth.google')),
+              ],
+            ),
+    );
+  }
+}
+
+/// Google's four-colour "G" drawn as text (no image asset needed).
+class _GoogleG extends StatelessWidget {
+  const _GoogleG();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ShaderMask(
+      shaderCallback: (r) => const SweepGradient(
+        colors: [Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853), Color(0xFF4285F4), Color(0xFFEA4335)],
+        stops: [0, .25, .5, .75, 1],
+      ).createShader(r),
+      child: const Text('G', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white, height: 1)),
+    ),
+  );
+}

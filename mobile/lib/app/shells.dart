@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/api/models.dart';
+import '../core/auth/session.dart';
+import '../core/preferences.dart';
+import '../core/theme/app_theme.dart';
+
+/// One app for everyone — like the website, nothing to switch. The branches are always:
+/// 0 Jobs · 1 Requests · 2 My posts · 3 Alerts · 4 Profile. "My posts" is only shown to people who refer;
+/// job seekers see the other four. Each tab keeps its own page stack.
+class AppShell extends ConsumerWidget {
+  const AppShell(this.shell, {super.key});
+
+  final StatefulNavigationShell shell;
+
+  static const posts = 2;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final refers = ref.watch(meProvider)?.holds(Role.referrer) ?? false;
+    final all = <(int, IconData, IconData, String)>[
+      (0, Icons.work_outline, Icons.work, t.t('m.nav.jobs')),
+      (1, Icons.inbox_outlined, Icons.inbox, t.t('m.nav.requests')),
+      if (refers) (posts, Icons.post_add_outlined, Icons.post_add, t.t('m.nav.myPosts')),
+      (3, Icons.notifications_outlined, Icons.notifications, t.t('nav.notifications')),
+      (4, Icons.person_outline, Icons.person, t.t('nav.profile')),
+    ];
+    final selected = all.indexWhere((d) => d.$1 == shell.currentIndex);
+    return Scaffold(
+      body: shell,
+      // hairline above the tabs, like the line under the website's header
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: context.colors.line))),
+        child: NavigationBar(
+          selectedIndex: selected < 0 ? 0 : selected,
+          // tapping the current tab again goes back to its first page
+          onDestinationSelected: (i) {
+            final branch = all[i].$1;
+            shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
+          },
+          destinations: [
+            for (final d in all) NavigationDestination(icon: Icon(d.$2), selectedIcon: Icon(d.$3), label: d.$4),
+          ],
+        ),
+      ),
+    );
+  }
+}

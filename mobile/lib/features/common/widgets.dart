@@ -1,0 +1,322 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api/api_error.dart';
+import '../../core/api/models.dart';
+import '../../core/preferences.dart';
+import '../../core/theme/app_theme.dart';
+
+/// Coloured status pill. The colour always comes with the translated text.
+class StatusChip extends ConsumerWidget {
+  const StatusChip(this.status, {super.key});
+
+  final RequestStatus status;
+
+  static Tone toneOf(RequestStatus s) => switch (s) {
+    RequestStatus.requested || RequestStatus.underReview => Tone.info,
+    RequestStatus.accepted ||
+    RequestStatus.referred ||
+    RequestStatus.interviewScheduled ||
+    RequestStatus.paid ||
+    RequestStatus.completed => Tone.good,
+    RequestStatus.rejected => Tone.bad,
+    _ => Tone.muted,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    return ToneChip(t.t('status.${status.wire}'), toneOf(status));
+  }
+}
+
+class ToneChip extends StatelessWidget {
+  const ToneChip(this.label, this.tone, {super.key});
+
+  final String label;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = context.colors.tone(tone);
+    // web `.badge`: soft tone background, tone ink, pill
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w600, fontSize: 12, height: 1.4),
+      ),
+    );
+  }
+}
+
+/// Wraps [s] in a left-to-right isolate so numbers and codes keep their order inside Arabic sentences.
+String ltrIsolate(String s) => '${String.fromCharCode(0x2066)}$s${String.fromCharCode(0x2069)}';
+
+/// Phone numbers, InstaPay numbers and codes always read left-to-right, also inside Arabic text.
+class Ltr extends StatelessWidget {
+  const Ltr(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Text(text, style: style, textDirection: TextDirection.ltr),
+  );
+}
+
+/// Friendly empty / error / coming-soon state with at most one action.
+class MessageView extends StatelessWidget {
+  const MessageView({super.key, required this.icon, required this.text, this.actionLabel, this.onAction});
+
+  final IconData icon;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = context.colors;
+    // web `.empty`: dashed outline, muted icon and text, one action
+    return Center(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(16),
+        child: CustomPaint(
+          painter: _DashedBorder(color: c.lineStrong, radius: 12),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 36),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 34, color: c.muted.withValues(alpha: .75), semanticLabel: ''),
+                const SizedBox(height: 10),
+                Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge?.copyWith(color: c.muted)),
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dashed rounded outline (the website's empty states).
+class _DashedBorder extends CustomPainter {
+  _DashedBorder({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.color != color || old.radius != radius;
+}
+
+/// Short success vibration.
+void hapticSuccess() => HapticFeedback.mediumImpact();
+
+/// Page with the primary action in a bar pinned to the bottom. The bar rides above the keyboard, and
+/// snack bars appear above the bar (not on top of the button the user needs next).
+class StickyActionScaffold extends StatelessWidget {
+  const StickyActionScaffold({super.key, this.appBar, required this.body, required this.bottom});
+
+  final PreferredSizeWidget? appBar;
+  final Widget body;
+  final Widget bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Scaffold(
+      appBar: appBar,
+      // the bar carries the keyboard height itself, so the body ends right above it
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(bottom: false, child: body),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsetsDirectional.only(bottom: keyboard),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            border: Border(top: BorderSide(color: context.colors.line)),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: keyboard > 0 ? EdgeInsets.zero : const EdgeInsets.only(bottom: 4),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
+              // as a non-flex child of a min-size column, a Column passed as [bottom] takes only its own height
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [bottom]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder block shown while content loads (instead of a spinner), with the website's shimmer.
+class Skeleton extends StatefulWidget {
+  const Skeleton({super.key, this.width, this.height = 16, this.radius = 8});
+
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
+  late final _shimmer = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // reduced motion: a still block
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shimmer.stop();
+    } else if (!_shimmer.isAnimating) {
+      _shimmer.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shimmer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AnimatedBuilder(
+      animation: _shimmer,
+      builder: (_, _) {
+        final x = 2 - 4 * _shimmer.value; // sweep from right to left like `background-position: 200% -> -200%`
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            gradient: LinearGradient(
+              begin: Alignment(x - 1, 0),
+              end: Alignment(x + 1, 0),
+              colors: [c.surface2, c.surface3, c.surface2],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A stack of skeleton cards for list and detail pages.
+class SkeletonList extends ConsumerWidget {
+  const SkeletonList({super.key, this.count = 4, this.cardHeight = 96});
+
+  final int count;
+  final double cardHeight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
+    label: ref.watch(i18nProvider).t('common.loading'),
+    child: ExcludeSemantics(
+      child: ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsetsDirectional.all(16),
+        itemCount: count,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (_, _) => Skeleton(height: cardHeight, radius: 12),
+      ),
+    ),
+  );
+}
+
+/// Error state: the translated message and a Retry button.
+class ErrorView extends ConsumerWidget {
+  const ErrorView({super.key, required this.error, required this.onRetry});
+
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final offline = ApiError.of(error).network;
+    return MessageView(
+      icon: offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
+      text: t.error(error),
+      actionLabel: t.t('m.common.retry'),
+      onAction: onRetry,
+    );
+  }
+}
+
+/// Inline notice for a form-level error (field errors go under their inputs).
+class NoticeBanner extends StatelessWidget {
+  const NoticeBanner(this.text, {super.key, this.tone = Tone.bad, this.icon});
+
+  final String text;
+  final Tone tone;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = context.colors.tone(tone);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: bg, borderRadius: AppRadius.sm),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon ?? (tone == Tone.bad ? Icons.error_outline : Icons.info_outline), color: fg, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text, style: TextStyle(color: fg, fontWeight: FontWeight.w500, height: 1.45)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Primary button that shows progress and ignores taps while [busy].
+class BusyButton extends StatelessWidget {
+  const BusyButton({super.key, required this.label, required this.onPressed, this.busy = false});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: busy ? null : onPressed,
+    child: busy ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5, semanticsLabel: label)) : Text(label),
+  );
+}

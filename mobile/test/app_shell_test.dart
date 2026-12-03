@@ -1,0 +1,114 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:insider_referral/app/app.dart';
+import 'package:insider_referral/app/router.dart';
+import 'package:insider_referral/core/api/models.dart';
+import 'package:insider_referral/core/auth/session.dart';
+import 'package:insider_referral/core/i18n/i18n.dart';
+import 'package:insider_referral/core/preferences.dart';
+import 'package:insider_referral/features/opportunities/opportunity_detail_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fakes.dart';
+
+class _FixedSession extends SessionController {
+  _FixedSession(this._initial);
+
+  final SessionState _initial;
+
+  @override
+  SessionState build() => _initial;
+}
+
+Map<String, String> _read(String f) =>
+    (jsonDecode(File('assets/i18n/$f').readAsStringSync()) as Map<String, dynamic>).map((k, v) => MapEntry(k, '$v'));
+
+final _dicts = Dictionaries(en: _read('en.json'));
+
+Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {String? goTo}) async {
+  SharedPreferences.setMockInitialValues({'onboardingSeen': true});
+  final prefs = await SharedPreferences.getInstance();
+  final c = ProviderContainer(
+    overrides: [
+      sharedPrefsProvider.overrideWithValue(prefs),
+      dictionariesProvider.overrideWithValue(_dicts),
+      useGoogleFontsProvider.overrideWithValue(false),
+      sessionProvider.overrideWith(() => _FixedSession(session)),
+      // screens load data; answer everything with an empty 404 instead of touching the network
+      httpAdapterProvider.overrideWithValue(FakeAdapter((o) async => (404, {'code': 'NOT_FOUND', 'message': ''}))),
+    ],
+  );
+  addTearDown(c.dispose);
+  await tester.pumpWidget(UncontrolledProviderScope(container: c, child: const App()));
+  await tester.pumpAndSettle();
+  if (goTo != null) {
+    c.read(routerProvider).go(goTo);
+    await tester.pumpAndSettle();
+  }
+  return c;
+}
+
+SignedIn _user(String role, {VerificationStatus? status}) => SignedIn(Me.fromJson(meJson(role: role)), referrerStatus: status);
+
+/// A referrer account: job search is included.
+SignedIn _both({VerificationStatus? status}) =>
+    SignedIn(Me.fromJson(meJson(role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'])), referrerStatus: status);
+
+TextDirection _dir(WidgetTester tester) => Directionality.of(tester.element(find.byType(NavigationBar)));
+
+void main() {
+  testWidgets('job seeker: Jobs, Requests, Alerts, Profile; English left-to-right like the website', (tester) async {
+    await _pump(tester, _user('CANDIDATE'));
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.text(_dicts.en['m.nav.jobs']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.nav.myPosts']!), findsNothing);
+    expect(_dir(tester), TextDirection.ltr);
+  });
+
+  testWidgets('someone who refers (job search included) gets My posts too and starts on requests to review', (tester) async {
+    await _pump(tester, _both(status: VerificationStatus.verified));
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.text(_dicts.en['m.nav.myPosts']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.req.toReview']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.req.myApplications']!), findsOneWidget);
+  });
+
+  testWidgets('company not confirmed yet: starts on the jobs; the referrer tabs explain what to do', (tester) async {
+    await _pump(tester, _both(status: VerificationStatus.unverified), goTo: '/referrer/offers');
+    expect(find.text(_dicts.en['m.gate.verify']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.gate.verifyNow']!), findsOneWidget);
+  });
+
+  testWidgets('push deep link /opportunities/7 opens the full-screen page, not the tab', (tester) async {
+    await _pump(
+      tester,
+      _user('REFERRER', status: VerificationStatus.verified),
+      goTo: '/opportunities/7',
+    );
+    expect(tester.widget<OpportunityDetailScreen>(find.byType(OpportunityDetailScreen)).id, 7);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('/requests/42/chat opens the chat page', (tester) async {
+    await _pump(tester, _user('CANDIDATE'), goTo: '/requests/42/chat');
+    expect(find.text(_dicts.en['chat.title']!), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('signed out goes to login; the theme button cycles system, light, dark like the website', (tester) async {
+    final c = await _pump(tester, const SignedOut());
+    expect(find.text(_dicts.en['auth.loginTitle']!), findsOneWidget);
+    expect(c.read(themeModeProvider), ThemeMode.system);
+    await tester.tap(find.byTooltip(_dicts.en['theme.system']!));
+    await tester.pumpAndSettle();
+    expect(c.read(themeModeProvider), ThemeMode.light);
+    await tester.tap(find.byTooltip(_dicts.en['theme.light']!));
+    await tester.pumpAndSettle();
+    expect(c.read(themeModeProvider), ThemeMode.dark);
+    expect(c.read(sharedPrefsProvider).getString('themeMode'), 'dark');
+  });
+}
