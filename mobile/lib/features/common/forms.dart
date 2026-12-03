@@ -37,11 +37,16 @@ class DigitsOnlyFormatter extends TextInputFormatter {
 
 /// Backend error codes that belong to one input.
 const _codeToField = {
-  'USERNAME_TAKEN': 'username',
-  'INVALID_USERNAME': 'username',
+  'EMAIL_TAKEN': 'email',
   'LINKEDIN_TAKEN': 'linkedinUrl',
   'INVALID_LINKEDIN_URL': 'linkedinUrl',
   'INSTAPAY_REQUIRED': 'instapayNumber',
+  'INSTAPAY_NAME_REQUIRED': 'instapayName',
+  'INVALID_INSTAPAY_NAME': 'instapayName',
+  'NICKNAME_REQUIRED': 'nickname',
+  'NICKNAME_TAKEN': 'nickname',
+  'INVALID_NICKNAME': 'nickname',
+  'LOOKS_LIKE_TITLE': 'skills',
   'JOB_LINK_REQUIRED': 'jobLink',
 };
 
@@ -66,15 +71,12 @@ String? formError(Object? error, I18n t) {
 
 // ---- client-side checks (the server validates again)
 
-/// Same rule as the server (Normalizers.validUsername): 3-30 of letters, digits, "." and "_",
-/// not starting or ending with "."; case doesn't matter (stored lowercase).
-final usernamePattern = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9._]{1,28}[A-Za-z0-9_]$');
+final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 final _linkedin = RegExp(r'^(https?://)?([a-z]{2,3}\.)?linkedin\.com/in/[^/\s]+/?$', caseSensitive: false);
 
 String? validateRequired(String? v, I18n t) => (v ?? '').trim().isEmpty ? t.t('m.val.required') : null;
 
-String? validateUsername(String? v, I18n t) =>
-    validateRequired(v, t) ?? (usernamePattern.hasMatch(v!.trim()) ? null : t.t('err.INVALID_USERNAME'));
+String? validateEmail(String? v, I18n t) => validateRequired(v, t) ?? (_email.hasMatch(v!.trim()) ? null : t.t('m.val.email'));
 
 String? validatePassword(String? v, I18n t) => (v ?? '').length < 8 ? t.t('m.val.password') : null;
 

@@ -53,6 +53,10 @@ class _ProfileForm extends ConsumerStatefulWidget {
 class _ProfileFormState extends ConsumerState<_ProfileForm> {
   late final _name = TextEditingController(text: widget.p.fullName);
   late final _instapay = TextEditingController(text: widget.p.instapayNumber ?? '');
+  late final _instapayName = TextEditingController(text: widget.p.instapayName ?? '');
+  late final _nickname = TextEditingController(text: widget.p.nickname ?? '');
+  late bool _showRoleTitle = widget.p.showRoleTitle;
+  List<String> _ideas = const [];
   late DisplayMode _mode = widget.p.displayMode;
   late PayoutMode _payout = widget.p.payoutMode;
   bool _busy = false;
@@ -62,12 +66,31 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
+    _nickname.addListener(() => setState(() {}));
+    _instapayName.addListener(() => setState(() {}));
+    _suggest();
   }
+
+  Future<void> _suggest() async {
+    try {
+      final ideas = await ref.read(apiProvider).nicknameSuggestions();
+      if (mounted) setState(() => _ideas = ideas);
+    } catch (_) {}
+  }
+
+  /// Same rule as the server: the first name, then each other name as one letter and stars ("AHMED R**** J****").
+  static final _instapayNamePattern = RegExp(r'^[A-Z]{2,30}( [A-Z]\*{1,20}){1,4}$');
+
+  String get _cleanInstapayName => _instapayName.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  bool get _instapayNameOk => _instapayNamePattern.hasMatch(_cleanInstapayName);
 
   @override
   void dispose() {
     _name.dispose();
     _instapay.dispose();
+    _instapayName.dispose();
+    _nickname.dispose();
     super.dispose();
   }
 
@@ -86,6 +109,9 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               displayMode: _mode,
               payoutMode: _payout,
               instapayNumber: _instapay.text.trim().isEmpty ? null : _instapay.text.trim(),
+              instapayName: _cleanInstapayName.isEmpty ? null : _cleanInstapayName,
+              nickname: _nickname.text.trim(),
+              showRoleTitle: _showRoleTitle,
             ),
           );
       hapticSuccess();
@@ -108,11 +134,12 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     final banner = formError(_error, t);
 
     // exactly what candidates will see with the current choice
+    final anonymous = _mode == DisplayMode.anonymous;
     final asSeen = PublicReferrer(
-      displayName: _name.text.trim(),
-      anonymous: _mode == DisplayMode.anonymous,
+      displayName: anonymous ? (_nickname.text.trim().isEmpty ? t.t('ref.nicknamePlaceholder') : _nickname.text.trim()) : _name.text.trim(),
+      anonymous: anonymous,
       companyName: p.companyName,
-      roleTitle: p.roleTitle,
+      roleTitle: _showRoleTitle ? (p.roleTitle ?? t.t('ref.roleUnknown')) : null,
       linkedinUrl: me?.linkedinUrl,
       verifiedProfile: p.verified,
       stats: p.stats,
@@ -161,6 +188,37 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               ),
             ),
             Text(t.t('ref.anonNote'), style: theme.textTheme.bodySmall),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _showRoleTitle,
+              onChanged: (v) => setState(() => _showRoleTitle = v),
+              title: Text(t.t('ref.showRoleTitle', {'role': p.roleTitle ?? t.t('ref.roleUnknown')})),
+              subtitle: Text(t.t('ref.showRoleTitleHint')),
+            ),
+            if (anonymous) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _nickname,
+                maxLength: 40,
+                decoration: InputDecoration(
+                  labelText: t.t('ref.nickname'),
+                  hintText: t.t('ref.nicknamePlaceholder'),
+                  helperText: t.t('ref.nicknameHint'),
+                  helperMaxLines: 2,
+                  errorText: fieldError(_error, 'nickname', t),
+                ),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(t.t('ref.suggestions'), style: theme.textTheme.bodySmall),
+                  for (final s in _ideas) ActionChip(label: Text(s), onPressed: () => _nickname.text = s),
+                  TextButton.icon(onPressed: _suggest, icon: const Icon(Icons.refresh, size: 18), label: Text(t.t('ref.moreSuggestions'))),
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
             Text(t.t('m.ref.previewTitle'), style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
@@ -206,6 +264,30 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   errorText: fieldError(_error, 'instapayNumber', t),
                 ),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _instapayName,
+                textDirection: TextDirection.ltr,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                maxLength: 64,
+                onChanged: (v) {
+                  final up = v.toUpperCase();
+                  if (up != v) _instapayName.value = _instapayName.value.copyWith(text: up);
+                },
+                style: const TextStyle(fontFamily: 'monospace'),
+                decoration: InputDecoration(
+                  labelText: t.t('ref.instapayName'),
+                  hintText: 'AHMED R**** J****',
+                  helperText: t.t('ref.instapayNameHint'),
+                  helperMaxLines: 4,
+                  counterText: '',
+                  errorText:
+                      fieldError(_error, 'instapayName', t) ??
+                      (_cleanInstapayName.isNotEmpty && !_instapayNameOk ? t.t('err.INVALID_INSTAPAY_NAME') : null),
+                  errorMaxLines: 3,
+                ),
+              ),
             ],
             const SizedBox(height: 24),
             _Section(t.t('ref.stats')),
@@ -235,7 +317,11 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           ],
         ),
       ),
-      bottom: BusyButton(label: t.t('common.save'), busy: _busy, onPressed: _save),
+      bottom: BusyButton(
+        label: t.t('common.save'),
+        busy: _busy,
+        onPressed: _name.text.trim().isEmpty || (_payout == PayoutMode.direct && !_instapayNameOk) ? null : _save,
+      ),
     );
   }
 }

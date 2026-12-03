@@ -91,7 +91,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
   }
 
   Future<void> _edit(I18n t) async {
-    final saved = await showModalBottomSheet<(int, int)>(
+    final saved = await showModalBottomSheet<(int, int, CapacityMode)>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
@@ -99,7 +99,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
     );
     if (saved == null) return;
     await _do(() async {
-      await ref.read(apiProvider).updateOffer(o.offerId, price: saved.$1, capacity: saved.$2);
+      await ref.read(apiProvider).updateOffer(o.offerId, price: saved.$1, capacity: saved.$2, capacityMode: saved.$3);
       return t.t('common.saved');
     });
   }
@@ -108,15 +108,15 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
     final ok = await confirmSheet(
       context,
       title: t.t('offers.clear'),
-      text: t.t('offers.clearConfirm'),
+      text: '${t.t('offers.clearConfirm')}\n\n${_postFate(t)}',
       confirmLabel: t.t('offers.clear'),
       cancelLabel: t.t('common.cancel'),
       destructive: true,
     );
     if (!ok) return;
     await _do(() async {
-      final n = (await ref.read(apiProvider).clearOffer(o.offerId)).closedRequests;
-      return t.t('offers.cleared', {'n': t.number(n)});
+      final r = await ref.read(apiProvider).clearOffer(o.offerId);
+      return '${t.t('offers.cleared', {'n': t.number(r.closedRequests)})}\n${_done(t, r.postRemoved, r.othersReferring)}';
     });
   }
 
@@ -124,17 +124,25 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
     final ok = await confirmSheet(
       context,
       title: t.t('offers.delete'),
-      text: t.t('m.offers.deleteText'),
+      text: '${t.t('offers.deleteConfirm')}\n\n${_postFate(t)}',
       confirmLabel: t.t('offers.delete'),
       cancelLabel: t.t('common.cancel'),
       destructive: true,
     );
     if (!ok) return;
     await _do(() async {
-      await ref.read(apiProvider).deleteOffer(o.offerId);
-      return t.t('m.offers.deleted');
+      final r = await ref.read(apiProvider).deleteOffer(o.offerId);
+      return _done(t, r.postRemoved, r.othersReferring);
     });
   }
+
+  /// What happens to the post: it stays while colleagues still refer on it.
+  String _postFate(I18n t) => t.t(o.othersReferring > 0 ? 'offers.postStays' : 'offers.postGoes', {'n': t.number(o.othersReferring)});
+
+  static String _done(I18n t, bool postRemoved, int others) =>
+      t.t(postRemoved ? 'offers.removedPost' : 'offers.keptPost', {'n': t.number(others)});
+
+  String get _countKey => o.capacityMode == CapacityMode.atATime ? 'offers.inProgress' : 'offers.accepted';
 
   @override
   Widget build(BuildContext context) {
@@ -170,19 +178,28 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             Row(
               children: [
                 Text(t.money(o.price), style: theme.textTheme.titleSmall),
-                const Spacer(),
-                Text(t.t('offers.accepted', {'n': t.number(o.acceptedCount), 'cap': t.number(o.capacity)})),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(t.t(_countKey, {'n': t.number(o.acceptedCount), 'cap': t.number(o.capacity)}), textAlign: TextAlign.end),
+                ),
               ],
             ),
             const SizedBox(height: 6),
             Semantics(
-              label: t.t('offers.accepted', {'n': o.acceptedCount, 'cap': o.capacity}),
+              label: t.t(_countKey, {'n': o.acceptedCount, 'cap': o.capacity}),
               excludeSemantics: true,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(value: fill, minHeight: 8, backgroundColor: context.colors.mutedSoft),
               ),
             ),
+            if (live && o.othersReferring > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                t.t(o.othersReferring == 1 ? 'offers.othersOne' : 'offers.others', {'n': t.number(o.othersReferring)}),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
             if (live) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -226,6 +243,7 @@ class _EditOfferSheetState extends ConsumerState<_EditOfferSheet> {
   final _form = GlobalKey<FormState>();
   late final _price = TextEditingController(text: widget.o.price.round().toString());
   late final _capacity = TextEditingController(text: widget.o.capacity.toString());
+  late CapacityMode _mode = widget.o.capacityMode;
 
   @override
   void dispose() {
@@ -249,13 +267,20 @@ class _EditOfferSheetState extends ConsumerState<_EditOfferSheet> {
             children: [
               Text(t.t('offers.edit'), style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 16),
-              PriceCapacityFields(price: _price, capacity: _capacity, minCapacity: widget.o.acceptedCount),
+              PriceCapacityFields(
+                price: _price,
+                capacity: _capacity,
+                // switching the mode recounts on the server, so only the current mode's count is known here
+                minCapacity: _mode == widget.o.capacityMode ? widget.o.acceptedCount : 1,
+                mode: _mode,
+                onMode: (m) => setState(() => _mode = m),
+              ),
               const SizedBox(height: 8),
               Text(t.t('m.offers.priceNote'), style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () {
-                  if (_form.currentState!.validate()) Navigator.pop(context, (int.parse(_price.text), int.parse(_capacity.text)));
+                  if (_form.currentState!.validate()) Navigator.pop(context, (int.parse(_price.text), int.parse(_capacity.text), _mode));
                 },
                 child: Text(t.t('common.save')),
               ),

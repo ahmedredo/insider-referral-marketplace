@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
 import '../common/sheets.dart';
+import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
 import 'offer_fields.dart';
@@ -34,6 +37,9 @@ class PostOpportunityScreen extends ConsumerStatefulWidget {
 
 class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
   final _form = GlobalKey<FormState>();
+
+  /// Back to the top after a server error, where its banner is ("already posted — join it").
+  final _scroll = ScrollController();
   final _title = TextEditingController();
   final _link = TextEditingController();
   final _jobId = TextEditingController();
@@ -41,7 +47,13 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
   final _description = TextEditingController();
   final _price = TextEditingController(text: '200');
   final _capacity = TextEditingController(text: '10');
-  String _role = 'SOFTWARE_ENGINEER';
+
+  /// Profession: one specialization (required), the employer's industry (the company's when left empty), skills.
+  Profession _profession = Profession.any;
+  bool _professionMissing = false;
+  String? _industry;
+  List<String> _skills = const [];
+  CapacityMode _mode = CapacityMode.total;
   String? _level;
   bool _internal = false;
   EmploymentType? _employment;
@@ -55,13 +67,16 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
     for (final c in [_title, _link, _jobId, _location, _description, _price, _capacity]) {
       c.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
 
   String? _blank(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    final formOk = _form.currentState!.validate();
+    setState(() => _professionMissing = _profession.specialization == null);
+    if (_busy || !formOk || _professionMissing) return;
     final t = ref.read(i18nProvider);
     setState(() {
       _busy = true;
@@ -76,7 +91,10 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               jobLink: _internal ? null : _blank(_link), // internal roles have no job link (field hidden)
               jobExternalId: _blank(_jobId),
               internal: _internal,
-              roleCategory: _role,
+              specialization: _profession.specialization!,
+              industry: _industry,
+              skills: _skills,
+              capacityMode: _mode,
               seniority: _level,
               employmentType: _employment,
               workMode: _workMode,
@@ -94,12 +112,17 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
       for (final c in [_title, _link, _jobId, _location, _description]) {
         c.clear();
       }
-      setState(() => _deadline = null);
+      setState(() {
+        _deadline = null;
+        _skills = const [];
+      });
       if (!mounted) return;
       showToast(context, t.t('post.created'));
       context.push(Paths.opportunity(o.id));
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (!mounted) return;
+      setState(() => _error = e);
+      if (_scroll.hasClients) unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -111,6 +134,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
     final theme = Theme.of(context);
     final profile = ref.watch(referrerProfileProvider).valueOrNull;
     final existing = _error == null ? null : existingOpportunityId(_error!);
+    final tx = ref.watch(taxonomyProvider).valueOrNull;
 
     Widget picker(String label, String value, VoidCallback onTap) => InkWell(
       onTap: onTap,
@@ -126,6 +150,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
       body: Form(
         key: _form,
         child: ListView(
+          controller: _scroll,
           padding: const EdgeInsetsDirectional.all(16),
           children: [
             if ((profile?.companyName ?? '').isNotEmpty) ...[
@@ -170,20 +195,20 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
             const SizedBox(height: 4),
             Text(t.t('post.dedupHint'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
-            // the job link is optional; internal roles don't have one, so the field is hidden for them
+            // public roles need the link to the job post; internal roles don't have one, so the field is hidden
             if (!_internal) ...[
               TextFormField(
                 controller: _link,
                 keyboardType: TextInputType.url,
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
-                  labelText: '${t.t('post.jobLink')} (${t.t('common.optional')})',
+                  labelText: t.t('post.jobLink'),
                   hintText: 'https://',
                   errorText: fieldError(_error, 'jobLink', t),
                 ),
                 validator: (v) {
                   final s = (v ?? '').trim();
-                  if (s.isEmpty) return null;
+                  if (s.isEmpty) return t.t('err.JOB_LINK_REQUIRED');
                   return RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
                 },
                 textInputAction: TextInputAction.next,
@@ -197,15 +222,48 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               textInputAction: TextInputAction.next,
             ),
             const SizedBox(height: 16),
-            picker(t.t('post.roleCategory'), t.t('roleCat.$_role'), () async {
-              final v = await showChoiceSheet<String>(
-                context,
-                title: t.t('post.roleCategory'),
-                options: [for (final r in roleCategories) (r, t.t('roleCat.$r'))],
-                selected: _role,
-              );
-              if (v != null) setState(() => _role = v);
-            }),
+            InkWell(
+              onTap: () async {
+                final v = await pickProfession(context, ref, allowField: false, selected: _profession);
+                if (v != null) {
+                  setState(() {
+                    _profession = v;
+                    _professionMissing = false;
+                  });
+                }
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: t.t('tx.profession'),
+                  helperText: t.t('tx.professionHint'),
+                  helperMaxLines: 2,
+                  errorText: _professionMissing ? t.t('tx.professionRequired') : null,
+                  suffixIcon: const Icon(Icons.arrow_drop_down),
+                ),
+                child: Text(
+                  _profession.specialization == null
+                      ? t.t('tx.professionPlaceholder')
+                      : [?tx?.fieldOf(_profession.specialization)?.name, ?professionLabel(tx, _profession, t)].join(' › '),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            picker(
+              t.t('tx.industry'),
+              _industry == null ? t.t('tx.chooseIndustry') : (tx?.industryName(_industry) ?? _industry!),
+              () async {
+                final v = await pickIndustry(context, ref, selected: _industry, anyLabel: t.t('tx.chooseIndustry'));
+                if (v != null) setState(() => _industry = v.isEmpty ? null : v);
+              },
+            ),
+            const SizedBox(height: 12),
+            SkillsInput(
+              skills: _skills,
+              specialization: _profession.specialization,
+              errorText: fieldError(_error, 'skills', t),
+              onChanged: (v) => setState(() => _skills = v),
+            ),
             const SizedBox(height: 12),
             picker(t.t('post.seniority'), _level == null ? '—' : t.t('seniority.$_level'), () async {
               final v = await showChoiceSheet<String>(
@@ -283,7 +341,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               decoration: InputDecoration(labelText: '${t.t('post.description')} (${t.t('common.optional')})', alignLabelWithHint: true),
             ),
             const SizedBox(height: 16),
-            PriceCapacityFields(price: _price, capacity: _capacity),
+            PriceCapacityFields(price: _price, capacity: _capacity, mode: _mode, onMode: (m) => setState(() => _mode = m)),
           ],
         ),
       ),

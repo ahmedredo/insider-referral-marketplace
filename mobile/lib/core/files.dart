@@ -89,24 +89,7 @@ Future<FileInfo> uploadProof(Api api, PickedFile f, {FilePurpose purpose = FileP
 
 final filePickingProvider = Provider<FilePicking>((ref) => _PluginPicker());
 
-/// Max CV size, checked before uploading (the server checks again: cv.maxBytes).
-const cvMaxBytes = 5 * 1024 * 1024;
-
-/// Client-side CV check: null when fine, else the error code we show (`err.<code>`).
-String? checkCv(PickedFile f) {
-  if (!f.isPdf) return 'CV_MUST_BE_PDF';
-  if (f.size > cvMaxBytes) return 'CV_TOO_LARGE';
-  return null;
-}
-
-/// Uploads a CV after the local checks. Throws [ApiError].
-Future<FileInfo> uploadCv(Api api, PickedFile f, {ProgressCallback? onProgress}) async {
-  final problem = checkCv(f);
-  if (problem != null) throw ApiError(code: problem);
-  return api.uploadFile(FilePurpose.cv, f.toMultipart(contentType: 'application/pdf'), onSendProgress: onProgress);
-}
-
-/// Opens a stored file (CV, proof…) through its 5-minute signed URL in the system viewer.
+/// Opens a stored file (proof, attachment…) through its 5-minute signed URL in the system viewer.
 Future<void> openStoredFile(WidgetRef ref, int fileId) async {
   final url = await ref.read(apiProvider).fileDownloadUrl(fileId);
   final ok = await launchUrl(AppConfig.resolveFileUrl(url.url), mode: LaunchMode.externalApplication);

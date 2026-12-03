@@ -1,0 +1,394 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api/models.dart';
+import '../../core/auth/session.dart';
+import '../../core/i18n/i18n.dart';
+import '../../core/preferences.dart';
+import '../../core/theme/app_theme.dart';
+import 'sheets.dart';
+import 'widgets.dart';
+
+/// Job categories for every profession (cached on the server for 10 minutes; kept while the app runs).
+final taxonomyProvider = FutureProvider<Taxonomy>((ref) => ref.watch(apiProvider).taxonomy());
+
+/// A whole field ("All of Engineering") or one specialization. Both null = any profession.
+class Profession {
+  const Profession({this.field, this.specialization});
+
+  static const any = Profession();
+
+  final String? field, specialization;
+
+  bool get isAny => field == null && specialization == null;
+
+  @override
+  bool operator ==(Object other) => other is Profession && other.field == field && other.specialization == specialization;
+
+  @override
+  int get hashCode => Object.hash(field, specialization);
+}
+
+/// "Civil Engineering", "All of Engineering", or null for any.
+String? professionLabel(Taxonomy? tx, Profession p, I18n t) {
+  if (p.specialization != null) return tx?.specializationName(p.specialization) ?? p.specialization;
+  if (p.field != null) return t.t('tx.allOf', {'field': tx?.field(p.field)?.name ?? p.field});
+  return null;
+}
+
+/// Lower case without accents or extra spaces, for matching typed text against names.
+String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// Searchable list of professions grouped by field. [allowField]: a whole field can be picked (filters, alerts);
+/// [anyLabel]: an "any profession" row (returns [Profession.any]). Null when dismissed.
+Future<Profession?> pickProfession(
+  BuildContext context,
+  WidgetRef ref, {
+  bool allowField = true,
+  String? anyLabel,
+  Profession? selected,
+}) async {
+  final t = ref.read(i18nProvider);
+  final Taxonomy tx;
+  try {
+    tx = await ref.read(taxonomyProvider.future);
+  } catch (e) {
+    if (context.mounted) showToast(context, t.error(e));
+    return null;
+  }
+  if (!context.mounted) return null;
+  return showModalBottomSheet<Profession>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    builder: (_) => _ProfessionSheet(tx: tx, allowField: allowField, anyLabel: anyLabel, selected: selected),
+  );
+}
+
+class _ProfessionSheet extends ConsumerStatefulWidget {
+  const _ProfessionSheet({required this.tx, required this.allowField, this.anyLabel, this.selected});
+
+  final Taxonomy tx;
+  final bool allowField;
+  final String? anyLabel;
+  final Profession? selected;
+
+  @override
+  ConsumerState<_ProfessionSheet> createState() => _ProfessionSheetState();
+}
+
+class _ProfessionSheetState extends ConsumerState<_ProfessionSheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final q = _norm(_q);
+    final rows = <Widget>[];
+    Widget tile(String label, Profession value, {String? sub, bool header = false}) {
+      final on = widget.selected == value;
+      return ListTile(
+        dense: !header,
+        contentPadding: EdgeInsetsDirectional.only(start: header ? 24 : 40, end: 24),
+        title: Text(label, style: header ? theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700) : null),
+        subtitle: sub == null ? null : Text(sub),
+        selected: on,
+        trailing: on ? const Icon(Icons.check) : null,
+        onTap: () => Navigator.pop(context, value),
+      );
+    }
+
+    if (widget.anyLabel != null && q.isEmpty) rows.add(tile(widget.anyLabel!, Profession.any, header: true));
+    for (final f in widget.tx.fields) {
+      final fieldHit = q.isEmpty || _norm(f.name).contains(q);
+      final specs = [
+        for (final s in f.specializations)
+          if (fieldHit || _norm(s.name).contains(q)) s,
+      ];
+      if (!fieldHit && specs.isEmpty) continue;
+      if (widget.allowField) {
+        rows.add(tile(t.t('tx.allOf', {'field': f.name}), Profession(field: f.code), header: true));
+      } else {
+        rows.add(
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 14, 24, 4),
+            child: Text(f.name.toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(color: context.colors.muted, letterSpacing: .6)),
+          ),
+        );
+      }
+      for (final s in specs) {
+        rows.add(
+          tile(
+            s.name,
+            Profession(field: f.code, specialization: s.code),
+            sub: q.isNotEmpty && !fieldHit ? f.name : null,
+          ),
+        );
+      }
+    }
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: .8,
+      maxChildSize: .95,
+      builder: (_, scroll) => SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 8),
+              child: Text(t.t('tx.profession'), style: theme.textTheme.titleLarge),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+              child: TextField(
+                autofocus: false,
+                onChanged: (v) => setState(() => _q = v),
+                decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: t.t('tx.professionPlaceholder')),
+              ),
+            ),
+            Expanded(
+              child: rows.isEmpty
+                  ? Padding(padding: const EdgeInsetsDirectional.all(24), child: Text(t.t('tx.noMatch')))
+                  : ListView(controller: scroll, children: rows),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Industry from the taxonomy; [anyLabel] adds "any industry" (returns ''). Null when dismissed.
+Future<String?> pickIndustry(BuildContext context, WidgetRef ref, {String? selected, String? anyLabel}) async {
+  final t = ref.read(i18nProvider);
+  final Taxonomy tx;
+  try {
+    tx = await ref.read(taxonomyProvider.future);
+  } catch (e) {
+    if (context.mounted) showToast(context, t.error(e));
+    return null;
+  }
+  if (!context.mounted) return null;
+  return showChoiceSheet<String>(
+    context,
+    title: t.t('tx.industry'),
+    options: [for (final i in tx.industries) (i.code, i.name)],
+    selected: selected,
+    anyLabel: anyLabel,
+    clearValue: '',
+  );
+}
+
+/// Skills for a job post (up to 15): suggestions while typing (any spelling), typical ones for the profession, and
+/// a check before adding one that isn't listed (another spelling, "did you mean", or a job title). Like the website.
+class SkillsInput extends ConsumerStatefulWidget {
+  const SkillsInput({super.key, required this.skills, required this.onChanged, this.specialization, this.errorText});
+
+  final List<String> skills;
+  final ValueChanged<List<String>> onChanged;
+
+  /// The profession picked for the job: its typical skills are offered.
+  final String? specialization;
+  final String? errorText;
+
+  static const max = 15;
+
+  @override
+  ConsumerState<SkillsInput> createState() => _SkillsInputState();
+}
+
+class _SkillsInputState extends ConsumerState<SkillsInput> {
+  final _text = TextEditingController();
+  Timer? _debounce;
+  List<SkillSuggestion> _suggestions = const [];
+  List<SkillSuggestion> _typical = const [];
+  SkillCheck? _check;
+  String? _checked;
+  int _seq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTypical();
+  }
+
+  @override
+  void didUpdateWidget(SkillsInput old) {
+    super.didUpdateWidget(old);
+    if (old.specialization != widget.specialization) _loadTypical();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadTypical() async {
+    final spec = widget.specialization;
+    if (spec == null) {
+      setState(() => _typical = const []);
+      return;
+    }
+    try {
+      final s = await ref.read(apiProvider).suggestSkills(specialization: spec);
+      if (mounted && spec == widget.specialization) setState(() => _typical = s);
+    } catch (_) {}
+  }
+
+  bool _has(String name) => widget.skills.any((s) => s.toLowerCase() == name.toLowerCase());
+
+  void _typed(String v) {
+    setState(() {
+      _check = null;
+      _checked = null;
+    });
+    _debounce?.cancel();
+    final q = v.trim();
+    if (q.isEmpty) {
+      setState(() => _suggestions = const []);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 250), () async {
+      final id = ++_seq;
+      try {
+        final s = await ref.read(apiProvider).suggestSkills(q: q, specialization: widget.specialization);
+        if (mounted && id == _seq) setState(() => _suggestions = s);
+      } catch (_) {}
+    });
+  }
+
+  void _add(String name) {
+    final n = name.trim();
+    if (n.isEmpty || _has(n) || widget.skills.length >= SkillsInput.max) return;
+    widget.onChanged([...widget.skills, n]);
+    _text.clear();
+    setState(() {
+      _suggestions = const [];
+      _check = null;
+      _checked = null;
+    });
+  }
+
+  /// Enter / "add": a listed skill (any spelling) is added under its name; anything else is checked first.
+  Future<void> _submit() async {
+    final typed = _text.text.trim();
+    if (typed.isEmpty) return;
+    final exact = _suggestions.where(
+      (s) => s.name.toLowerCase() == typed.toLowerCase() || s.matchedAlias?.toLowerCase() == typed.toLowerCase(),
+    );
+    if (exact.isNotEmpty) return _add(exact.first.name);
+    if (_checked == typed) return _add(typed); // already warned: add as typed
+    try {
+      final c = await ref.read(apiProvider).checkSkill(typed);
+      if (!mounted) return;
+      if (c.match != null) return _add(c.match!.name);
+      if (c.didYouMean.isEmpty && !c.looksLikeTitle) return _add(typed);
+      setState(() {
+        _check = c;
+        _checked = typed;
+      });
+    } catch (_) {
+      _add(typed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final full = widget.skills.length >= SkillsInput.max;
+    final typical = [
+      for (final s in _typical)
+        if (!_has(s.name)) s,
+    ].take(10).toList();
+    final typed = _text.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.skills.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final s in widget.skills)
+                InputChip(
+                  label: Text(s),
+                  onDeleted: () => widget.onChanged([
+                    for (final x in widget.skills)
+                      if (x != s) x,
+                  ]),
+                ),
+            ],
+          ),
+        if (!full) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _text,
+            onChanged: _typed,
+            onSubmitted: (_) => _submit(),
+            textInputAction: TextInputAction.done,
+            maxLength: 40,
+            decoration: InputDecoration(
+              labelText: t.t('tx.skills'),
+              hintText: widget.skills.isEmpty ? t.t('tx.skillsPlaceholder') : t.t('tx.addSkill'),
+              helperText: t.t('tx.skillsHint'),
+              helperMaxLines: 3,
+              errorText: widget.errorText,
+              counterText: '',
+              suffixIcon: typed.isEmpty
+                  ? null
+                  : IconButton(icon: const Icon(Icons.add_rounded), tooltip: t.t('candidate.addInterest'), onPressed: _submit),
+            ),
+          ),
+        ],
+        if (_check case final c?) ...[
+          const SizedBox(height: 6),
+          if (c.looksLikeTitle) NoticeBanner(t.t('skills.looksLikeTitle', {'text': typed}), tone: Tone.warn),
+          if (c.didYouMean.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(t.t('skills.didYouMean'), style: theme.textTheme.bodySmall),
+                for (final s in c.didYouMean) ActionChip(label: Text(s.name), onPressed: () => _add(s.name)),
+                if (c.titleHint != null) ActionChip(label: Text(c.titleHint!.name), onPressed: () => _add(c.titleHint!.name)),
+              ],
+            ),
+          if (!c.looksLikeTitle)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(onPressed: () => _add(typed), child: Text(t.t('skills.addAsNew', {'text': typed}))),
+            ),
+        ] else if (_suggestions.isNotEmpty && typed.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final s in _suggestions.where((s) => !_has(s.name)).take(8))
+                ActionChip(label: Text(s.matchedAlias == null ? s.name : '${s.name} (${s.matchedAlias})'), onPressed: () => _add(s.name)),
+            ],
+          ),
+        if (typical.isNotEmpty && !full && typed.isEmpty) ...[
+          const SizedBox(height: 6),
+          Text(t.t('skills.typical'), style: theme.textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final s in typical)
+                ActionChip(avatar: const Icon(Icons.add, size: 16), label: Text(s.name), onPressed: () => _add(s.name)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}

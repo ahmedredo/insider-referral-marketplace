@@ -14,6 +14,8 @@ import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_fields.dart';
+import '../common/company_picker.dart';
+import '../common/forms.dart';
 import '../common/widgets.dart';
 
 /// The referrer's current LinkedIn verification; null when none was started yet (404).
@@ -36,9 +38,20 @@ class VerificationController extends AutoDisposeAsyncNotifier<Verification?> {
     state = next;
   }
 
-  Future<Verification> start(String company, String role) async {
-    final v = await ref.read(apiProvider).startVerification(company, role);
+  /// [linkedinUrl] only when the account has none yet: the same check verifies it.
+  Future<Verification> start(CompanyChoice company, String role, {bool? showRoleTitle, String? linkedinUrl}) async {
+    final v = await ref
+        .read(apiProvider)
+        .startVerification(
+          companyId: company.id,
+          companyName: company.name,
+          roleTitle: role,
+          showRoleTitle: showRoleTitle,
+          linkedinUrl: linkedinUrl,
+        );
     state = AsyncData(v);
+    // the check verifies LinkedIn too, and a new company waits for approval: refresh the account
+    unawaited(ref.read(sessionProvider.notifier).reloadMe().then((_) {}, onError: (_) {}));
     return v;
   }
 }
@@ -128,26 +141,44 @@ class _StartView extends ConsumerStatefulWidget {
 
 class _StartViewState extends ConsumerState<_StartView> {
   final _form = GlobalKey<FormState>();
-  late final _company = TextEditingController(text: widget.current?.companyName ?? '');
   late final _role = TextEditingController(text: widget.current?.roleTitle ?? '');
+  final _linkedin = TextEditingController();
+  CompanyChoice? _company;
+  bool _companyMissing = false;
+  bool _showRoleTitle = true;
   bool _busy = false;
   Object? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // job seekers see the title unless the referrer turned it off (changeable later in the profile)
+    ref.read(apiProvider).getReferrerProfile().then((p) {
+      if (mounted) setState(() => _showRoleTitle = p.showRoleTitle);
+    }, onError: (_) {});
+  }
+
+  @override
   void dispose() {
-    _company.dispose();
     _role.dispose();
+    _linkedin.dispose();
     super.dispose();
   }
 
+  bool get _needLinkedin => (ref.read(meProvider)?.linkedinUrl ?? '').isEmpty;
+
   Future<void> _start() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    final formOk = _form.currentState!.validate();
+    setState(() => _companyMissing = _company == null);
+    if (_busy || !formOk || _company == null) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(verificationProvider.notifier).start(_company.text.trim(), _role.text.trim());
+      await ref
+          .read(verificationProvider.notifier)
+          .start(_company!, _role.text.trim(), showRoleTitle: _showRoleTitle, linkedinUrl: _needLinkedin ? _linkedin.text.trim() : null);
       hapticSuccess();
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -180,9 +211,26 @@ class _StartViewState extends ConsumerState<_StartView> {
               NoticeBanner(v.reason == null ? t.t('verify.status.REJECTED') : t.t('verify.reason', {'reason': v.reason})),
               const SizedBox(height: 16),
             ],
-            if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
-            CompanyField(controller: _company, label: t.t('verify.company')),
+            if (formError(_error, t) case final msg?) ...[NoticeBanner(msg), const SizedBox(height: 16)],
+            CompanyPicker(
+              initial: v?.companyName,
+              errorText: _companyMissing ? t.t('err.COMPANY_REQUIRED') : null,
+              onChanged: (c) => setState(() {
+                _company = c;
+                if (c != null) _companyMissing = false;
+              }),
+            ),
             const SizedBox(height: 16),
+            if ((ref.watch(meProvider)?.linkedinUrl ?? '').isEmpty)
+              AuthField(
+                controller: _linkedin,
+                label: t.t('auth.linkedin'),
+                hint: t.t('m.auth.linkedinHint'),
+                ltr: true,
+                keyboardType: TextInputType.url,
+                validator: (v) => validateLinkedin(v, t),
+                serverError: fieldError(_error, 'linkedinUrl', t),
+              ),
             TextFormField(
               controller: _role,
               decoration: InputDecoration(labelText: t.t('verify.role')),
@@ -190,94 +238,19 @@ class _StartViewState extends ConsumerState<_StartView> {
               validator: (s) => (s ?? '').trim().isEmpty ? t.t('m.val.required') : null,
               onFieldSubmitted: (_) => _start(),
             ),
-            const SizedBox(height: 16),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _showRoleTitle,
+              onChanged: (on) => setState(() => _showRoleTitle = on),
+              title: Text(t.t('verify.showRoleTitle')),
+              subtitle: Text(t.t('ref.showRoleTitleHint')),
+            ),
+            const SizedBox(height: 8),
             Text(t.t('verify.changeNote'), style: theme.textTheme.bodySmall),
-            // job search is included: look for jobs while the company is checked
-            if (ref.watch(meProvider)?.holds(Role.candidate) ?? false) ...[
-              const SizedBox(height: 16),
-              const Divider(),
-              const SizedBox(height: 8),
-              Text(t.t('verify.skipNote'), style: theme.textTheme.bodySmall),
-              const SizedBox(height: 4),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: () => context.go(Paths.opportunities),
-                  icon: const Icon(Icons.search_rounded),
-                  label: Text(t.t('verify.skip')),
-                ),
-              ),
-            ],
           ],
         ),
       ),
       bottom: BusyButton(label: t.t(v == null ? 'verify.generate' : 'verify.regenerate'), busy: _busy, onPressed: _start),
-    );
-  }
-}
-
-/// Company name with suggestions from existing companies (free text is allowed).
-class CompanyField extends ConsumerStatefulWidget {
-  const CompanyField({super.key, required this.controller, required this.label});
-
-  final TextEditingController controller;
-  final String label;
-
-  @override
-  ConsumerState<CompanyField> createState() => _CompanyFieldState();
-}
-
-class _CompanyFieldState extends ConsumerState<CompanyField> {
-  final _focus = FocusNode();
-  List<String> _names = const [];
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    ref.read(apiProvider).searchCompanies().then((c) {
-      if (mounted) setState(() => _names = [for (final x in c) x.name]);
-    }, onError: (_) {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(i18nProvider);
-    return RawAutocomplete<String>(
-      textEditingController: widget.controller,
-      focusNode: _focus,
-      optionsBuilder: (value) {
-        final q = value.text.trim().toLowerCase();
-        if (q.isEmpty) return const [];
-        return _names.where((n) => n.toLowerCase().contains(q)).take(6);
-      },
-      fieldViewBuilder: (context, controller, focus, onSubmit) => TextFormField(
-        controller: controller,
-        focusNode: focus,
-        decoration: InputDecoration(labelText: widget.label),
-        textInputAction: TextInputAction.next,
-        validator: (s) => (s ?? '').trim().isEmpty ? t.t('m.val.required') : null,
-      ),
-      optionsViewBuilder: (context, onSelected, options) => Align(
-        alignment: AlignmentDirectional.topStart,
-        child: Material(
-          elevation: 4,
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 240, maxWidth: 360),
-            child: ListView(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              children: [for (final o in options) ListTile(title: Text(o), onTap: () => onSelected(o))],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -332,7 +305,8 @@ class _PendingView extends ConsumerWidget {
     );
     if (ok != true) return;
     try {
-      await ref.read(verificationProvider.notifier).start(v.companyName ?? '', v.roleTitle ?? '');
+      // the server matches the name ignoring case, so the same company is used again
+      await ref.read(verificationProvider.notifier).start(CompanyChoice(name: v.companyName ?? ''), v.roleTitle ?? '');
       hapticSuccess();
     } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.error(e))));
@@ -412,22 +386,6 @@ class _PendingView extends ConsumerWidget {
             Center(
               child: TextButton(onPressed: () => _newCode(context, ref, t), child: Text(t.t('verify.regenerate'))),
             ),
-            // job search is included: look for jobs while the company is checked
-            if (ref.watch(meProvider)?.holds(Role.candidate) ?? false) ...[
-              const SizedBox(height: 16),
-              const Divider(),
-              const SizedBox(height: 8),
-              Text(t.t('verify.skipNote'), style: theme.textTheme.bodySmall),
-              const SizedBox(height: 4),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: () => context.go(Paths.opportunities),
-                  icon: const Icon(Icons.search_rounded),
-                  label: Text(t.t('verify.skip')),
-                ),
-              ),
-            ],
           ],
         ),
       ),

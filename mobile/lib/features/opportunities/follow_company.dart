@@ -20,7 +20,7 @@ class FollowCompanyButton extends ConsumerStatefulWidget {
 class _FollowCompanyButtonState extends ConsumerState<FollowCompanyButton> {
   bool _busy = false;
 
-  static bool _isFollow(Interest i, int companyId) => i.companyId == companyId && i.roleCategory == null && i.seniority == null;
+  static bool _isFollow(Interest i, int companyId) => i.companyOnly && i.companyId == companyId;
 
   Future<void> _toggle(List<Interest> list) async {
     final t = ref.read(i18nProvider);

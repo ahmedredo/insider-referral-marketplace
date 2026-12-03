@@ -18,18 +18,18 @@ void main() {
   group('translations', () {
     test('English only, like the website: no Arabic dictionaries, no escaped characters', () {
       expect(File('assets/i18n/ar.json').existsSync(), isFalse);
-      expect(dicts.en.values.where((v) => RegExp(r'\u[0-9a-fA-F]{4}').hasMatch(v)), isEmpty, reason: 'sync_i18n.js must decode unicode escapes');
+      expect(
+        dicts.en.values.where((v) => RegExp(r'\u[0-9a-fA-F]{4}').hasMatch(v)),
+        isEmpty,
+        reason: 'sync_i18n.js must decode unicode escapes',
+      );
     });
 
-    test(
-      'generated files are up to date with the web dictionaries',
-      () {
-        final result = Process.runSync('node', ['tool/sync_i18n.js']);
-        expect(result.exitCode, 0, reason: '${result.stderr}');
-        expect(dicts.en, _read('en.json'), reason: 'run node tool/sync_i18n.js and commit the result');
-      },
-      skip: Process.runSync('node', ['--version']).exitCode != 0 ? 'node not installed' : null,
-    );
+    test('generated files are up to date with the web dictionaries', () {
+      final result = Process.runSync('node', ['tool/sync_i18n.js']);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(dicts.en, _read('en.json'), reason: 'run node tool/sync_i18n.js and commit the result');
+    }, skip: Process.runSync('node', ['--version']).exitCode != 0 ? 'node not installed' : null);
 
     test('every text key the app uses exists (catches keys removed from the web dictionaries)', () {
       final used = <String>{};
@@ -59,25 +59,31 @@ void main() {
   });
 
   group('privacy', () {
-    PublicReferrer referrer({required bool anonymous}) => PublicReferrer.fromJson({
-      'displayName': 'Mona Ali',
+    PublicReferrer referrer({required bool anonymous, String? name}) => PublicReferrer.fromJson({
+      'displayName': name ?? 'Mona Ali',
       'anonymous': anonymous,
       'roleTitle': 'Backend Engineer',
       'photoFileId': 9,
       'linkedinUrl': 'https://www.linkedin.com/in/mona',
     });
 
-    test('anonymous referrers never show name, photo or LinkedIn, even if the server sent them', () {
-      final r = referrer(anonymous: true);
-      expect(referrerLabel(r, en), 'Anonymous · Backend Engineer');
-      expect(referrerLabel(r, en), isNot(contains('Mona')));
-      expect(referrerPhotoId(r), isNull);
+    test('anonymous referrers show their nickname and never a LinkedIn link', () {
+      final r = referrer(anonymous: true, name: 'Ginger Cat');
+      expect(referrerLabel(r, en), 'Ginger Cat');
+      // for anonymous referrers the server sends the nickname picture, never the real photo
+      expect(referrerPhotoId(r), 9);
       expect(referrerLinkedin(r), isNull);
     });
 
+    test('anonymous referrers without a nickname show "Anonymous · role" in the app language', () {
+      expect(referrerLabel(referrer(anonymous: true, name: 'Anonymous Backend Engineer'), en), 'Anonymous · Backend Engineer');
+      expect(referrerLabel(referrer(anonymous: true, name: ''), en), 'Anonymous · Backend Engineer');
+    });
+
     test('a missing anonymous flag is treated as anonymous', () {
-      final r = PublicReferrer.fromJson({'displayName': 'Mona Ali', 'roleTitle': 'QA'});
+      final r = PublicReferrer.fromJson({'displayName': 'Anonymous QA', 'roleTitle': 'QA', 'linkedinUrl': 'https://www.linkedin.com/in/x'});
       expect(referrerLabel(r, en), 'Anonymous · QA');
+      expect(referrerLinkedin(r), isNull);
     });
 
     test('public referrers show their name', () {

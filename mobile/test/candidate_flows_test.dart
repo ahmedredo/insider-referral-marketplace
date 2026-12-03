@@ -9,12 +9,13 @@ import 'package:insider_referral/features/requests/request_list_screen.dart';
 import 'support/app_harness.dart';
 import 'support/fakes.dart';
 
-Map<String, Object?> opp(int i, {String role = 'BACKEND'}) => {
+Map<String, Object?> opp(int i, {String specialization = 'backend-development'}) => {
   'id': i,
   'companyId': 1,
   'companyName': 'Acme',
   'title': 'Engineer $i',
-  'roleCategory': role,
+  'field': {'code': 'software-and-it', 'name': 'Software & IT'},
+  'specialization': {'code': specialization, 'name': 'Backend Development'},
   'seniority': 'MID',
   'location': 'Cairo',
   'status': 'OPEN',
@@ -29,8 +30,8 @@ Map<String, Object?> offer(int id, {required bool anonymous, int remaining = 3})
   'remainingCapacity': remaining,
   'status': remaining > 0 ? 'OPEN' : 'FULL',
   'referrer': {
-    // the server sends a display name even for anonymous referrers in this fake: the app must ignore it
-    'displayName': 'Mona Secret',
+    // like the server: the real name for public referrers, "Anonymous <role>" for anonymous ones without a nickname
+    'displayName': anonymous ? 'Anonymous Backend Engineer' : 'Mona Secret',
     'anonymous': anonymous,
     'companyName': 'Acme',
     'roleTitle': 'Backend Engineer',
@@ -50,12 +51,12 @@ Map<String, Object?> requestJson(int id, String status) => {
   'id': id,
   'status': status,
   'disputed': false,
-  'opportunity': {'id': 7, 'title': 'Engineer $id', 'companyName': 'Acme', 'roleCategory': 'BACKEND'},
+  'opportunity': {'id': 7, 'title': 'Engineer $id', 'companyName': 'Acme', 'specialization': 'backend-development'},
   'offerId': 1,
   'price': 200,
   'createdAt': '2026-11-01T10:00:00Z',
   'updatedAt': '2026-11-01T10:00:00Z',
-  'referrer': {'displayName': 'Mona Secret', 'anonymous': true, 'roleTitle': 'QA Lead', 'stats': {}},
+  'referrer': {'displayName': 'Anonymous QA Lead', 'anonymous': true, 'roleTitle': 'QA Lead', 'stats': {}},
 };
 
 class FakePicker implements FilePicking {
@@ -175,11 +176,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.searches.map((q) => q['page']), containsAll([0, 1]), reason: 'scrolling to the end loads page 2');
 
-    await tester.tap(find.text(en.t('opp.allRoles')));
+    await tester.tap(find.text(en.t('tx.anyProfession')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(en.t('roleCat.DATA')));
+    await tester.tap(find.text('Data Engineering'));
     await tester.pumpAndSettle();
-    expect(b.searches.last['roleCategory'], 'DATA');
+    expect(b.searches.last['specialization'], 'data-engineering');
+    expect(find.text('Data Engineering'), findsOneWidget, reason: 'the chip shows the chosen profession');
     expect(b.searches.last['page'], 0);
 
     await tester.enterText(find.byType(TextField).first, 'nothing');
@@ -189,7 +191,7 @@ void main() {
 
     await tester.tap(find.text(en.t('m.opp.clearFilters')));
     await tester.pumpAndSettle();
-    expect(b.searches.last.containsKey('roleCategory'), isFalse);
+    expect(b.searches.last.containsKey('specialization'), isFalse);
     expect(find.text('Engineer 0'), findsOneWidget);
   });
 
@@ -316,17 +318,19 @@ void main() {
 
     await tester.tap(find.text(en.t('candidate.addInterest')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(en.t('post.roleCategory')));
+    await tester.tap(find.text(en.t('tx.profession')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(en.t('roleCat.MOBILE')));
+    await tester.tap(find.text('Data Engineering'));
     await tester.pumpAndSettle();
+    await tester.enterText(inSheet(find.widgetWithText(TextField, en.t('candidate.keyword'))), 'kafka');
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('candidate.addInterest'))));
     await tester.pumpAndSettle();
 
     expect(b.interests, [
-      {'roleCategory': 'MOBILE'},
+      {'specialization': 'data-engineering', 'keyword': 'kafka'},
     ]);
-    expect(find.widgetWithText(InputChip, en.t('roleCat.MOBILE')), findsOneWidget);
+    expect(find.byType(InputChip), findsOneWidget);
+    expect(find.textContaining('Data Engineering'), findsOneWidget);
 
     await tester.tap(find.byTooltip(en.t('candidate.remove')));
     await tester.pumpAndSettle();
@@ -356,7 +360,7 @@ void main() {
   testWidgets('follow a company: adds a company-only interest, and can be undone', (tester) async {
     final b = Backend()
       ..interests = [
-        {'roleCategory': 'DATA'},
+        {'specialization': 'data-engineering'},
       ];
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
@@ -365,7 +369,7 @@ void main() {
     await tester.tap(find.text(en.t('opp.followCompany', {'company': 'Acme'})));
     await tester.pumpAndSettle();
     expect(b.interests, [
-      {'roleCategory': 'DATA'},
+      {'specialization': 'data-engineering'},
       {'companyId': 1},
     ]);
     expect(find.text(en.t('opp.followed')), findsOneWidget);
@@ -373,7 +377,7 @@ void main() {
     await tester.tap(find.text(en.t('opp.unfollowCompany', {'company': 'Acme'})));
     await tester.pumpAndSettle();
     expect(b.interests, [
-      {'roleCategory': 'DATA'},
+      {'specialization': 'data-engineering'},
     ], reason: 'other interests are kept');
   });
 }

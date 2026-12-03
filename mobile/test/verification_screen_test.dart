@@ -74,12 +74,16 @@ void main() {
     await frames(tester);
     expect(find.text(en.t('verify.generate')), findsOneWidget);
 
-    await tester.enterText(field(en.t('verify.company')), 'Acme');
+    // type part of the name, then pick the existing company from the list
+    await tester.enterText(field(en.t('verify.company')), 'acm');
+    await frames(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'Acme'));
+    await frames(tester);
     await tester.enterText(field(en.t('verify.role')), 'Backend Engineer');
     await tester.tap(find.text(en.t('verify.generate')));
     await frames(tester);
 
-    expect(started, {'companyName': 'Acme', 'roleTitle': 'Backend Engineer'});
+    expect(started, {'companyId': 1, 'roleTitle': 'Backend Engineer', 'showRoleTitle': true});
     expect(find.text('482913'), findsOneWidget);
     expect(find.text(en.t('verify.openPage')), findsOneWidget);
     expect(find.textContaining('Code expires in'), findsOneWidget);

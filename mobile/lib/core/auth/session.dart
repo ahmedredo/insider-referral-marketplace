@@ -118,8 +118,8 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
     }
   }
 
-  /// [username] is case-insensitive. The session continues in the role the user used last.
-  Future<void> login(String username, String password) => _signIn(_api.login(username, password));
+  /// The session continues in the role the user used last.
+  Future<void> login(String email, String password) => _signIn(_api.login(email, password));
 
   Future<void> register(RegisterRequest body) => _signIn(_api.register(body));
 
@@ -191,6 +191,14 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
   Future<void> updateMe(Me me) async {
     await _store.writeUser(me);
     if (state case final SignedIn s) state = s.copyWith(me: me);
+  }
+
+  /// Fetch the account again (review status, sign-up steps) and keep it. Errors are left to the caller.
+  Future<Me?> reloadMe() async {
+    if (state is! SignedIn) return null;
+    final me = await _api.me();
+    await updateMe(me);
+    return me;
   }
 
   Future<void> reloadReferrerStatus() async {

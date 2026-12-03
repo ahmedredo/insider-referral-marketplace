@@ -23,7 +23,7 @@ Map<String, Object?> req(int id, String status, {String? deadline, String side =
   'id': id,
   'status': status,
   'disputed': false,
-  'opportunity': {'id': 7, 'title': 'Backend $id', 'companyName': 'Acme', 'roleCategory': 'BACKEND'},
+  'opportunity': {'id': 7, 'title': 'Backend $id', 'companyName': 'Acme', 'specialization': 'backend-development'},
   'offerId': 1,
   'price': 300,
   'payoutMode': status == 'REQUESTED' || status == 'UNDER_REVIEW' ? null : 'DIRECT',
@@ -31,7 +31,7 @@ Map<String, Object?> req(int id, String status, {String? deadline, String side =
   'createdAt': '2026-11-01T10:00:00Z',
   'updatedAt': '2026-11-01T10:00:00Z',
   'interviewConfirmDeadline': deadline,
-  'referrer': {'displayName': 'Me', 'anonymous': true, 'roleTitle': 'Backend Engineer', 'stats': {}},
+  'referrer': {'displayName': 'Anonymous Backend Engineer', 'anonymous': true, 'roleTitle': 'Backend Engineer', 'stats': {}},
   'viewerSide': side,
   'candidate': {
     'fullName': 'Sara Candidate',
@@ -51,6 +51,9 @@ Map<String, Object?> profile({String mode = 'ANONYMOUS', String payout = 'DIRECT
   'verificationStatus': 'VERIFIED',
   'payoutMode': payout,
   'instapayNumber': instapay,
+  'instapayName': 'MONA R****',
+  'nickname': 'Quiet Owl',
+  'showRoleTitle': true,
   'stats': {'referralsSent': 4, 'reachedInterview': 2, 'ratingCount': 0},
 };
 
@@ -110,6 +113,7 @@ class Backend {
         }
         return (200, profile(mode: '${b['displayMode']}', payout: '${b['payoutMode']}'));
       }
+      if (p == '/referrer/nickname-suggestions') return (200, ['Ginger Cat', 'Brave Fox']);
       if (p == '/referrer/payout-preview') {
         return (200, {'price': 200, 'directCommissionPct': 20, 'directNet': 160, 'platformCommissionPct': 25, 'platformNet': 150});
       }
@@ -124,40 +128,27 @@ class Backend {
                 'companyId': 1,
                 'companyName': 'Acme',
                 'title': 'Backend 7',
-                'roleCategory': 'BACKEND',
+                'specialization': {'code': 'backend-development', 'name': 'Backend Development'},
                 'status': 'OPEN',
                 'openOffers': 1,
               },
               'price': 300,
               'capacity': 5,
               'acceptedCount': 2,
+              'othersReferring': 1,
               'status': 'OPEN',
               'createdAt': '2026-11-01T10:00:00Z',
             },
           ],
         );
       }
-      if (p == '/offers/1/clear') return (200, {'offerId': 1, 'closedRequests': 3});
+      if (p == '/offers/1/clear') return (200, {'offerId': 1, 'closedRequests': 3, 'postRemoved': false, 'othersReferring': 1});
       if (p == '/opportunities' && o.method == 'POST') {
         if (exists) return (409, {'code': 'OPPORTUNITY_EXISTS', 'message': 'This opportunity already exists — join it instead. id=42'});
-        return (
-          201,
-          {'id': 9, 'companyId': 1, 'companyName': 'Acme', 'title': 'x', 'roleCategory': 'BACKEND', 'status': 'OPEN', 'openOffers': 1},
-        );
+        return (201, {'id': 9, 'companyId': 1, 'companyName': 'Acme', 'title': 'x', 'status': 'OPEN', 'openOffers': 1});
       }
       if (p == '/opportunities/42') {
-        return (
-          200,
-          {
-            'id': 42,
-            'companyId': 1,
-            'companyName': 'Acme',
-            'title': 'Existing',
-            'roleCategory': 'BACKEND',
-            'status': 'OPEN',
-            'openOffers': 1,
-          },
-        );
+        return (200, {'id': 42, 'companyId': 1, 'companyName': 'Acme', 'title': 'Existing', 'status': 'OPEN', 'openOffers': 1});
       }
       if (p == '/opportunities/42/offers') return (200, <Object?>[]);
       if (p == '/referrer/commissions') {
@@ -189,6 +180,17 @@ class Backend {
 }
 
 Finder inSheet(Finder f) => find.descendant(of: find.byType(BottomSheet), matching: f);
+
+/// Opens the profession picker on the post form and picks Backend Development.
+Future<void> pickBackend(WidgetTester tester) async {
+  await tester.ensureVisible(find.text(en.t('tx.professionPlaceholder')));
+  await tester.tap(find.text(en.t('tx.professionPlaceholder')));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(inSheet(find.text('Backend Development')));
+  await tester.pumpAndSettle();
+  await tester.tap(inSheet(find.text('Backend Development')));
+  await tester.pumpAndSettle();
+}
 
 String top(dynamic c) => c.read(routerProvider).routerDelegate.currentConfiguration.last.matchedLocation as String;
 
@@ -303,15 +305,20 @@ void main() {
 
     expect(find.text(en.t('offers.accepted', {'n': '2', 'cap': '5'})), findsOneWidget);
     expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(.4, .001));
+    expect(find.text(en.t('offers.othersOne')), findsOneWidget, reason: 'a colleague also refers on the post');
 
     await tester.tap(find.text(en.t('offers.clear')));
     await tester.pumpAndSettle();
-    expect(inSheet(find.text(en.t('offers.clearConfirm'))), findsOneWidget);
+    expect(
+      inSheet(find.text('${en.t('offers.clearConfirm')}\n\n${en.t('offers.postStays', {'n': '1'})}')),
+      findsOneWidget,
+      reason: 'explains the refunds and that the post stays for the colleague',
+    );
     expect(b.calls, isNot(contains('POST /offers/1/clear')));
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('offers.clear'))));
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /offers/1/clear'));
-    expect(find.text(en.t('offers.cleared', {'n': '3'})), findsOneWidget);
+    expect(find.text('${en.t('offers.cleared', {'n': '3'})}\n${en.t('offers.keptPost', {'n': '1'})}'), findsOneWidget);
   });
 
   testWidgets('post: OPPORTUNITY_EXISTS offers "join instead" and opens the existing one', (tester) async {
@@ -325,12 +332,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Senior Backend');
-    await tester.enterText(find.widgetWithText(TextFormField, '${en.t('post.jobLink')} (${en.t('common.optional')})'), 'https://jobs.acme.com/1');
+    await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobLink')), 'https://jobs.acme.com/1');
+    await pickBackend(tester);
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
     await tester.pumpAndSettle();
 
     final sent = b.bodies['POST /opportunities'] as Map;
     expect(sent['title'], 'Senior Backend');
+    expect(sent['specialization'], 'backend-development');
     expect(sent['price'], 200);
     expect(sent['capacity'], 10);
     expect(find.text(en.t('post.exists')), findsOneWidget);
@@ -341,7 +350,7 @@ void main() {
     expect(find.text(en.t('post.join')), findsWidgets, reason: 'verified referrer of the same company can join');
   });
 
-  testWidgets('profile: live preview follows the anonymity choice; InstaPay error under its field', (tester) async {
+  testWidgets('profile: live preview follows nickname, anonymity and job title; InstaPay checks', (tester) async {
     final b = Backend();
     final c = await pumpApp(
       tester,
@@ -351,18 +360,41 @@ void main() {
     c.read(routerProvider).go('/referrer/profile');
     await tester.pumpAndSettle();
 
-    expect(find.text('Anonymous · Backend Engineer'), findsOneWidget);
+    Finder preview(String text) => find.descendant(of: find.byType(Card), matching: find.text(text));
+    expect(preview('Quiet Owl'), findsOneWidget, reason: 'anonymous: shown by nickname');
+    await tester.tap(find.text('Brave Fox'));
+    await tester.pump();
+    expect(preview('Brave Fox'), findsOneWidget, reason: 'a suggested nickname fills the field');
+
     await tester.tap(find.text(en.t('ref.public')));
     await tester.pump();
-    expect(find.text('Mona Referrer'), findsWidgets);
-    expect(find.text('Anonymous · Backend Engineer'), findsNothing);
+    expect(preview('Mona Referrer'), findsOneWidget);
+    expect(find.widgetWithText(TextField, en.t('ref.nickname')), findsNothing, reason: 'nickname only when anonymous');
+
+    await tester.ensureVisible(find.text(en.t('ref.showRoleTitle', {'role': 'Backend Engineer'})));
+    await tester.pumpAndSettle();
+    expect(preview('Backend Engineer · Acme'), findsOneWidget);
+    await tester.tap(find.text(en.t('ref.showRoleTitle', {'role': 'Backend Engineer'})));
+    await tester.pump();
+    expect(preview('Acme'), findsOneWidget, reason: 'job title hidden from job seekers');
     expect(find.text(en.t('ref.netPreview', {'price': '200', 'net': '160'})), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, en.t('ref.instapayName')), 'mona reda');
+    await tester.pump();
+    expect(find.text(en.t('err.INVALID_INSTAPAY_NAME')), findsOneWidget, reason: 'checked while typing');
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, en.t('common.save'))).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, en.t('ref.instapayName')), 'mona r****');
+    await tester.pump();
+    expect(find.text('MONA R****'), findsOneWidget, reason: 'typed in capitals, like InstaPay shows it');
 
     await tester.enterText(find.widgetWithText(TextField, en.t('ref.instapay')), '');
     await tester.tap(find.widgetWithText(FilledButton, en.t('common.save')));
     await tester.pumpAndSettle();
     expect(find.text(en.t('err.INSTAPAY_REQUIRED')), findsOneWidget);
-    expect((b.bodies['PUT /referrer/profile'] as Map)['displayMode'], 'PUBLIC');
+    final sent = b.bodies['PUT /referrer/profile'] as Map;
+    expect(sent['displayMode'], 'PUBLIC');
+    expect(sent['instapayName'], 'MONA R****');
+    expect(sent['showRoleTitle'], isFalse);
   });
 
   testWidgets('commissions: overdue banner; proof upload', (tester) async {
@@ -387,7 +419,7 @@ void main() {
     expect(find.text(en.t('comm.proofSent')), findsOneWidget);
   });
 
-  testWidgets('post: job link is optional and hidden for internal roles; type, mode and deadline are sent', (tester) async {
+  testWidgets('post: profession and job link are required; the link is hidden for internal roles', (tester) async {
     final b = Backend();
     final c = await pumpApp(
       tester,
@@ -397,12 +429,19 @@ void main() {
     c.read(routerProvider).go('/referrer/post');
     await tester.pumpAndSettle();
 
-    final linkLabel = '${en.t('post.jobLink')} (${en.t('common.optional')})';
+    final linkLabel = en.t('post.jobLink');
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Platform Engineer');
-    expect(find.widgetWithText(TextFormField, linkLabel), findsOneWidget, reason: 'public role: optional link field');
+    expect(find.widgetWithText(TextFormField, linkLabel), findsOneWidget, reason: 'public role: link field');
+    await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('err.JOB_LINK_REQUIRED')), findsOneWidget);
+    expect(find.text(en.t('tx.professionRequired')), findsOneWidget);
+    expect(b.calls, isNot(contains('POST /opportunities')));
     await tester.enterText(find.widgetWithText(TextFormField, linkLabel), 'not a link');
+    await pickBackend(tester);
 
     await tester.ensureVisible(find.text(en.t('post.internal')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(en.t('post.internal')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextFormField, linkLabel), findsNothing, reason: 'internal role: no link field');
@@ -421,6 +460,7 @@ void main() {
 
     final sent = b.bodies['POST /opportunities'] as Map;
     expect(sent['internal'], isTrue);
+    expect(sent['specialization'], 'backend-development');
     expect(sent.containsKey('jobLink'), isFalse);
     expect(sent['employmentType'], 'FULL_TIME');
     expect(sent['workMode'], 'REMOTE');

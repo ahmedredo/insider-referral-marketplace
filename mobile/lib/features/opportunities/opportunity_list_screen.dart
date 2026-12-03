@@ -10,6 +10,7 @@ import '../../core/catalog.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../common/sheets.dart';
+import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
 import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
@@ -46,7 +47,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
   OpportunityFilter get _f => ref.read(opportunityFilterProvider);
   void _set(OpportunityFilter f) => ref.read(opportunityFilterProvider.notifier).set(f);
 
-  /// Reset: empty search box and no filters (all roles, all levels, any company, any location).
+  /// Reset: empty search box and no filters.
   void _reset() {
     _debounce?.cancel();
     _search.clear();
@@ -60,16 +61,38 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
     _debounce = Timer(const Duration(milliseconds: 400), () => _set(_f.copyWith(q: q)));
   }
 
-  Future<void> _pickRole(I18n t) async {
+  Future<void> _pickProfession(I18n t) async {
+    final v = await pickProfession(context, ref, anyLabel: t.t('tx.anyProfession'), selected: _f.profession);
+    if (v != null) _set(_f.copyWith(profession: v));
+  }
+
+  Future<void> _pickIndustry(I18n t) async {
+    final v = await pickIndustry(context, ref, selected: _f.industry, anyLabel: t.t('tx.anyIndustry'));
+    if (v != null) _set(_f.copyWith(industry: () => v.isEmpty ? null : v));
+  }
+
+  Future<void> _pickWorkMode(I18n t) async {
     final v = await showChoiceSheet<String>(
       context,
-      title: t.t('post.roleCategory'),
-      options: [for (final r in roleCategories) (r, t.t('roleCat.$r'))],
-      selected: _f.roleCategory,
-      anyLabel: t.t('opp.allRoles'),
+      title: t.t('post.workMode'),
+      options: [for (final m in WorkMode.values) (m.wire, t.t('workMode.${m.wire}'))],
+      selected: _f.workMode?.wire,
+      anyLabel: t.t('tx.anyWorkMode'),
       clearValue: '',
     );
-    if (v != null) _set(_f.copyWith(roleCategory: () => v.isEmpty ? null : v));
+    if (v != null) _set(_f.copyWith(workMode: () => WorkMode.values.where((m) => m.wire == v).firstOrNull));
+  }
+
+  Future<void> _pickEmployment(I18n t) async {
+    final v = await showChoiceSheet<String>(
+      context,
+      title: t.t('post.employmentType'),
+      options: [for (final m in EmploymentType.values) (m.wire, t.t('employment.${m.wire}'))],
+      selected: _f.employmentType?.wire,
+      anyLabel: t.t('tx.anyEmployment'),
+      clearValue: '',
+    );
+    if (v != null) _set(_f.copyWith(employmentType: () => EmploymentType.values.where((m) => m.wire == v).firstOrNull));
   }
 
   Future<void> _pickLevel(I18n t) async {
@@ -136,6 +159,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
     final t = ref.watch(i18nProvider);
     final f = ref.watch(opportunityFilterProvider);
     final feed = ref.watch(opportunityFeedProvider);
+    final tx = ref.watch(taxonomyProvider).valueOrNull;
 
     return Scaffold(
       appBar: brandAppBar(title: t.t('nav.opportunities')),
@@ -145,7 +169,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
             padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
             child: SearchBar(
               controller: _search,
-              hintText: t.t('opp.searchPlaceholder'),
+              hintText: t.t('tx.searchPlaceholder'),
               leading: const Icon(Icons.search),
               elevation: const WidgetStatePropertyAll(0),
               onChanged: _onSearch,
@@ -183,10 +207,25 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
                       onPressed: _reset,
                     ),
                   ),
+                if (f.skill != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: InputChip(
+                      label: Text(t.t('tx.skillFilter', {'skill': f.skill})),
+                      selected: true,
+                      showCheckmark: false,
+                      onDeleted: () => _set(f.copyWith(skill: () => null)),
+                    ),
+                  ),
                 _FilterChip(
-                  label: f.roleCategory == null ? t.t('opp.allRoles') : t.t('roleCat.${f.roleCategory}'),
-                  active: f.roleCategory != null,
-                  onTap: () => _pickRole(t),
+                  label: professionLabel(tx, f.profession, t) ?? t.t('tx.anyProfession'),
+                  active: !f.profession.isAny,
+                  onTap: () => _pickProfession(t),
+                ),
+                _FilterChip(
+                  label: f.industry == null ? t.t('tx.anyIndustry') : (tx?.industryName(f.industry) ?? f.industry!),
+                  active: f.industry != null,
+                  onTap: () => _pickIndustry(t),
                 ),
                 _FilterChip(
                   label: f.seniority == null ? t.t('opp.allSeniority') : t.t('seniority.${f.seniority}'),
@@ -194,6 +233,16 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
                   onTap: () => _pickLevel(t),
                 ),
                 _FilterChip(label: f.company?.name ?? t.t('candidate.anyCompany'), active: f.company != null, onTap: () => _pickCompany(t)),
+                _FilterChip(
+                  label: f.workMode == null ? t.t('tx.anyWorkMode') : t.t('workMode.${f.workMode!.wire}'),
+                  active: f.workMode != null,
+                  onTap: () => _pickWorkMode(t),
+                ),
+                _FilterChip(
+                  label: f.employmentType == null ? t.t('tx.anyEmployment') : t.t('employment.${f.employmentType!.wire}'),
+                  active: f.employmentType != null,
+                  onTap: () => _pickEmployment(t),
+                ),
                 _FilterChip(
                   label: f.location.isEmpty ? t.t('opp.location') : f.location,
                   active: f.location.isNotEmpty,

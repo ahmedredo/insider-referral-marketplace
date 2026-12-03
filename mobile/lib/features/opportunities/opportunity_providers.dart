@@ -2,29 +2,63 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
+import '../common/taxonomy_pickers.dart';
 
-/// Search + filter chips of the opportunities tab.
+export '../common/taxonomy_pickers.dart' show Profession, taxonomyProvider;
+
+/// Search + filters of the jobs tab, the same as the website's: profession (a field or one specialization),
+/// industry, level, company, work mode, job type, skill and location.
 class OpportunityFilter {
-  const OpportunityFilter({this.q = '', this.roleCategory, this.seniority, this.company, this.location = ''});
+  const OpportunityFilter({
+    this.q = '',
+    this.profession = Profession.any,
+    this.industry,
+    this.seniority,
+    this.company,
+    this.workMode,
+    this.employmentType,
+    this.skill,
+    this.location = '',
+  });
 
   final String q;
-  final String? roleCategory, seniority;
+  final Profession profession;
+  final String? industry, seniority, skill;
   final Company? company;
+  final WorkMode? workMode;
+  final EmploymentType? employmentType;
   final String location;
 
-  bool get isEmpty => q.isEmpty && roleCategory == null && seniority == null && company == null && location.isEmpty;
+  bool get isEmpty =>
+      q.isEmpty &&
+      profession.isAny &&
+      industry == null &&
+      seniority == null &&
+      company == null &&
+      workMode == null &&
+      employmentType == null &&
+      skill == null &&
+      location.isEmpty;
 
   OpportunityFilter copyWith({
     String? q,
-    String? Function()? roleCategory,
+    Profession? profession,
+    String? Function()? industry,
     String? Function()? seniority,
     Company? Function()? company,
+    WorkMode? Function()? workMode,
+    EmploymentType? Function()? employmentType,
+    String? Function()? skill,
     String? location,
   }) => OpportunityFilter(
     q: q ?? this.q,
-    roleCategory: roleCategory != null ? roleCategory() : this.roleCategory,
+    profession: profession ?? this.profession,
+    industry: industry != null ? industry() : this.industry,
     seniority: seniority != null ? seniority() : this.seniority,
     company: company != null ? company() : this.company,
+    workMode: workMode != null ? workMode() : this.workMode,
+    employmentType: employmentType != null ? employmentType() : this.employmentType,
+    skill: skill != null ? skill() : this.skill,
     location: location ?? this.location,
   );
 
@@ -32,13 +66,17 @@ class OpportunityFilter {
   bool operator ==(Object other) =>
       other is OpportunityFilter &&
       other.q == q &&
-      other.roleCategory == roleCategory &&
+      other.profession == profession &&
+      other.industry == industry &&
       other.seniority == seniority &&
       other.company?.id == company?.id &&
+      other.workMode == workMode &&
+      other.employmentType == employmentType &&
+      other.skill == skill &&
       other.location == location;
 
   @override
-  int get hashCode => Object.hash(q, roleCategory, seniority, company?.id, location);
+  int get hashCode => Object.hash(q, profession, industry, seniority, company?.id, workMode, employmentType, skill, location);
 }
 
 class OpportunityFilterController extends Notifier<OpportunityFilter> {
@@ -84,8 +122,13 @@ class OpportunityFeed extends AsyncNotifier<Feed<Opportunity>> {
       .read(apiProvider)
       .searchOpportunities(
         q: f.q.trim(),
-        roleCategory: f.roleCategory,
+        field: f.profession.specialization == null ? f.profession.field : null,
+        specialization: f.profession.specialization,
+        industry: f.industry,
+        skill: f.skill,
         seniority: f.seniority,
+        workMode: f.workMode,
+        employmentType: f.employmentType,
         companyId: f.company?.id,
         location: f.location.trim(),
         page: page,
@@ -117,7 +160,7 @@ class OpportunityFeed extends AsyncNotifier<Feed<Opportunity>> {
 
 final opportunityFeedProvider = AsyncNotifierProvider<OpportunityFeed, Feed<Opportunity>>(OpportunityFeed.new);
 
-/// Companies for the filter and the interests editor (rarely changes; kept while the app runs).
+/// Approved companies for the filter and the alerts editor (rarely changes; kept while the app runs).
 final companiesProvider = FutureProvider<List<Company>>((ref) => ref.watch(apiProvider).searchCompanies());
 
 final opportunityProvider = FutureProvider.autoDispose.family<Opportunity, int>((ref, id) => ref.watch(apiProvider).getOpportunity(id));

@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
@@ -11,6 +13,7 @@ import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/referring_card.dart';
 import '../common/sheets.dart';
+import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
 import '../common/brand.dart';
@@ -149,7 +152,19 @@ class _NameCardState extends ConsumerState<_NameCard> {
                 ),
               ),
             ],
-            if (me != null) ...[const SizedBox(height: 12), Ltr('@${me.username}', style: Theme.of(context).textTheme.bodySmall)],
+            if (me != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: Ltr(me.email, style: Theme.of(context).textTheme.bodySmall)),
+                  TextButton.icon(
+                    onPressed: () => context.push(Paths.account),
+                    icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                    label: Text(t.t('nav.account')),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -253,11 +268,14 @@ class _RingPainter extends CustomPainter {
 class _InterestsCard extends ConsumerWidget {
   const _InterestsCard();
 
-  static String label(Interest i, I18n t, List<Company> companies) {
+  static String label(Interest i, I18n t, List<Company> companies, Taxonomy? tx) {
     final parts = [
-      if (i.roleCategory != null) t.t('roleCat.${i.roleCategory}'),
+      ?professionLabel(tx, Profession(field: i.field, specialization: i.specialization), t),
+      if (i.industry != null) tx?.industryName(i.industry) ?? i.industry!,
+      if (i.keyword != null) '“${i.keyword}”',
       if (i.seniority != null) t.t('seniority.${i.seniority}'),
       if (i.companyId != null) companies.where((c) => c.id == i.companyId).firstOrNull?.name ?? '#${i.companyId}',
+      if (i.location != null) i.location!,
     ];
     return parts.join(' · ');
   }
@@ -277,6 +295,7 @@ class _InterestsCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final interests = ref.watch(interestsProvider);
     final companies = ref.watch(companiesProvider).valueOrNull ?? const <Company>[];
+    final tx = ref.watch(taxonomyProvider).valueOrNull;
 
     return Card(
       child: Padding(
@@ -301,7 +320,7 @@ class _InterestsCard extends ConsumerWidget {
                     children: [
                       for (var i = 0; i < list.length; i++)
                         InputChip(
-                          label: Text(label(list[i], t, companies)),
+                          label: Text(label(list[i], t, companies, tx)),
                           onDeleted: () => _change(context, ref, () => ref.read(interestsProvider.notifier).removeAt(i)),
                           deleteButtonTooltipMessage: t.t('candidate.remove'),
                         ),
@@ -342,14 +361,32 @@ class _AddInterestSheet extends ConsumerStatefulWidget {
 }
 
 class _AddInterestSheetState extends ConsumerState<_AddInterestSheet> {
-  String? _role, _level;
+  Profession _profession = Profession.any;
+  String? _industry, _level;
   Company? _company;
+  final _keyword = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _keyword.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _keyword.dispose();
+    super.dispose();
+  }
+
+  String? get _kw => _keyword.text.trim().isEmpty ? null : _keyword.text.trim();
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     final companies = ref.watch(companiesProvider).valueOrNull ?? const <Company>[];
-    final valid = _role != null || _company != null;
+    final tx = ref.watch(taxonomyProvider).valueOrNull;
+    // at least a profession (or field), industry, company or keyword
+    final valid = !_profession.isAny || _industry != null || _company != null || _kw != null;
 
     Widget picker(String title, String value, VoidCallback onTap) => ListTile(
       contentPadding: EdgeInsets.zero,
@@ -361,56 +398,73 @@ class _AddInterestSheetState extends ConsumerState<_AddInterestSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(t.t('candidate.addInterest'), style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            picker(t.t('post.roleCategory'), _role == null ? t.t('opp.allRoles') : t.t('roleCat.$_role'), () async {
-              final v = await showChoiceSheet<String>(
-                context,
-                title: t.t('post.roleCategory'),
-                options: [for (final r in roleCategories) (r, t.t('roleCat.$r'))],
-                selected: _role,
-                anyLabel: t.t('opp.allRoles'),
-                clearValue: '',
-              );
-              if (v != null) setState(() => _role = v.isEmpty ? null : v);
-            }),
-            picker(t.t('verify.company'), _company?.name ?? t.t('candidate.anyCompany'), () async {
-              const any = Company(id: -1, name: '');
-              final v = await showChoiceSheet<Company>(
-                context,
-                title: t.t('verify.company'),
-                options: [for (final c in companies) (c, c.name)],
-                selected: _company,
-                anyLabel: t.t('candidate.anyCompany'),
-                clearValue: any,
-              );
-              if (v != null) setState(() => _company = v.id == -1 ? null : v);
-            }),
-            picker(t.t('post.seniority'), _level == null ? t.t('opp.allSeniority') : t.t('seniority.$_level'), () async {
-              final v = await showChoiceSheet<String>(
-                context,
-                title: t.t('post.seniority'),
-                options: [for (final s in seniorities) (s, t.t('seniority.$s'))],
-                selected: _level,
-                anyLabel: t.t('opp.allSeniority'),
-                clearValue: '',
-              );
-              if (v != null) setState(() => _level = v.isEmpty ? null : v);
-            }),
-            if (!valid) Text(t.t('m.interests.needOne'), style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: valid
-                  ? () => Navigator.pop(context, Interest(roleCategory: _role, companyId: _company?.id, seniority: _level))
-                  : null,
-              child: Text(t.t('candidate.addInterest')),
-            ),
-          ],
+        padding: EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t.t('candidate.addInterest'), style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(t.t('candidate.interestsText'), style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              picker(t.t('tx.profession'), professionLabel(tx, _profession, t) ?? t.t('tx.anyProfession'), () async {
+                final v = await pickProfession(context, ref, anyLabel: t.t('tx.anyProfession'), selected: _profession);
+                if (v != null) setState(() => _profession = v);
+              }),
+              picker(t.t('tx.industry'), _industry == null ? t.t('tx.anyIndustry') : (tx?.industryName(_industry) ?? _industry!), () async {
+                final v = await pickIndustry(context, ref, selected: _industry, anyLabel: t.t('tx.anyIndustry'));
+                if (v != null) setState(() => _industry = v.isEmpty ? null : v);
+              }),
+              picker(t.t('verify.company'), _company?.name ?? t.t('candidate.anyCompany'), () async {
+                const any = Company(id: -1, name: '');
+                final v = await showChoiceSheet<Company>(
+                  context,
+                  title: t.t('verify.company'),
+                  options: [for (final c in companies) (c, c.name)],
+                  selected: _company,
+                  anyLabel: t.t('candidate.anyCompany'),
+                  clearValue: any,
+                );
+                if (v != null) setState(() => _company = v.id == -1 ? null : v);
+              }),
+              picker(t.t('post.seniority'), _level == null ? t.t('opp.allSeniority') : t.t('seniority.$_level'), () async {
+                final v = await showChoiceSheet<String>(
+                  context,
+                  title: t.t('post.seniority'),
+                  options: [for (final s in seniorities) (s, t.t('seniority.$s'))],
+                  selected: _level,
+                  anyLabel: t.t('opp.allSeniority'),
+                  clearValue: '',
+                );
+                if (v != null) setState(() => _level = v.isEmpty ? null : v);
+              }),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _keyword,
+                maxLength: 40,
+                decoration: InputDecoration(labelText: t.t('candidate.keyword'), hintText: t.t('candidate.keywordPlaceholder')),
+              ),
+              if (!valid) Text(t.t('m.interests.needOne'), style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: valid
+                    ? () => Navigator.pop(
+                        context,
+                        Interest(
+                          field: _profession.specialization == null ? _profession.field : null,
+                          specialization: _profession.specialization,
+                          industry: _industry,
+                          companyId: _company?.id,
+                          seniority: _level,
+                          keyword: _kw,
+                        ),
+                      )
+                    : null,
+                child: Text(t.t('candidate.addInterest')),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/preferences.dart';
+import '../features/auth/account_screens.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/onboarding_screen.dart';
 import '../features/auth/register_screen.dart';
@@ -87,6 +88,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           },
           next: s.uri.queryParameters['next'] ?? '/',
         ),
+      ),
+      GoRoute(path: Paths.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
+      GoRoute(
+        path: Paths.resetPassword,
+        builder: (_, s) => ResetPasswordScreen(token: s.uri.queryParameters['token']),
+      ),
+      GoRoute(
+        path: Paths.verifyEmail,
+        builder: (_, s) => VerifyEmailScreen(token: s.uri.queryParameters['token']),
+      ),
+      GoRoute(
+        path: Paths.account,
+        builder: (_, s) => AccountSetupScreen(welcome: s.uri.queryParameters.containsKey('welcome')),
+        routes: [GoRoute(path: 'password', builder: (_, _) => const ChangePasswordScreen())],
       ),
       GoRoute(path: Paths.settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(path: Paths.webOnly, builder: (_, _) => const WebOnlyScreen()),

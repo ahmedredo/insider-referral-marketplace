@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
@@ -101,8 +103,42 @@ class _JobCard extends ConsumerWidget {
                 style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
+            if (o.specialization != null || o.industry != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                [
+                  if (o.field != null && o.specialization != null)
+                    '${o.field!.name} › ${o.specialization!.name}'
+                  else
+                    ?o.specialization?.name,
+                  ?o.industry?.name,
+                ].join(' · '),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
             const SizedBox(height: 12),
             OpportunityBadges(o, showStatus: true),
+            if (o.skills.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(t.t('tx.skills'), style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              // a skill opens the jobs that ask for it
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final skill in o.skills)
+                    ActionChip(
+                      label: Text(skill),
+                      tooltip: t.t('tx.skillFilter', {'skill': skill}),
+                      onPressed: () {
+                        ref.read(opportunityFilterProvider.notifier).set(OpportunityFilter(skill: skill));
+                        context.go(Paths.opportunities);
+                      },
+                    ),
+                ],
+              ),
+            ],
             if (isCandidate) ...[const SizedBox(height: 8), FollowCompanyButton(o)],
             if ((o.location ?? '').isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -238,7 +274,17 @@ class ReferrerOfferCard extends ConsumerWidget {
                 Expanded(
                   child: Text(t.money(offer.price), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 ),
-                full ? ToneChip(t.t('opp.full'), Tone.muted) : Text(t.t('opp.remaining', {'n': t.number(offer.remainingCapacity)})),
+                Flexible(
+                  child: switch ((full, offer.capacityMode)) {
+                    (true, CapacityMode.atATime) => Text(t.t('opp.fullNow'), textAlign: TextAlign.end, style: theme.textTheme.bodySmall),
+                    (true, _) => ToneChip(t.t('opp.full'), Tone.muted),
+                    (false, CapacityMode.atATime) => Text(
+                      t.t('opp.openNow', {'n': t.number(offer.remainingCapacity), 'cap': t.number(offer.capacity)}),
+                      textAlign: TextAlign.end,
+                    ),
+                    (false, _) => Text(t.t('opp.remaining', {'n': t.number(offer.remainingCapacity)})),
+                  },
+                ),
               ],
             ),
             if (onRequest != null && !full) ...[

@@ -24,6 +24,7 @@ class _JoinOpportunityCardState extends ConsumerState<JoinOpportunityCard> {
   final _form = GlobalKey<FormState>();
   final _price = TextEditingController(text: '200');
   final _capacity = TextEditingController(text: '10');
+  CapacityMode _mode = CapacityMode.total;
   bool _busy = false;
 
   @override
@@ -40,7 +41,12 @@ class _JoinOpportunityCardState extends ConsumerState<JoinOpportunityCard> {
     try {
       await ref
           .read(apiProvider)
-          .joinOpportunity(widget.opportunity.id, price: int.tryParse(_price.text), capacity: int.parse(_capacity.text));
+          .joinOpportunity(
+            widget.opportunity.id,
+            price: int.tryParse(_price.text),
+            capacity: int.parse(_capacity.text),
+            capacityMode: _mode,
+          );
       hapticSuccess();
       ref
         ..invalidate(myOffersProvider)
@@ -80,7 +86,7 @@ class _JoinOpportunityCardState extends ConsumerState<JoinOpportunityCard> {
               const SizedBox(height: 4),
               Text(t.t('m.post.joinText'), style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 12),
-              PriceCapacityFields(price: _price, capacity: _capacity),
+              PriceCapacityFields(price: _price, capacity: _capacity, mode: _mode, onMode: (m) => setState(() => _mode = m)),
               const SizedBox(height: 12),
               BusyButton(label: t.t('post.join'), busy: _busy, onPressed: _join),
             ],

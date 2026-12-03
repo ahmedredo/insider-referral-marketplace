@@ -3,16 +3,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/models.dart';
 import '../../core/preferences.dart';
 import '../common/forms.dart';
 import 'referrer_providers.dart';
 
-/// Price + capacity inputs with a live "you receive …" preview (shared by post, join and edit).
+/// Price + candidate limit (in total or at a time) with a live "you receive …" preview (shared by post, join and
+/// edit).
 class PriceCapacityFields extends ConsumerStatefulWidget {
-  const PriceCapacityFields({super.key, required this.price, required this.capacity, this.minCapacity = 1});
+  const PriceCapacityFields({super.key, required this.price, required this.capacity, this.minCapacity = 1, this.mode, this.onMode});
 
   final TextEditingController price;
   final TextEditingController capacity;
+
+  /// How the limit works; shown when [onMode] is given.
+  final CapacityMode? mode;
+  final ValueChanged<CapacityMode>? onMode;
 
   /// Already accepted requests: capacity can't go below this.
   final int minCapacity;
@@ -30,12 +36,16 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
     super.initState();
     _previewPrice = num.tryParse(widget.price.text);
     widget.price.addListener(_priceChanged);
+    widget.capacity.addListener(_capacityChanged);
   }
+
+  void _capacityChanged() => setState(() {});
 
   @override
   void dispose() {
     _debounce?.cancel();
     widget.price.removeListener(_priceChanged);
+    widget.capacity.removeListener(_capacityChanged);
     super.dispose();
   }
 
@@ -86,6 +96,20 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
             ),
           ],
         ),
+        if (widget.onMode != null) ...[
+          const SizedBox(height: 12),
+          Text(t.t('capacity.how'), style: Theme.of(context).textTheme.titleSmall),
+          for (final m in CapacityMode.values)
+            RadioListTile<CapacityMode>(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: m,
+              groupValue: widget.mode ?? CapacityMode.total,
+              onChanged: (v) => widget.onMode!(v ?? CapacityMode.total),
+              title: Text(t.t('capacity.${m.apiName}', {'n': widget.capacity.text.isEmpty ? 'N' : widget.capacity.text})),
+              subtitle: Text(t.t('capacity.${m.apiName}.hint', {'n': widget.capacity.text.isEmpty ? 'N' : widget.capacity.text})),
+            ),
+        ],
         const SizedBox(height: 8),
         preview.when(
           loading: () => const SizedBox(height: 20),

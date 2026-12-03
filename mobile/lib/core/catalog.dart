@@ -3,12 +3,8 @@ import 'package:intl/intl.dart' show Bidi;
 
 import 'i18n/i18n.dart';
 
-/// Same lists as web/src/app/shared/shared.ts.
-const roleCategories = [
-  'SOFTWARE_ENGINEER', 'BACKEND', 'FRONTEND', 'MOBILE', 'DATA', 'DEVOPS', 'QA', //
-  'PRODUCT', 'DESIGN', 'MARKETING', 'SALES', 'FINANCE', 'HR', 'OTHER',
-];
-const seniorities = ['INTERN', 'JUNIOR', 'MID', 'SENIOR', 'LEAD'];
+/// Job levels, as the API's Seniority (professions and industries come from GET /taxonomy).
+const seniorities = ['INTERN', 'JUNIOR', 'MID', 'SENIOR', 'LEAD', 'MANAGER', 'DIRECTOR', 'EXECUTIVE'];
 
 /// Text someone typed keeps its own direction (an English message inside the Arabic UI reads LTR).
 TextDirection textDirOf(String text) => Bidi.detectRtlDirectionality(text) ? TextDirection.rtl : TextDirection.ltr;

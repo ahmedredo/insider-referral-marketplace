@@ -17,14 +17,13 @@ void main() {
     expect(out.text, '123456');
   });
 
-  test('usernames follow the server rule (3-30 of letters, digits, . and _)', () {
-    for (final ok in ['abc', 'Mona.Test', 'sara_ali1', 'a' * 30, '_x_']) {
-      expect(validateUsername(ok, en), isNull, reason: ok);
+  test('emails need a name, @ and a domain', () {
+    for (final ok in ['mona@example.com', ' Mona.Ali+jobs@mail.co.uk ']) {
+      expect(validateEmail(ok, en), isNull, reason: ok);
     }
-    for (final bad in ['ab', 'a' * 31, '.mona', 'mona.', 'mona test', 'a@b.com', 'منى', 'mo-na', '']) {
-      expect(validateUsername(bad, en), isNotNull, reason: bad);
+    for (final bad in ['', 'mona', 'mona@', '@example.com', 'mona@example', 'mo na@example.com']) {
+      expect(validateEmail(bad, en), isNotNull, reason: bad);
     }
-    expect(validateUsername('mo-na', en), en.t('err.INVALID_USERNAME'));
   });
 
   test('LinkedIn and password checks', () {
@@ -36,8 +35,8 @@ void main() {
   });
 
   test('server errors go under the matching input, everything else in the banner', () {
-    const taken = ApiError(status: 409, code: 'USERNAME_TAKEN', message: 'taken');
-    expect(fieldError(taken, 'username', en), en.t('err.USERNAME_TAKEN'));
+    const taken = ApiError(status: 409, code: 'EMAIL_TAKEN', message: 'taken');
+    expect(fieldError(taken, 'email', en), en.t('err.EMAIL_TAKEN'));
     expect(fieldError(taken, 'password', en), isNull);
     expect(formError(taken, en), isNull);
     expect(fieldError(const ApiError(code: 'JOB_LINK_REQUIRED'), 'jobLink', en), en.t('err.JOB_LINK_REQUIRED'));

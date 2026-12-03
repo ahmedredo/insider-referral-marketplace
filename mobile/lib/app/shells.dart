@@ -6,6 +6,7 @@ import '../core/api/models.dart';
 import '../core/auth/session.dart';
 import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
+import '../features/auth/account_banner.dart';
 
 /// One app for everyone — like the website, nothing to switch. The branches are always:
 /// 0 Jobs · 1 Requests · 2 My posts · 3 Alerts · 4 Profile. "My posts" is only shown to people who refer;
@@ -20,7 +21,9 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
-    final refers = ref.watch(meProvider)?.holds(Role.referrer) ?? false;
+    final me = ref.watch(meProvider);
+    final refers = me?.holds(Role.referrer) ?? false;
+    final banner = AccountBanner.visible(me);
     final all = <(int, IconData, IconData, String)>[
       (0, Icons.work_outline, Icons.work, t.t('m.nav.jobs')),
       (1, Icons.inbox_outlined, Icons.inbox, t.t('m.nav.requests')),
@@ -30,10 +33,20 @@ class AppShell extends ConsumerWidget {
     ];
     final selected = all.indexWhere((d) => d.$1 == shell.currentIndex);
     return Scaffold(
-      body: shell,
+      // the account review and the open sign-up steps show above every tab, like the website's banner
+      body: Column(
+        children: [
+          if (banner) const SafeArea(bottom: false, child: AccountBanner()),
+          Expanded(
+            child: MediaQuery.removePadding(context: context, removeTop: banner, child: shell),
+          ),
+        ],
+      ),
       // hairline above the tabs, like the line under the website's header
       bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: context.colors.line))),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.colors.line)),
+        ),
         child: NavigationBar(
           selectedIndex: selected < 0 ? 0 : selected,
           // tapping the current tab again goes back to its first page
@@ -41,9 +54,7 @@ class AppShell extends ConsumerWidget {
             final branch = all[i].$1;
             shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
           },
-          destinations: [
-            for (final d in all) NavigationDestination(icon: Icon(d.$2), selectedIcon: Icon(d.$3), label: d.$4),
-          ],
+          destinations: [for (final d in all) NavigationDestination(icon: Icon(d.$2), selectedIcon: Icon(d.$3), label: d.$4)],
         ),
       ),
     );

@@ -51,8 +51,8 @@
  "m.dur.days": "{n} days",
  "m.req.cost": "A request costs 1 point. You get it back if the referrer does not respond in time.",
  "m.points.nextReset": "Points renew {t}",
- "m.interests.empty": "No interests yet — add one and we will tell you as soon as a matching opportunity is posted.",
- "m.interests.needOne": "Pick at least a role or a company.",
+ "m.interests.empty": "No job alerts yet — add one and we will tell you as soon as a matching job is posted.",
+ "m.interests.needOne": "Pick at least a profession, an industry, a company or a keyword.",
  "err.CV_TOO_LARGE": "The file is larger than 5 MB. Choose a smaller one.",
  "m.incoming.toReview": "New",
  "m.incoming.inProgress": "In progress",
@@ -88,8 +88,6 @@
  "m.post.submit": "Post opportunity",
  "m.post.joinText": "This opportunity is at your company. Set your price and how many candidates you will accept.",
  "m.offers.empty": "No offers yet. Post an opportunity at your company.",
- "m.offers.deleteText": "The offer is removed. Requests not yet sent to HR are closed and the candidates get their points back.",
- "m.offers.deleted": "Offer removed",
  "m.offers.priceNote": "A new price applies to new requests only.",
  "m.comm.empty": "You owe no commission.",
  "m.ref.previewTitle": "This is how candidates see you:",
@@ -119,5 +117,8 @@
  "m.referring.pending": "Checking",
  "m.referring.rejected": "Not confirmed",
  "m.referring.notConfirmed": "Not confirmed yet",
- "m.referring.profile": "How job seekers see you"
+ "m.referring.profile": "How job seekers see you",
+ "m.val.email": "Enter a valid email address",
+ "m.auth.showPassword": "Show password",
+ "m.auth.hidePassword": "Hide password"
 }

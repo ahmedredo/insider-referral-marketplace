@@ -40,17 +40,49 @@ Map<String, Object?> meJson({String role = 'CANDIDATE', List<String>? roles}) =>
   'id': 1,
   'role': role,
   'roles': roles ?? [role],
-  'username': 'sara.test',
-  'locale': 'ar',
+  'email': 'sara@test.dev',
+  'locale': 'en',
+  'approvalStatus': 'APPROVED',
+  'emailVerified': true,
+  'hasPassword': true,
+  'linkedinUrl': 'https://www.linkedin.com/in/sara-test',
+  'linkedinStatus': 'VERIFIED',
 };
 
 Me meFrom({String role = 'CANDIDATE', List<String>? roles}) => Me.fromJson(meJson(role: role, roles: roles));
 
-/// Answers token refreshes (any refresh token is accepted) and delegates the rest.
+/// A small job taxonomy, like GET /taxonomy.
+const taxonomyJson = {
+  'fields': [
+    {
+      'code': 'software-and-it',
+      'name': 'Software & IT',
+      'specializations': [
+        {'code': 'backend-development', 'name': 'Backend Development'},
+        {'code': 'qa-and-testing', 'name': 'QA & Testing'},
+      ],
+    },
+    {
+      'code': 'data-and-ai',
+      'name': 'Data & AI',
+      'specializations': [
+        {'code': 'data-engineering', 'name': 'Data Engineering'},
+      ],
+    },
+  ],
+  'industries': [
+    {'code': 'telecommunications', 'name': 'Telecommunications'},
+    {'code': 'banking', 'name': 'Banking'},
+  ],
+  'seniorities': ['INTERN', 'JUNIOR', 'MID', 'SENIOR', 'LEAD', 'MANAGER', 'DIRECTOR', 'EXECUTIVE'],
+};
+
+/// Answers token refreshes (any refresh token is accepted) and the taxonomy, and delegates the rest.
 Handler withRefresh(Handler rest, {String role = 'CANDIDATE', List<String>? roles}) => (o) async {
   if (o.path.endsWith('/auth/refresh')) {
     return (200, {...tokens('a-new', 'r-new', role: role, roles: roles)});
   }
+  if (o.path.endsWith('/taxonomy')) return (200, taxonomyJson);
   return rest(o);
 };
 

@@ -6,6 +6,16 @@ abstract final class Paths {
   static const login = '/login';
   static const register = '/register';
   static const settings = '/settings';
+
+  // password and email links (the same paths as the website's emailed links: /reset-password?token=…)
+  static const forgotPassword = '/forgot-password';
+  static const resetPassword = '/reset-password';
+  static const verifyEmail = '/verify-email';
+
+  /// The two sign-up steps (email, LinkedIn), each with its own status.
+  static const account = '/account';
+  static const accountWelcome = '/account?welcome=1';
+  static const changePassword = '/account/password';
   static const webOnly = '/web-only';
 
   /// `/switch-role?to=REFERRER&next=/referrer/requests`: switches the role, then opens `next`.
@@ -37,7 +47,7 @@ abstract final class Paths {
   static String requestChat(int id) => '/requests/$id/chat';
 
   /// Screens reachable without an account.
-  static const guest = {onboarding, login, register};
+  static const guest = {onboarding, login, register, forgotPassword, resetPassword, verifyEmail};
 
   /// Where a signed-in user is sent away from.
   static const entry = {'/', splash, onboarding, login, register, webOnly};

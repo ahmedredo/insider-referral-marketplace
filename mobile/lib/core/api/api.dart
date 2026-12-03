@@ -35,20 +35,17 @@ class Api {
   Future<TokenResponse> register(RegisterRequest body) =>
       _call(_dio.post('$_b/auth/register', data: body.toJson()), (d) => TokenResponse.fromJson(_j(d)));
 
-  /// [username] is case-insensitive.
-  Future<TokenResponse> login(String username, String password) =>
-      _call(_dio.post('$_b/auth/login', data: {'username': username, 'password': password}), (d) => TokenResponse.fromJson(_j(d)));
+  Future<TokenResponse> login(String email, String password) =>
+      _call(_dio.post('$_b/auth/login', data: {'email': email, 'password': password}), (d) => TokenResponse.fromJson(_j(d)));
   Future<TokenResponse> refresh(String refreshToken) =>
       _call(_dio.post('$_b/auth/refresh', data: {'refreshToken': refreshToken}), (d) => TokenResponse.fromJson(_j(d)));
 
-  /// Sign in (or finish a new sign-up) with a Google ID token — the only way people sign in. A new account gets
-  /// GOOGLE_SIGNUP_REQUIRED until the call is repeated with [GoogleSignUp] details (no username or password).
-  Future<TokenResponse> googleSignIn(String idToken, {GoogleSignUp? signUp}) => _call(
-    _dio.post('$_b/auth/google', data: {'idToken': idToken, ...?signUp?.toJson()}),
-    (d) => TokenResponse.fromJson(_j(d)),
-  );
+  /// Sign in (or finish a new sign-up) with a Google ID token. A new account gets GOOGLE_SIGNUP_REQUIRED until the
+  /// call is repeated with [GoogleSignUp] details.
+  Future<TokenResponse> googleSignIn(String idToken, {GoogleSignUp? signUp}) =>
+      _call(_dio.post('$_b/auth/google', data: {'idToken': idToken, ...?signUp?.toJson()}), (d) => TokenResponse.fromJson(_j(d)));
 
-  /// A few unused nicknames like "Ginger Cat" (public: used on the sign-up page).
+  /// A few unused nicknames like "Ginger Cat" (referrers).
   Future<List<String>> nicknameSuggestions() =>
       _call(_dio.get('$_b/referrer/nickname-suggestions'), (d) => [for (final s in d as List) '$s']);
 
@@ -64,12 +61,44 @@ class Api {
   Future<void> logout() => _void(_dio.post('$_b/auth/logout', options: Options(extra: {noRefresh: true})));
   Future<Me> me() => _call(_dio.get('$_b/me'), (d) => Me.fromJson(_j(d)));
 
+  // ---- password, email confirmation, account review
+  /// Emails a link to choose a new password. Same answer whether or not the email has an account.
+  Future<void> forgotPassword(String email) => _void(_dio.post('$_b/auth/password/forgot', data: {'email': email}));
+
+  /// [token] from the emailed link (one use). Signs out every session.
+  Future<void> resetPassword(String token, String newPassword) =>
+      _void(_dio.post('$_b/auth/password/reset', data: {'token': token, 'newPassword': newPassword}));
+
+  /// [token] from the confirmation email. No sign-in needed.
+  Future<void> verifyEmail(String token) => _void(_dio.post('$_b/auth/email/verify', data: {'token': token}));
+
+  /// Sends the confirmation link again (409 EMAIL_ALREADY_VERIFIED when done).
+  Future<void> resendVerification() => _void(_dio.post('$_b/me/email/verification'));
+
+  /// [currentPassword] is needed unless the account has none yet (created with Google).
+  Future<void> changePassword({String? currentPassword, required String newPassword}) =>
+      _void(_dio.post('$_b/me/password', data: _q({'currentPassword': currentPassword, 'newPassword': newPassword})));
+
+  /// Sign-up step 1: link a Google account with the same address (confirms the email).
+  Future<Me> linkGoogle(String idToken) => _call(_dio.post('$_b/me/google', data: {'idToken': idToken}), (d) => Me.fromJson(_j(d)));
+
+  /// After fixing the profile: ask for the account review again.
+  Future<Me> reviewAgain() => _call(_dio.post('$_b/me/review-again'), (d) => Me.fromJson(_j(d)));
+
+  // ---- LinkedIn (sign-up step 2)
+  Future<LinkedinState> linkedin() => _call(_dio.get('$_b/me/linkedin'), (d) => LinkedinState.fromJson(_j(d)));
+
+  /// Add or change the profile (409 LINKEDIN_LOCKED once verified, LINKEDIN_TAKEN).
+  Future<LinkedinState> setLinkedin(String url) =>
+      _call(_dio.put('$_b/me/linkedin', data: {'linkedinUrl': url}), (d) => LinkedinState.fromJson(_j(d)));
+
+  /// A 6-digit code to send from the LinkedIn profile to our page; our team confirms it.
+  Future<LinkedinState> startLinkedin() => _call(_dio.post('$_b/me/linkedin/verification'), (d) => LinkedinState.fromJson(_j(d)));
+
   // ---- profiles
   Future<CandidateProfile> getCandidateProfile() => _call(_dio.get('$_b/candidate/profile'), (d) => CandidateProfile.fromJson(_j(d)));
-  Future<CandidateProfile> updateCandidateProfile({String? fullName}) => _call(
-    _dio.put('$_b/candidate/profile', data: _q({'fullName': fullName})),
-    (d) => CandidateProfile.fromJson(_j(d)),
-  );
+  Future<CandidateProfile> updateCandidateProfile({String? fullName}) =>
+      _call(_dio.put('$_b/candidate/profile', data: _q({'fullName': fullName})), (d) => CandidateProfile.fromJson(_j(d)));
 
   // ---- CV links (listCvs / addCv / updateCv / deleteCv)
   Future<List<Cv>> listCvs() => _call(_dio.get('$_b/candidate/cvs'), (d) => _l(d, Cv.fromJson));
@@ -115,17 +144,51 @@ class Api {
   Future<List<Company>> searchCompanies({String? q}) =>
       _call(_dio.get('$_b/companies', queryParameters: _q({'q': q})), (d) => _l(d, Company.fromJson));
   Future<Verification> currentVerification() => _call(_dio.get('$_b/referrer/verification'), (d) => Verification.fromJson(_j(d)));
-  Future<Verification> startVerification(String companyName, String roleTitle) => _call(
-    _dio.post('$_b/referrer/verification', data: {'companyName': companyName, 'roleTitle': roleTitle}),
+
+  /// Give [companyId] (picked from the search) or [companyName] (added as a new, waiting company if none matches).
+  /// [linkedinUrl] only when the account has no LinkedIn profile yet: the same check verifies it.
+  Future<Verification> startVerification({
+    int? companyId,
+    String? companyName,
+    required String roleTitle,
+    bool? showRoleTitle,
+    String? linkedinUrl,
+  }) => _call(
+    _dio.post(
+      '$_b/referrer/verification',
+      data: _q({
+        'companyId': companyId,
+        'companyName': companyId == null ? companyName : null,
+        'roleTitle': roleTitle,
+        'showRoleTitle': showRoleTitle,
+        'linkedinUrl': linkedinUrl,
+      }),
+    ),
     (d) => Verification.fromJson(_j(d)),
   );
+
+  // ---- job categories, skills
+  Future<Taxonomy> taxonomy() => _call(_dio.get('$_b/taxonomy'), (d) => Taxonomy.fromJson(_j(d)));
+
+  /// Skills matching any spelling (springboot, k8s); with no [q] and a [specialization], the typical ones.
+  Future<List<SkillSuggestion>> suggestSkills({String? q, String? specialization}) => _call(
+    _dio.get('$_b/skills', queryParameters: _q({'q': q, 'specialization': specialization})),
+    (d) => _l(d, SkillSuggestion.fromJson),
+  );
+  Future<SkillCheck> checkSkill(String name) =>
+      _call(_dio.get('$_b/skills/check', queryParameters: {'name': name}), (d) => SkillCheck.fromJson(_j(d)));
 
   // ---- opportunities & offers
   Future<Page<Opportunity>> searchOpportunities({
     String? q,
     int? companyId,
-    String? roleCategory,
+    String? field,
+    String? specialization,
+    String? industry,
+    String? skill,
     String? seniority,
+    WorkMode? workMode,
+    EmploymentType? employmentType,
     String? location,
     int page = 0,
     int size = 20,
@@ -135,8 +198,13 @@ class Api {
       queryParameters: _q({
         'q': q,
         'companyId': companyId,
-        'roleCategory': roleCategory,
+        'field': field,
+        'specialization': specialization,
+        'industry': industry,
+        'skill': skill,
         'seniority': seniority,
+        'workMode': workMode?.wire,
+        'employmentType': employmentType?.wire,
         'location': location,
         'page': page,
         'size': size,
@@ -147,17 +215,26 @@ class Api {
   Future<Opportunity> createOpportunity(CreateOpportunity body) =>
       _call(_dio.post('$_b/opportunities', data: body.toJson()), (d) => Opportunity.fromJson(_j(d)));
   Future<Opportunity> getOpportunity(int id) => _call(_dio.get('$_b/opportunities/$id'), (d) => Opportunity.fromJson(_j(d)));
-  Future<void> deleteOpportunity(int id) => _void(_dio.delete('$_b/opportunities/$id'));
+
+  /// While colleagues still refer on the post, the creator only withdraws their own offer and the post passes on.
+  Future<WithdrawResult> deleteOpportunity(int id) => _call(_dio.delete('$_b/opportunities/$id'), WithdrawResult.fromJson);
   Future<List<OfferCard>> listOffers(int opportunityId) =>
       _call(_dio.get('$_b/opportunities/$opportunityId/offers'), (d) => _l(d, OfferCard.fromJson));
-  Future<OfferCard> joinOpportunity(int opportunityId, {num? price, required int capacity}) => _call(
-    _dio.post('$_b/opportunities/$opportunityId/offers', data: _q({'price': price, 'capacity': capacity})),
+  Future<OfferCard> joinOpportunity(int opportunityId, {num? price, required int capacity, CapacityMode? capacityMode}) => _call(
+    _dio.post(
+      '$_b/opportunities/$opportunityId/offers',
+      data: _q({'price': price, 'capacity': capacity, 'capacityMode': capacityMode?.apiName}),
+    ),
     (d) => OfferCard.fromJson(_j(d)),
   );
   Future<List<MyOffer>> myOffers() => _call(_dio.get('$_b/referrer/offers'), (d) => _l(d, MyOffer.fromJson));
-  Future<OfferCard> updateOffer(int offerId, {num? price, int? capacity}) =>
-      _call(_dio.patch('$_b/offers/$offerId', data: _q({'price': price, 'capacity': capacity})), (d) => OfferCard.fromJson(_j(d)));
-  Future<void> deleteOffer(int offerId) => _void(_dio.delete('$_b/offers/$offerId'));
+  Future<OfferCard> updateOffer(int offerId, {num? price, int? capacity, CapacityMode? capacityMode}) => _call(
+    _dio.patch('$_b/offers/$offerId', data: _q({'price': price, 'capacity': capacity, 'capacityMode': capacityMode?.apiName})),
+    (d) => OfferCard.fromJson(_j(d)),
+  );
+
+  /// The post stays while a colleague still refers on it.
+  Future<WithdrawResult> deleteOffer(int offerId) => _call(_dio.delete('$_b/offers/$offerId'), WithdrawResult.fromJson);
   Future<ClearResult> clearOffer(int offerId) => _call(_dio.post('$_b/offers/$offerId/clear'), (d) => ClearResult.fromJson(_j(d)));
 
   // ---- requests

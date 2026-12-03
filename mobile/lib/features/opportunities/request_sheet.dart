@@ -9,6 +9,7 @@ import '../../core/catalog.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../candidate/cv_links.dart';
+import '../common/forms.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import '../requests/request_providers.dart';
@@ -38,6 +39,9 @@ class _RequestSheet extends ConsumerStatefulWidget {
 class _RequestSheetState extends ConsumerState<_RequestSheet> {
   final _message = TextEditingController();
 
+  /// Asked only while the account has no LinkedIn link: a request always carries one.
+  final _linkedin = TextEditingController();
+
   /// The CV link to send; when the job seeker has exactly one it is used without asking.
   int? _cvId;
   bool _sending = false;
@@ -52,6 +56,7 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
   @override
   void dispose() {
     _message.dispose();
+    _linkedin.dispose();
     super.dispose();
   }
 
@@ -62,6 +67,12 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     });
     final api = ref.read(apiProvider);
     try {
+      final me = ref.read(meProvider);
+      if (me != null && me.linkedinUrl == null) {
+        // saved on the account first, like the website, so the next request doesn't ask again
+        final li = await api.setLinkedin(_linkedin.text.trim());
+        await ref.read(sessionProvider.notifier).updateMe(me.copyWith(linkedinStatus: li.status, linkedinUrl: () => li.linkedinUrl));
+      }
       final msg = _message.text.trim();
       final cvId = _chosenCv(profile.cvs);
       final r = await api.createRequest(CreateRequest(offerId: widget.offer.offerId, cvId: cvId, message: msg.isEmpty ? null : msg));
@@ -94,7 +105,8 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     final cvs = profile.valueOrNull?.cvs ?? const <Cv>[];
     final cvId = _chosenCv(cvs);
     final noPoints = (points.valueOrNull?.balance ?? 1) <= 0;
-    final canSend = !_sending && !noPoints && cvId != null && profile.hasValue;
+    final needLinkedin = ref.watch(meProvider)?.linkedinUrl == null;
+    final canSend = !_sending && !noPoints && cvId != null && profile.hasValue && (!needLinkedin || _linkedin.text.trim().isNotEmpty);
 
     return Padding(
       padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -121,6 +133,21 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
               CvPicker(cvs: cvs, selected: cvId, onChanged: (id) => setState(() => _cvId = id))
             else
               const Skeleton(height: 56),
+            if (needLinkedin) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _linkedin,
+                keyboardType: TextInputType.url,
+                textDirection: TextDirection.ltr,
+                autocorrect: false,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: t.t('auth.linkedin'),
+                  hintText: 'https://www.linkedin.com/in/your-name',
+                  errorText: fieldError(_error, 'linkedinUrl', t),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             points.when(
               loading: () => const Skeleton(height: 20),

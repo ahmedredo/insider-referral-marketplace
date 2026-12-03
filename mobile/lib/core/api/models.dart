@@ -71,7 +71,8 @@ enum PayoutMode { direct, platform }
 
 enum VerificationStatus { unverified, pendingVerification, verified, verificationRejected }
 
-enum FilePurpose { cv, photo, proof, chatAttachment, reportAttachment }
+/// CVs are links, never uploaded files.
+enum FilePurpose { photo, proof, chatAttachment, reportAttachment }
 
 enum OfferStatus { open, full, cleared, deleted }
 
@@ -91,6 +92,12 @@ enum ReportStatus { open, dismissed, actionTaken }
 
 enum DevicePlatform { android, ios }
 
+/// An admin reviews every new account (name, company and photo must match LinkedIn).
+enum Approval { pending, approved, rejected }
+
+/// Sign-up step 2, independent of the email step ([Me.emailVerified]).
+enum LinkedinStatus { notAdded, unverified, pending, verified, rejected }
+
 // ---------------------------------------------------------------- auth
 
 class Me {
@@ -98,9 +105,15 @@ class Me {
     required this.id,
     required this.role,
     this.roles = const [],
-    required this.username,
-    this.email,
+    required this.email,
     this.linkedinUrl,
+    this.approvalStatus = Approval.approved,
+    this.approvalReason,
+    this.approvalNote,
+    this.emailVerified = true,
+    this.hasPassword = true,
+    this.googleLinked = false,
+    this.linkedinStatus = LinkedinStatus.notAdded,
   });
 
   final int id;
@@ -111,33 +124,84 @@ class Me {
   /// Every role the account holds (an account can be both job seeker and referrer).
   final List<Role> roles;
 
-  /// Sign-in name (lowercase).
-  final String username;
-
-  /// Only Google accounts have one.
-  final String? email;
+  /// Sign-in email.
+  final String email;
   final String? linkedinUrl;
+
+  /// Until approved, a job seeker can't send requests and a referrer can't post or accept.
+  final Approval approvalStatus;
+
+  /// Why the account was not approved (AccountRejectReason, e.g. NAME_MISMATCH) and the reviewer's note.
+  final String? approvalReason, approvalNote;
+
+  /// Sign-up step 1: confirmed from the emailed link (or by Google). Emails go only to confirmed addresses.
+  final bool emailVerified;
+
+  /// False for Google accounts that never set a password.
+  final bool hasPassword;
+  final bool googleLinked;
+
+  /// Sign-up step 2.
+  final LinkedinStatus linkedinStatus;
 
   /// Whether the account holds [r] (older stored users only know their one role).
   bool holds(Role r) => (roles.isEmpty ? [role] : roles).contains(r);
+
+  /// One of the two sign-up steps is still open.
+  bool get setupOpen => !emailVerified || linkedinStatus != LinkedinStatus.verified;
 
   factory Me.fromJson(Json j) => Me(
     id: _int(j['id']),
     role: _enum(Role.values, j['role'], Role.candidate),
     roles: [for (final r in (j['roles'] as List? ?? const [])) ?_enumN(Role.values, r)],
-    username: '${j['username'] ?? ''}',
-    email: _str(j['email']),
+    email: '${j['email'] ?? ''}',
     linkedinUrl: _str(j['linkedinUrl']),
+    approvalStatus: _enum(Approval.values, j['approvalStatus'], Approval.approved),
+    approvalReason: _str(j['approvalReason']),
+    approvalNote: _str(j['approvalNote']),
+    emailVerified: j['emailVerified'] != false,
+    hasPassword: j['hasPassword'] != false,
+    googleLinked: j['googleLinked'] == true,
+    linkedinStatus: _enum(LinkedinStatus.values, j['linkedinStatus'], LinkedinStatus.notAdded),
   );
 
   Json toJson() => _compact({
     'id': id,
     'role': role.wire,
     'roles': [for (final r in roles) r.wire],
-    'username': username,
     'email': email,
     'linkedinUrl': linkedinUrl,
+    'approvalStatus': approvalStatus.wire,
+    'approvalReason': approvalReason,
+    'approvalNote': approvalNote,
+    'emailVerified': emailVerified,
+    'hasPassword': hasPassword,
+    'googleLinked': googleLinked,
+    'linkedinStatus': linkedinStatus.wire,
   });
+
+  Me copyWith({bool? emailVerified, bool? hasPassword, LinkedinStatus? linkedinStatus, String? Function()? linkedinUrl}) => Me.fromJson({
+    ...toJson(),
+    'emailVerified': ?emailVerified,
+    'hasPassword': ?hasPassword,
+    'linkedinStatus': ?linkedinStatus?.wire,
+    if (linkedinUrl != null) 'linkedinUrl': linkedinUrl(),
+  });
+}
+
+/// The LinkedIn step: the profile, its status and the latest check (with the code while it waits).
+class LinkedinState {
+  const LinkedinState({this.linkedinUrl, required this.status, this.check});
+
+  final String? linkedinUrl;
+  final LinkedinStatus status;
+  final Verification? check;
+
+  factory LinkedinState.fromJson(Json j) => LinkedinState(
+    linkedinUrl: _str(j['linkedinUrl']),
+    status: _enum(LinkedinStatus.values, j['status'], LinkedinStatus.notAdded),
+    check: j['check'] == null ? null : Verification.fromJson(j['check'] as Json),
+  );
 }
 
 class TokenResponse {
@@ -158,17 +222,11 @@ class TokenResponse {
   );
 }
 
+/// Sign-up step 1 (email). LinkedIn is step 2, done separately (/me/linkedin).
 class RegisterRequest {
-  const RegisterRequest({
-    required this.username,
-    required this.password,
-    required this.role,
-    required this.fullName,
-    required this.linkedinUrl,
-    this.bothRoles = false,
-  });
+  const RegisterRequest({required this.email, required this.password, required this.role, required this.fullName, this.bothRoles = false});
 
-  final String username, password, fullName, linkedinUrl;
+  final String email, password, fullName;
 
   /// The role the account starts in.
   final Role role;
@@ -176,43 +234,19 @@ class RegisterRequest {
   /// Also create the other role now (look for a job and refer, from one account).
   final bool bothRoles;
 
-  Json toJson() => _compact({
-    'username': username,
-    'password': password,
-    'role': role.wire,
-    'fullName': fullName,
-    'linkedinUrl': linkedinUrl,
-    if (bothRoles) 'bothRoles': true,
-  });
+  Json toJson() =>
+      _compact({'email': email, 'password': password, 'role': role.wire, 'fullName': fullName, if (bothRoles) 'bothRoles': true});
 }
 
-/// The details that finish a Google sign-up. A referrer can add where they work (the company code starts right
-/// away) and appear [anonymous] under a [nickname] they pick. Referrers can always look for a job too.
+/// The details that finish a new Google sign-up (Google already proves the email).
 class GoogleSignUp {
-  const GoogleSignUp({
-    required this.role,
-    required this.fullName,
-    required this.linkedinUrl,
-    this.companyName,
-    this.roleTitle,
-    this.anonymous = false,
-    this.nickname,
-  });
+  const GoogleSignUp({required this.role, required this.fullName, this.bothRoles = false});
 
   final Role role;
-  final String fullName, linkedinUrl;
-  final String? companyName, roleTitle, nickname;
-  final bool anonymous;
+  final String fullName;
+  final bool bothRoles;
 
-  Json toJson() => _compact({
-    'role': role.wire,
-    'fullName': fullName,
-    'linkedinUrl': linkedinUrl,
-    'companyName': companyName,
-    'roleTitle': roleTitle,
-    if (role == Role.referrer) 'anonymous': anonymous,
-    'nickname': anonymous ? nickname : null,
-  });
+  Json toJson() => _compact({'role': role.wire, 'fullName': fullName, if (bothRoles) 'bothRoles': true});
 }
 
 // ---------------------------------------------------------------- profiles
@@ -246,25 +280,53 @@ class Cv {
   final String label, url;
   final DateTime? createdAt;
 
-  factory Cv.fromJson(Json j) => Cv(id: _int(j['id']), label: '${j['label'] ?? ''}', url: '${j['url'] ?? ''}', createdAt: _dt(j['createdAt']));
+  factory Cv.fromJson(Json j) =>
+      Cv(id: _int(j['id']), label: '${j['label'] ?? ''}', url: '${j['url'] ?? ''}', createdAt: _dt(j['createdAt']));
 }
 
+/// A job alert. Every part that is set must match; at least a field (or specialization), industry, company or
+/// keyword is set.
 class Interest {
-  const Interest({this.roleCategory, this.companyId, this.seniority, this.location});
+  const Interest({this.field, this.specialization, this.industry, this.companyId, this.seniority, this.location, this.keyword});
 
-  final String? roleCategory;
+  /// Codes from GET /taxonomy; a specialization implies its field.
+  final String? field, specialization, industry;
   final int? companyId;
   final String? seniority;
   final String? location;
 
+  /// A technology or keyword (Java, React, C#), matched as a whole word in the title and description.
+  final String? keyword;
+
+  /// Only a company is set: "follow this company".
+  bool get companyOnly =>
+      companyId != null &&
+      field == null &&
+      specialization == null &&
+      industry == null &&
+      seniority == null &&
+      location == null &&
+      keyword == null;
+
   factory Interest.fromJson(Json j) => Interest(
-    roleCategory: _str(j['roleCategory']),
+    field: _str(j['field']),
+    specialization: _str(j['specialization']),
+    industry: _str(j['industry']),
     companyId: _intN(j['companyId']),
     seniority: _str(j['seniority']),
     location: _str(j['location']),
+    keyword: _str(j['keyword']),
   );
 
-  Json toJson() => _compact({'roleCategory': roleCategory, 'companyId': companyId, 'seniority': seniority, 'location': location});
+  Json toJson() => _compact({
+    'field': field,
+    'specialization': specialization,
+    'industry': industry,
+    'companyId': companyId,
+    'seniority': seniority,
+    'location': location,
+    'keyword': keyword,
+  });
 }
 
 class PointsBalance {
@@ -372,13 +434,26 @@ class ReferrerProfile {
     required this.verificationStatus,
     required this.payoutMode,
     this.instapayNumber,
+    this.instapayName,
+    this.nickname,
+    this.nickPhotoFileId,
+    this.showRoleTitle = true,
     this.stats = const ReferrerStats(),
   });
 
   final int userId;
   final String fullName;
-  final int? photoFileId, companyId;
+  final int? photoFileId, companyId, nickPhotoFileId;
   final String? companyName, roleTitle, instapayNumber;
+
+  /// As InstaPay shows it ("AHMED R**** J****"); required with DIRECT payout.
+  final String? instapayName;
+
+  /// The unique name shown while [displayMode] is anonymous ("Ginger Cat").
+  final String? nickname;
+
+  /// Show the job title to job seekers; off: they see only the company.
+  final bool showRoleTitle;
   final DisplayMode displayMode;
   final VerificationStatus verificationStatus;
   final PayoutMode payoutMode;
@@ -397,17 +472,31 @@ class ReferrerProfile {
     verificationStatus: _enum(VerificationStatus.values, j['verificationStatus'], VerificationStatus.unverified),
     payoutMode: _enum(PayoutMode.values, j['payoutMode'], PayoutMode.direct),
     instapayNumber: _str(j['instapayNumber']),
+    instapayName: _str(j['instapayName']),
+    nickname: _str(j['nickname']),
+    nickPhotoFileId: _intN(j['nickPhotoFileId']),
+    showRoleTitle: j['showRoleTitle'] != false,
     stats: ReferrerStats.fromJson(j['stats'] as Json?),
   );
 }
 
 class UpdateReferrerProfile {
-  const UpdateReferrerProfile({this.fullName, this.photoFileId, this.displayMode, this.payoutMode, this.instapayNumber});
+  const UpdateReferrerProfile({
+    this.fullName,
+    this.photoFileId,
+    this.displayMode,
+    this.payoutMode,
+    this.instapayNumber,
+    this.instapayName,
+    this.nickname,
+    this.showRoleTitle,
+  });
 
-  final String? fullName, instapayNumber;
+  final String? fullName, instapayNumber, instapayName, nickname;
   final int? photoFileId;
   final DisplayMode? displayMode;
   final PayoutMode? payoutMode;
+  final bool? showRoleTitle;
 
   Json toJson() => _compact({
     'fullName': fullName,
@@ -415,6 +504,9 @@ class UpdateReferrerProfile {
     'displayMode': displayMode?.wire,
     'payoutMode': payoutMode?.wire,
     'instapayNumber': instapayNumber,
+    'instapayName': instapayName,
+    'nickname': nickname,
+    'showRoleTitle': showRoleTitle,
   });
 }
 
@@ -467,12 +559,111 @@ class DownloadUrl {
 }
 
 class Company {
-  const Company({required this.id, required this.name});
+  const Company({required this.id, required this.name, this.approved = true});
 
   final int id;
   final String name;
 
-  factory Company.fromJson(Json j) => Company(id: _int(j['id']), name: '${j['name'] ?? ''}');
+  /// False while our team hasn't checked a company someone added.
+  final bool approved;
+
+  factory Company.fromJson(Json j) => Company(id: _int(j['id']), name: '${j['name'] ?? ''}', approved: j['approved'] != false);
+}
+
+// ---------------------------------------------------------------- job categories, skills
+
+/// A code with its display name, e.g. ("civil-engineering", "Civil Engineering").
+class Label {
+  const Label(this.code, this.name);
+
+  final String code, name;
+
+  static Label? fromJson(Object? j) => j is Map ? Label('${j['code'] ?? ''}', '${j['name'] ?? j['code'] ?? ''}') : null;
+}
+
+/// A field of work with its specializations (Engineering › Civil Engineering).
+class JobField {
+  const JobField({required this.code, required this.name, this.specializations = const []});
+
+  final String code, name;
+  final List<Label> specializations;
+
+  factory JobField.fromJson(Json j) => JobField(
+    code: '${j['code'] ?? ''}',
+    name: '${j['name'] ?? ''}',
+    specializations: [for (final s in (j['specializations'] as List? ?? const [])) ?Label.fromJson(s)],
+  );
+}
+
+/// Job categories for every profession (GET /taxonomy).
+class Taxonomy {
+  const Taxonomy({this.fields = const [], this.industries = const [], this.seniorities = const []});
+
+  final List<JobField> fields;
+  final List<Label> industries;
+  final List<String> seniorities;
+
+  factory Taxonomy.fromJson(Json j) => Taxonomy(
+    fields: _list(j['fields'], JobField.fromJson),
+    industries: [for (final s in (j['industries'] as List? ?? const [])) ?Label.fromJson(s)],
+    seniorities: [for (final s in (j['seniorities'] as List? ?? const [])) '$s'],
+  );
+
+  JobField? field(String? code) => code == null ? null : fields.where((f) => f.code == code).firstOrNull;
+
+  /// The field a specialization belongs to.
+  JobField? fieldOf(String? specialization) =>
+      specialization == null ? null : fields.where((f) => f.specializations.any((s) => s.code == specialization)).firstOrNull;
+
+  String? specializationName(String? code) {
+    for (final f in fields) {
+      for (final s in f.specializations) {
+        if (s.code == code) return s.name;
+      }
+    }
+    return null;
+  }
+
+  String? industryName(String? code) => industries.where((i) => i.code == code).firstOrNull?.name;
+}
+
+class SkillSuggestion {
+  const SkillSuggestion({required this.name, this.type, this.pending = false, this.matchedAlias});
+
+  final String name;
+
+  /// SKILL, TOOL or CERTIFICATION.
+  final String? type;
+
+  /// Added by someone and waiting for review.
+  final bool pending;
+
+  /// The spelling that matched when it is not the name, e.g. "springboot".
+  final String? matchedAlias;
+
+  factory SkillSuggestion.fromJson(Json j) => SkillSuggestion(
+    name: '${j['name'] ?? ''}',
+    type: _str(j['type']),
+    pending: j['status'] == 'PENDING',
+    matchedAlias: _str(j['matchedAlias']),
+  );
+}
+
+/// Before adding a skill that wasn't picked: the same skill under another spelling, close spellings, or a job title.
+class SkillCheck {
+  const SkillCheck({this.match, this.didYouMean = const [], this.looksLikeTitle = false, this.titleHint});
+
+  final SkillSuggestion? match;
+  final List<SkillSuggestion> didYouMean;
+  final bool looksLikeTitle;
+  final SkillSuggestion? titleHint;
+
+  factory SkillCheck.fromJson(Json j) => SkillCheck(
+    match: j['match'] == null ? null : SkillSuggestion.fromJson(j['match'] as Json),
+    didYouMean: _list(j['didYouMean'], SkillSuggestion.fromJson),
+    looksLikeTitle: j['looksLikeTitle'] == true,
+    titleHint: j['titleHint'] == null ? null : SkillSuggestion.fromJson(j['titleHint'] as Json),
+  );
 }
 
 class Verification {
@@ -521,6 +712,15 @@ enum EmploymentType { fullTime, partTime, contract, internship }
 
 enum WorkMode { onsite, hybrid, remote }
 
+/// TOTAL: stop after `capacity` candidates accepted. AT_A_TIME: at most `capacity` in progress; each one marked
+/// referred frees a spot.
+enum CapacityMode { total, atATime }
+
+extension CapacityModeWire on CapacityMode {
+  String get apiName => this == CapacityMode.atATime ? 'AT_A_TIME' : 'TOTAL';
+  static CapacityMode parse(Object? v) => v == 'AT_A_TIME' ? CapacityMode.atATime : CapacityMode.total;
+}
+
 /// A calendar date as the API sends it ("2026-12-31").
 String apiDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -531,7 +731,9 @@ class CreateOpportunity {
     this.jobLink,
     this.jobExternalId,
     this.internal = false,
-    required this.roleCategory,
+    required this.specialization,
+    this.industry,
+    this.skills = const [],
     this.seniority,
     this.employmentType,
     this.workMode,
@@ -540,14 +742,24 @@ class CreateOpportunity {
     this.description,
     this.price,
     required this.capacity,
+    this.capacityMode = CapacityMode.total,
   });
 
-  final String title, roleCategory;
+  final String title;
 
-  /// [jobLink] is optional (always null for [internal] roles).
+  /// Profession: a specialization code from GET /taxonomy, e.g. "civil-engineering".
+  final String specialization;
+
+  /// The employer's industry code; the server defaults it to the company's.
+  final String? industry;
+
+  /// Up to 15, any spelling of a listed skill; others are added as new skills waiting for review.
+  final List<String> skills;
+
+  /// [jobLink] is required unless [internal].
   final String? jobLink, jobExternalId, seniority, location, description;
 
-  /// Not publicly advertised: referral only, no job link needed.
+  /// Not publicly advertised: referral only, the job link becomes optional.
   final bool internal;
   final EmploymentType? employmentType;
   final WorkMode? workMode;
@@ -556,13 +768,17 @@ class CreateOpportunity {
   final DateTime? applicationDeadline;
   final num? price;
   final int capacity;
+  final CapacityMode capacityMode;
 
   Json toJson() => _compact({
     'title': title,
     'jobLink': jobLink,
     'jobExternalId': jobExternalId,
     'internal': internal,
-    'roleCategory': roleCategory,
+    'specialization': specialization,
+    'industry': industry,
+    if (skills.isNotEmpty) 'skills': skills,
+    'capacityMode': capacityMode.apiName,
     'seniority': seniority,
     'employmentType': employmentType?.wire,
     'workMode': workMode?.wire,
@@ -583,7 +799,10 @@ class Opportunity {
     this.jobLink,
     this.jobExternalId,
     this.internal = false,
-    required this.roleCategory,
+    this.field,
+    this.specialization,
+    this.industry,
+    this.skills = const [],
     this.seniority,
     this.employmentType,
     this.workMode,
@@ -597,7 +816,11 @@ class Opportunity {
   });
 
   final int id, companyId, openOffers;
-  final String companyName, title, roleCategory;
+  final String companyName, title;
+
+  /// Profession: field › specialization (Engineering › Civil Engineering), and the employer's industry.
+  final Label? field, specialization, industry;
+  final List<String> skills;
   final String? jobLink, jobExternalId, seniority, location, description;
   final bool internal;
   final EmploymentType? employmentType;
@@ -617,7 +840,10 @@ class Opportunity {
     jobLink: _str(j['jobLink']),
     jobExternalId: _str(j['jobExternalId']),
     internal: j['internal'] == true,
-    roleCategory: '${j['roleCategory'] ?? 'OTHER'}',
+    field: Label.fromJson(j['field']),
+    specialization: Label.fromJson(j['specialization']),
+    industry: Label.fromJson(j['industry']),
+    skills: [for (final s in (j['skills'] as List? ?? const [])) '$s'],
     seniority: _str(j['seniority']),
     employmentType: _enumN(EmploymentType.values, j['employmentType']),
     workMode: _enumN(WorkMode.values, j['workMode']),
@@ -656,11 +882,16 @@ class OfferCard {
     required this.remainingCapacity,
     required this.status,
     required this.referrer,
+    this.capacityMode = CapacityMode.total,
   });
 
-  final int offerId, capacity, remainingCapacity;
+  final int offerId, capacity;
+
+  /// Spots open now (AT_A_TIME: until one in progress is referred).
+  final int remainingCapacity;
   final double price;
   final OfferStatus status;
+  final CapacityMode capacityMode;
   final PublicReferrer referrer;
 
   factory OfferCard.fromJson(Json j) => OfferCard(
@@ -669,6 +900,7 @@ class OfferCard {
     capacity: _int(j['capacity']),
     remainingCapacity: _int(j['remainingCapacity']),
     status: _enum(OfferStatus.values, j['status'], OfferStatus.open),
+    capacityMode: CapacityModeWire.parse(j['capacityMode']),
     referrer: PublicReferrer.fromJson(j['referrer'] as Json?),
   );
 }
@@ -681,13 +913,19 @@ class MyOffer {
     required this.capacity,
     required this.acceptedCount,
     required this.status,
+    this.othersReferring = 0,
+    this.capacityMode = CapacityMode.total,
     this.createdAt,
   });
 
   final int offerId, capacity, acceptedCount;
+
+  /// Colleagues also taking requests on this post.
+  final int othersReferring;
   final Opportunity opportunity;
   final double price;
   final OfferStatus status;
+  final CapacityMode capacityMode;
   final DateTime? createdAt;
 
   factory MyOffer.fromJson(Json j) => MyOffer(
@@ -697,16 +935,44 @@ class MyOffer {
     capacity: _int(j['capacity']),
     acceptedCount: _int(j['acceptedCount']),
     status: _enum(OfferStatus.values, j['status'], OfferStatus.open),
+    othersReferring: _int(j['othersReferring']),
+    capacityMode: CapacityModeWire.parse(j['capacityMode']),
     createdAt: _dt(j['createdAt']),
   );
 }
 
 class ClearResult {
-  const ClearResult({required this.offerId, required this.closedRequests});
+  const ClearResult({required this.offerId, required this.closedRequests, this.postRemoved = false, this.othersReferring = 0});
 
-  final int offerId, closedRequests;
+  final int offerId, closedRequests, othersReferring;
+  final bool postRemoved;
 
-  factory ClearResult.fromJson(Json j) => ClearResult(offerId: _int(j['offerId']), closedRequests: _int(j['closedRequests']));
+  factory ClearResult.fromJson(Json j) => ClearResult(
+    offerId: _int(j['offerId']),
+    closedRequests: _int(j['closedRequests']),
+    postRemoved: j['postRemoved'] == true,
+    othersReferring: _int(j['othersReferring']),
+  );
+}
+
+/// After withdrawing an offer or deleting a post: the post stays while colleagues still refer on it.
+class WithdrawResult {
+  const WithdrawResult({this.postRemoved = true, this.othersReferring = 0, this.handedOver = false});
+
+  final bool postRemoved;
+  final int othersReferring;
+
+  /// The creator left; the post now belongs to the colleague who joined first.
+  final bool handedOver;
+
+  factory WithdrawResult.fromJson(Object? d) {
+    if (d is! Map) return const WithdrawResult();
+    return WithdrawResult(
+      postRemoved: d['postRemoved'] != false,
+      othersReferring: _int(d['othersReferring']),
+      handedOver: d['handedOver'] == true,
+    );
+  }
 }
 
 // ---------------------------------------------------------------- requests
@@ -728,21 +994,24 @@ class OpportunitySummary {
     required this.id,
     required this.title,
     required this.companyName,
-    required this.roleCategory,
+    this.specialization,
     this.seniority,
     this.location,
     this.jobLink,
   });
 
   final int id;
-  final String title, companyName, roleCategory;
+  final String title, companyName;
+
+  /// The profession's name, e.g. "Civil Engineering".
+  final String? specialization;
   final String? seniority, location, jobLink;
 
   factory OpportunitySummary.fromJson(Json? j) => OpportunitySummary(
     id: _int(j?['id']),
     title: '${j?['title'] ?? ''}',
     companyName: '${j?['companyName'] ?? ''}',
-    roleCategory: '${j?['roleCategory'] ?? 'OTHER'}',
+    specialization: _str(j?['specialization']),
     seniority: _str(j?['seniority']),
     location: _str(j?['location']),
     jobLink: _str(j?['jobLink']),
@@ -944,16 +1213,23 @@ class Proof {
 // ---------------------------------------------------------------- payments
 
 class PaymentInstructions {
-  const PaymentInstructions({required this.method, this.payTo, this.checkoutUrl});
+  const PaymentInstructions({required this.method, this.payTo, this.payToName, this.checkoutUrl});
 
   final String method;
 
   /// The referrer's (Direct) or the platform's InstaPay number. Shown only in the candidate's payment step.
   final String? payTo;
+
+  /// The name InstaPay shows for that account ("AHMED R**** J****"); check it before sending.
+  final String? payToName;
   final String? checkoutUrl;
 
-  factory PaymentInstructions.fromJson(Json j) =>
-      PaymentInstructions(method: '${j['method'] ?? ''}', payTo: _str(j['payTo']), checkoutUrl: _str(j['checkoutUrl']));
+  factory PaymentInstructions.fromJson(Json j) => PaymentInstructions(
+    method: '${j['method'] ?? ''}',
+    payTo: _str(j['payTo']),
+    payToName: _str(j['payToName']),
+    checkoutUrl: _str(j['checkoutUrl']),
+  );
 }
 
 class Payment {
