@@ -70,6 +70,10 @@ paths:
         email (which gets linked), is signed in. A new account gets 404 GOOGLE_SIGNUP_REQUIRED; send the token
         again with role and fullName to create it (username optional: made from the Google email). A referrer can
         also send companyId / companyName, roleTitle, showRoleTitle, anonymous and nickname in the same call.
+        Admins sign in here too: an email in the server's ADMIN_EMAILS (comma-separated) or with a pending admin
+        invite signs in as an approved ADMIN (created on its first sign-in, no role or name needed). Such an email
+        that already belongs to a job seeker / referrer account gets 409 ADMIN_EMAIL_HAS_ACCOUNT (never promoted).
+        Nobody else can become an admin (role ADMIN is refused, 403).
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GoogleAuthRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
@@ -94,10 +98,12 @@ paths:
         Sign in with Apple (iOS). Same body and flow as googleSignIn, with the Apple identity token as idToken:
         404 APPLE_SIGNUP_REQUIRED for a new account until role and fullName are sent (Apple puts no name in the token;
         the app sends the one Apple gave it the first time). The email may be a private relay address.
+        Admins can't use Apple: 403 ADMIN_USE_GOOGLE for an admin account or an admin email.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GoogleAuthRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
         '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
@@ -192,7 +198,7 @@ paths:
       tags: [auth]
       operationId: forgotPassword
       security: []
-      description: Emails a link to choose a new password (works 1 hour). Always 204, whether or not the email has an account. 3 an hour per email.
+      description: Admins only (nobody else has a password). Emails a link to choose a new password (works 1 hour). Always 204; a link is sent only to an active admin with that email. 3 an hour per email.
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string } } } } } }
       responses: { '204': { description: Sent if the account exists }, '429': { $ref: '#/components/responses/Error' } }
   /api/v1/auth/password/reset:
@@ -200,7 +206,7 @@ paths:
       tags: [auth]
       operationId: resetPassword
       security: []
-      description: Token from the emailed link (one use). Signs out every session and confirms the email.
+      description: Token from the emailed link (one use; admins only). Signs out every session and confirms the email.
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, newPassword], properties: { token: { type: string }, newPassword: { type: string, minLength: 8, maxLength: 100 } } } } } }
       responses: { '204': { description: Password changed }, '400': { $ref: '#/components/responses/Error' } }
   /api/v1/auth/email/verify:
@@ -221,9 +227,9 @@ paths:
     post:
       tags: [auth]
       operationId: changePassword
-      description: currentPassword is needed unless the account has none yet (created with Google).
+      description: Admins only; others get 403 PASSWORD_ADMIN_ONLY (they sign in with Google). currentPassword is needed unless the admin has none yet (made from Google).
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [newPassword], properties: { currentPassword: { type: string }, newPassword: { type: string, minLength: 8, maxLength: 100 } } } } } }
-      responses: { '204': { description: Changed }, '400': { $ref: '#/components/responses/Error' } }
+      responses: { '204': { description: Changed }, '400': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } }
   /api/v1/me/google:
     post:
       tags: [auth]
@@ -951,6 +957,31 @@ paths:
       operationId: adminUnblockUser
       parameters: [ { $ref: '#/components/parameters/Id' } ]
       responses: { '200': { $ref: '#/components/responses/AdminUser' } }
+  /api/v1/admin/admin-invites:
+    get:
+      tags: [admin]
+      operationId: adminInvites
+      description: Pending "add admin" invites (not signed in yet), newest first.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AdminInvite' } } } } }
+    post:
+      tags: [admin]
+      operationId: inviteAdmin
+      description: >
+        Add an admin by email: it becomes an ADMIN on its next Google sign-in. Who added it is kept and audit-logged.
+        400 INVALID_EMAIL, 409 ALREADY_ADMIN, 409 EMAIL_HAS_ACCOUNT (a job seeker / referrer email), 409 INVITE_EXISTS.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
+      responses:
+        '201': { description: Invited, content: { application/json: { schema: { $ref: '#/components/schemas/AdminInvite' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/admin-invites/{id}:
+    delete:
+      tags: [admin]
+      operationId: removeAdminInvite
+      description: Remove a pending invite (audit-logged); that email won't become an admin.
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses: { '204': { description: Removed }, '404': { $ref: '#/components/responses/Error' } }
   /api/v1/admin/stats:
     get:
       tags: [admin]
@@ -1129,6 +1160,14 @@ components:
         interviewRate: { type: number, nullable: true }
         expiredWithoutAction: { type: integer, format: int64 }
         avgResponseMinutes: { type: integer, format: int64, nullable: true }
+    AdminInvite:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string }
+        invitedById: { type: integer, format: int64 }
+        invitedBy: { type: string, description: Username of the admin who added it }
+        createdAt: { type: string, format: date-time }
     PublicReferrer:
       type: object
       description: How candidates see a referrer. Anonymous → displayName "Anonymous <role>", no photo, no LinkedIn. Never contains a user id.

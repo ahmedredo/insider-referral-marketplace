@@ -149,8 +149,11 @@ import { Realtime } from './core/realtime.service';
                   @if (auth.role() !== 'ADMIN') {
                     <a role="menuitem" routerLink="/account" (click)="accountOpen.set(false)">{{ 'setup.menu' | t }}</a>
                   }
-                  <a role="menuitem" routerLink="/account/password" (click)="accountOpen.set(false)">
-                    {{ (auth.user()?.hasPassword === false ? 'pw.setTitle' : 'pw.changeTitle') | t }}</a>
+                  @if (auth.role() === 'ADMIN') {
+                    <!-- only admins have passwords; everyone else signs in with Google -->
+                    <a role="menuitem" routerLink="/account/password" (click)="accountOpen.set(false)">
+                      {{ (auth.user()?.hasPassword === false ? 'pw.setTitle' : 'pw.changeTitle') | t }}</a>
+                  }
                   <button role="menuitem" class="danger-item" (click)="accountOpen.set(false); auth.logout()">{{ 'nav.logout' | t }}</button>
                 </div>
               }
@@ -181,6 +184,7 @@ import { Realtime } from './core/realtime.service';
         <a routerLink="/admin/companies" routerLinkActive="active">{{ 'nav.adminCompanies' | t }}</a>
         <a routerLink="/admin/categories" routerLinkActive="active">{{ 'nav.adminCategories' | t }}</a>
         <a routerLink="/admin/skills" routerLinkActive="active">{{ 'nav.adminSkills' | t }}</a>
+        <a routerLink="/admin/admins" routerLinkActive="active">{{ 'nav.adminAdmins' | t }}</a>
         <a routerLink="/admin/settings" routerLinkActive="active">{{ 'nav.adminSettings' | t }}</a>
       } @else {
         <!-- every role the account holds, side by side: nothing to switch -->

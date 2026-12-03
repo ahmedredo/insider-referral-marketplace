@@ -6,8 +6,8 @@ import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
 
 /**
- * Sign in with Google only (no passwords for job seekers and referrers). The platform's admins keep a
- * username + password, behind the small "Admin sign-in" link (/login?admin=1).
+ * Sign in with Google only, admins too (they land on the admin home). The username + password form is a hidden
+ * emergency sign-in for the server-seeded admin, only at /login?admin=1 (no link to it on the page).
  */
 @Component({
   selector: 'app-login',
@@ -23,8 +23,8 @@ import { GoogleButtonComponent, GoogleSignIn } from './google-sign-in';
           <p class="muted" style="margin:0">{{ 'auth.googleOnly' | t }}</p>
           <app-google-button (credential)="google($event)" />
           <p class="muted small">{{ 'auth.noAccount' | t }} <a routerLink="/register">{{ 'nav.register' | t }}</a></p>
-          <button type="button" class="link small" style="align-self:flex-start" (click)="admin.set(true)">{{ 'auth.adminLogin' | t }}</button>
         } @else {
+          <p class="muted small" style="margin:0">{{ 'auth.adminLogin' | t }}</p>
           <form class="stack" [formGroup]="form" (ngSubmit)="submit()">
             <label>{{ 'auth.username' | t }}
               <input formControlName="username" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr">

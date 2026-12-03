@@ -20,6 +20,9 @@ import com.insider.referral.report.Report;
 import com.insider.referral.report.ReportRepository;
 import com.insider.referral.request.ReferralRequestRepository;
 import com.insider.referral.security.AuthPrincipal;
+import com.insider.referral.user.AdminAccessService;
+import com.insider.referral.user.AdminAccessService.CreateInvite;
+import com.insider.referral.user.AdminAccessService.InviteDto;
 import com.insider.referral.user.BlacklistEntry;
 import com.insider.referral.user.BlacklistRepository;
 import com.insider.referral.user.Role;
@@ -47,11 +50,13 @@ public class AdminController {
     private final CommissionDueRepository commissions;
     private final ReportRepository reports;
     private final VerificationRequestRepository verifications;
+    private final AdminAccessService adminAccess;
 
     public AdminController(UserAdminService users, UserRepository userRepo, BlacklistRepository blacklist,
                            OpportunityRepository opportunities, ReferralRequestRepository requests,
                            PaymentRepository payments, CommissionDueRepository commissions, ReportRepository reports,
-                           VerificationRequestRepository verifications) {
+                           VerificationRequestRepository verifications, AdminAccessService adminAccess) {
+        this.adminAccess = adminAccess;
         this.users = users;
         this.userRepo = userRepo;
         this.blacklist = blacklist;
@@ -99,6 +104,23 @@ public class AdminController {
     @PostMapping("/users/{id}/unblock")
     public AdminUserDto unblock(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
         return users.unblock(me.id(), id);
+    }
+
+    // ---- adding admins: the invited email becomes an admin on its next Google sign-in
+
+    @GetMapping("/admin-invites")
+    public List<InviteDto> adminInvites() { return adminAccess.pending(); }
+
+    @PostMapping("/admin-invites")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public InviteDto inviteAdmin(@AuthenticationPrincipal AuthPrincipal me, @RequestBody CreateInvite body) {
+        return adminAccess.invite(me.id(), body.email());
+    }
+
+    @DeleteMapping("/admin-invites/{id}")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void removeAdminInvite(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
+        adminAccess.remove(me.id(), id);
     }
 
     @GetMapping("/blacklist")

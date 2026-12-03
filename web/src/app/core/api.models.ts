@@ -207,6 +207,9 @@ export interface AdminStats {
   gmv: number; revenueCollected: number; commissionOutstanding: number; openReports: number; pendingVerifications: number;
 }
 
+/** A pending "add admin": the email becomes an admin on its next Google sign-in. */
+export interface AdminInvite { id: number; email: string; invitedById: number; invitedBy?: string; createdAt: string; }
+
 export interface BlacklistEntry { id: number; email?: string; linkedinUrl?: string; reason?: string; userId?: number; createdAt: string; }
 
 /** After withdrawing or finishing an offer: was the post removed (nobody left), or does it stay with colleagues? */

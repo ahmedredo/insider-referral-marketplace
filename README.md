@@ -41,12 +41,15 @@ docker compose up --build
 - API: http://localhost:8080 (health: `/actuator/health`)
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 - Mailpit (dev inbox for notification emails): http://localhost:8025
-- Seeded admin: `admin` / `admin12345` (set via `ADMIN_USERNAME` / `ADMIN_PASSWORD`)
+- Emergency admin: `admin` / `admin12345` (set via `ADMIN_USERNAME` / `ADMIN_PASSWORD`), at `/login?admin=1`
 - People sign in with **Google only** (no phone, no password); the username is made from the Gmail address
-  (`sara.ali@gmail.com` → `sara.ali`). Admins sign in with a **username + password** ("Admin sign-in" on the login
-  page, `/login?admin=1`). `POST /auth/register` (username + password, no email) remains for tools and tests.
-- A Google account may also set a password from the account menu (then its username signs in too); "forgot password"
-  sends the reset link to its Google address. Username accounts have no email: no reset link and no notification emails.
+  (`sara.ali@gmail.com` → `sara.ali`). `POST /auth/register` (username + password, no email) remains for tools and tests.
+- **Admins** sign in with Google too and land on the admin home. An email is an admin when it is in `ADMIN_EMAILS`
+  (server config, comma-separated) or an admin added it under **Admin → Admins** (it becomes an admin on its next
+  Google sign-in; who added whom is kept). A job seeker / referrer account is never turned into an admin. The
+  username + password form is a hidden emergency sign-in for the seeded admin, only at `/login?admin=1`.
+- Only admins have passwords (account menu → change password; "forgot password" emails admins with an address).
+  Job seekers and referrers sign in with Google and can't set one.
 - Sign-up: choose *look for a job* or *refer people* (referrers can always look for a job too) → Continue with Google →
   one page about you (name, LinkedIn; referrers also where they work, job title and *show my name* / *stay anonymous*
   with a nickname). The referrer's company code is on the next page.

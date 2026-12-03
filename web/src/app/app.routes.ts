@@ -10,7 +10,7 @@ export const routes: Routes = [
   { path: 'reset-password', loadComponent: () => import('./features/auth/account-email.components').then(m => m.ResetPasswordComponent) },
   { path: 'verify-email', loadComponent: () => import('./features/auth/account-email.components').then(m => m.VerifyEmailComponent) },
   { path: 'account', canActivate: [authGuard], loadComponent: () => import('./features/auth/account-setup.component').then(m => m.AccountSetupComponent) },
-  { path: 'account/password', canActivate: [authGuard], loadComponent: () => import('./features/auth/account-email.components').then(m => m.ChangePasswordComponent) },
+  { path: 'account/password', canActivate: [roleGuard('ADMIN')], loadComponent: () => import('./features/auth/account-email.components').then(m => m.ChangePasswordComponent) },
 
   { path: 'opportunities', loadComponent: () => import('./features/opportunities/opportunity-list.component').then(m => m.OpportunityListComponent) },
   { path: 'opportunities/:id', loadComponent: () => import('./features/opportunities/opportunity-detail.component').then(m => m.OpportunityDetailComponent) },
@@ -52,6 +52,7 @@ export const routes: Routes = [
       { path: 'companies', loadComponent: () => import('./features/admin/admin-companies.component').then(m => m.AdminCompaniesComponent) },
       { path: 'categories', loadComponent: () => import('./features/admin/admin-categories.component').then(m => m.AdminCategoriesComponent) },
       { path: 'skills', loadComponent: () => import('./features/admin/admin-skills.component').then(m => m.AdminSkillsComponent) },
+      { path: 'admins', loadComponent: () => import('./features/admin/admin-admins.component').then(m => m.AdminAdminsComponent) },
       { path: 'blacklist', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminBlacklistComponent) },
       { path: 'users/:id', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminUserComponent) },
     ],

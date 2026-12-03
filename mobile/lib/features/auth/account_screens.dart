@@ -624,15 +624,8 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
                 child: TextButton(onPressed: () => context.push(Paths.referrerVerification), child: Text(t.t('setup.workCheck'))),
               ),
             ],
+            // no password row: job seekers and referrers sign in with Google (only admins, on the website, have one)
             const SizedBox(height: 16),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.password_rounded),
-              title: Text(t.t(me.hasPassword ? 'pw.changeTitle' : 'pw.setTitle')),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push(Paths.changePassword),
-            ),
-            const SizedBox(height: 8),
             OutlinedButton(onPressed: () => _leave(context, ref), child: Text(t.t('setup.continue'))),
           ],
         ),

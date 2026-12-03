@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,7 +90,8 @@ public class AccountEmailService {
         String email = Normalizers.email(rawEmail);
         rateLimiter.check("pw-forgot-ip:" + clientIp, 20, Duration.ofHours(1));
         rateLimiter.check("pw-forgot:" + email, 3, Duration.ofHours(1));
-        users.findByEmailIgnoreCase(email).filter(u -> u.getStatus() == User.Status.ACTIVE).ifPresent(u -> {
+        // only admins have passwords (everyone else signs in with Google)
+        users.findByEmailIgnoreCase(email).filter(u -> u.getStatus() == User.Status.ACTIVE && u.getRole() == Role.ADMIN).ifPresent(u -> {
             String token = issue(u.getId(), AccountToken.Purpose.RESET_PASSWORD, RESET_TTL);
             mail(u.getEmail(), "Reset your password",
                     "Someone asked to reset the password of your Insider Referral account. If it was you, choose a new "
@@ -102,18 +104,26 @@ public class AccountEmailService {
     public void resetPassword(String token, String newPassword) {
         AccountToken t = use(token, AccountToken.Purpose.RESET_PASSWORD);
         User u = users.findById(t.getUserId()).orElseThrow(() -> ApiException.notFound("User"));
-        if (u.getStatus() != User.Status.ACTIVE) throw ApiException.badRequest("INVALID_TOKEN", "This link is no longer valid");
+        if (u.getStatus() != User.Status.ACTIVE || u.getRole() != Role.ADMIN) {
+            throw ApiException.badRequest("INVALID_TOKEN", "This link is no longer valid");
+        }
         u.setPasswordHash(encoder.encode(newPassword));
         u.setEmailVerified(true);
         refreshTokens.revokeAllForUser(u.getId());        // signed out everywhere: someone else may have had the old one
         passwordChangedEmail(u);
     }
 
-    /** From the account menu. Accounts created with Google have no password yet and can set one without it. */
+    /**
+     * Admins only (from the account menu): job seekers and referrers sign in with Google and have no password.
+     * An admin made from Google has none yet and can set one without it.
+     */
     @Transactional
     public void changePassword(Long userId, String currentPassword, String newPassword) {
         rateLimiter.check("pw-change:" + userId, 10, Duration.ofHours(1));
         User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.getRole() != Role.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "PASSWORD_ADMIN_ONLY", "You sign in with Google, so there is no password to set");
+        }
         if (u.getPasswordHash() != null
                 && (currentPassword == null || !encoder.matches(currentPassword, u.getPasswordHash()))) {
             throw ApiException.badRequest("WRONG_PASSWORD", "Your current password is not right");
