@@ -289,6 +289,19 @@ class Phases5to7IntegrationTest {
         }
     }
 
+    @Test
+    void photoNameAndPrivacySaveWithoutInstapayDetails() throws Exception {
+        User u = register("REFERRER");   // starts on direct payout with no InstaPay number yet
+        put(u.token, "/api/v1/referrer/profile", Map.of("displayMode", "ANONYMOUS", "nickname", nick(), "showRoleTitle", true))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.displayMode").value("ANONYMOUS"));
+        put(u.token, "/api/v1/referrer/profile", Map.of("fullName", "New Name", "payoutMode", "DIRECT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("New Name"));
+        // a save that is about payout still needs the InstaPay details
+        put(u.token, "/api/v1/referrer/profile", Map.of("payoutMode", "PLATFORM")).andExpect(status().isOk());
+        put(u.token, "/api/v1/referrer/profile", Map.of("payoutMode", "DIRECT"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INSTAPAY_REQUIRED"));
+    }
+
     private User verifiedReferrer(String admin, String company, String payout, String instapay) throws Exception {
         User u = register("REFERRER");
         post(u.token, "/api/v1/referrer/verification", Map.of("companyName", company, "roleTitle", "Engineer")).andExpect(status().isCreated());

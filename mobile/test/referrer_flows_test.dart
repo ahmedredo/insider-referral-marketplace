@@ -136,10 +136,12 @@ class Backend {
       if (p == '/referrer/profile' && o.method == 'GET') return (200, profile());
       if (p == '/referrer/profile' && o.method == 'PUT') {
         final b = o.data as Map;
-        if (b['payoutMode'] == 'DIRECT' && b['instapayNumber'] == null) {
+        // like the server: payout details are checked only when the save is about payout
+        final payoutTouched = b['payoutMode'] != null || b['instapayNumber'] != null || b['instapayName'] != null;
+        if (payoutTouched && (b['payoutMode'] ?? 'DIRECT') == 'DIRECT' && (b['instapayNumber'] ?? '') == '') {
           return (400, {'code': 'INSTAPAY_REQUIRED', 'message': 'Direct payout needs an InstaPay number'});
         }
-        return (200, profile(mode: '${b['displayMode']}', payout: '${b['payoutMode']}'));
+        return (200, profile(mode: '${b['displayMode']}', payout: '${b['payoutMode'] ?? 'DIRECT'}'));
       }
       if (p == '/referrer/nickname-suggestions') return (200, ['Ginger Cat', 'Brave Fox']);
       if (p == '/referrer/payout-preview') {
@@ -568,8 +570,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(en.t('err.INSTAPAY_REQUIRED')), findsOneWidget);
     final sent = b.bodies['PUT /referrer/profile'] as Map;
-    expect(sent['instapayName'], 'MONA R****');
-    expect(sent['payoutMode'], 'DIRECT');
+    expect(sent['instapayNumber'], '', reason: 'the cleared number is sent, so the server can say it is needed');
+    expect(sent.containsKey('instapayName') ? sent['instapayName'] : null, isNull, reason: 'unchanged, so not sent');
+    expect(sent['payoutMode'], isNull, reason: 'unchanged, so not sent');
   });
 
   testWidgets('settings › how job seekers see you: choose a nickname picture (uploaded as PHOTO)', (tester) async {
