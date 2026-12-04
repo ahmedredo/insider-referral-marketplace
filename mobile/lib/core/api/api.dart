@@ -273,15 +273,19 @@ class Api {
       _request(_dio.post('$_b/requests/$id/referred', data: _q({'proofFileId': proofFileId})));
   Future<RequestView> markInterview(int id) => _request(_dio.post('$_b/requests/$id/interview'));
   Future<RequestView> confirmInterview(int id) => _request(_dio.post('$_b/requests/$id/interview/confirm'));
-  Future<RequestView> markNotSelected(int id, {String? note}) =>
-      _request(_dio.post('$_b/requests/$id/not-selected', data: _q({'note': note})));
 
   Future<RequestView> _request(Future<Response<dynamic>> r) => _call(r, (d) => RequestView.fromJson(_j(d)));
 
   // ---- notifications & devices
-  Future<List<AppNotification>> listNotifications({int page = 0, int size = 30}) =>
-      _call(_dio.get('$_b/notifications', queryParameters: {'page': page, 'size': size}), (d) => _l(d, AppNotification.fromJson));
-  Future<int> unreadCount() => _call(_dio.get('$_b/notifications/unread-count'), (d) => ((d as Json)['count'] as num? ?? 0).toInt());
+  /// Chat messages are left out: they live in the chat tab (and still arrive as push alerts).
+  Future<List<AppNotification>> listNotifications({int page = 0, int size = 30}) => _call(
+    _dio.get('$_b/notifications', queryParameters: {'page': page, 'size': size, 'withoutChat': true}),
+    (d) => _l(d, AppNotification.fromJson),
+  );
+  Future<int> unreadCount() => _call(
+    _dio.get('$_b/notifications/unread-count', queryParameters: {'withoutChat': true}),
+    (d) => ((d as Json)['count'] as num? ?? 0).toInt(),
+  );
   Future<void> markNotificationRead(int id) => _void(_dio.post('$_b/notifications/$id/read'));
   Future<void> markAllNotificationsRead() => _void(_dio.post('$_b/notifications/read-all'));
   Future<void> registerDevice(String token, DevicePlatform platform) =>

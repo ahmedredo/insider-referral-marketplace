@@ -28,10 +28,19 @@ class AppModeController extends Notifier<AppMode> {
     return me.role == Role.referrer ? AppMode.referring : AppMode.seeking;
   }
 
-  /// Switches to [mode]. Adds that side to the account first if it doesn't have it yet.
+  /// Switches to [mode]. Adds that side to the account first if it doesn't have it yet. The choice is kept on this
+  /// phone and on the server (the account's current side), so the app reopens in it even after signing in again
+  /// or reinstalling.
   Future<void> set(AppMode mode) async {
+    await ref.read(sharedPrefsProvider).setString(key, mode.name);
     final me = ref.read(meProvider);
-    if (me != null && !me.holds(mode.role)) await ref.read(sessionProvider.notifier).switchRole(mode.role);
+    if (me != null && me.role != mode.role) await ref.read(sessionProvider.notifier).switchRole(mode.role);
+    state = mode;
+  }
+
+  /// The session's side changed some other way (a link that switches side): the app follows and remembers it.
+  Future<void> follow(Role role) async {
+    final mode = role == Role.referrer ? AppMode.referring : AppMode.seeking;
     await ref.read(sharedPrefsProvider).setString(key, mode.name);
     state = mode;
   }

@@ -12,5 +12,6 @@ public enum RequestEvent {
     EXPIRE,
     CLEAR,              // referrer bulk-closes their offer
     DELETE_OPPORTUNITY, // opportunity or offer deleted (or owner blocked)
-    CANCEL              // candidate blocked by admin
+    CANCEL,             // candidate blocked by admin
+    CLOSE_AFTER_REPORT  // admin blocked the job seeker over a report: done on the referrer's side
 }

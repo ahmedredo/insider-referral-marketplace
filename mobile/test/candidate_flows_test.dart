@@ -205,6 +205,9 @@ void main() {
 
     await tester.tap(find.text(en.t('tx.anyProfession')));
     await tester.pumpAndSettle();
+    expect(find.text('Data Engineering'), findsNothing, reason: 'fields start closed');
+    await tester.tap(find.text('Data & AI'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Data Engineering'));
     await tester.pumpAndSettle();
     expect(b.searches.last['specialization'], 'data-engineering');
@@ -398,6 +401,8 @@ void main() {
     await tester.tap(find.text(en.t('candidate.addInterest')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(en.t('tx.profession')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Data & AI'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Data Engineering'));
     await tester.pumpAndSettle();

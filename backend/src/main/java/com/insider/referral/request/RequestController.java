@@ -133,12 +133,6 @@ public class RequestController {
         return presenter.present(service.confirmInterview(me.id(), id), actors.forRequest(me, id));
     }
 
-    @PostMapping("/requests/{id}/not-selected")
-    @PreAuthorize("hasRole('CANDIDATE')")
-    public RequestView notSelected(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id, @RequestBody(required = false) NoteBody body) {
-        return presenter.present(service.markNotSelected(me.id(), id, body == null ? null : body.note()), actors.forRequest(me, id));
-    }
-
     @PostMapping("/offers/{offerId}/clear")
     @PreAuthorize("hasRole('REFERRER')")
     public ClearResult clear(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long offerId) {

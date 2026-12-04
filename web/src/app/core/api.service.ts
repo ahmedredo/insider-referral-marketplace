@@ -126,7 +126,6 @@ export class Api {
   markReferred(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/referred`, {}); }
   markInterview(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/interview`, {}); }
   confirmInterview(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/interview/confirm`, {}); }
-  markNotSelected(id: number, note?: string) { return this.http.post<RequestView>(`${B}/requests/${id}/not-selected`, { note }); }
 
   // notifications
   notifications(page = 0, size = 30) { return this.http.get<AppNotification[]>(`${B}/notifications`, { params: params({ page, size }) }); }

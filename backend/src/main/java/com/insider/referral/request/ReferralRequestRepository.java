@@ -68,13 +68,13 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
     Page<ReferralRequest> findByReferrerIdAndStatusInOrderByCreatedAtDesc(Long referrerId, Collection<RequestStatus> statuses, Pageable page);
 
     /**
-     * Requests that lock the job seeker's points: an interview was reported (by either side, not disputed) and the
-     * job seeker hasn't sent their payment with a proof yet. Oldest first.
+     * Requests that lock the job seeker's points: an interview was reported (by either side; also while the job seeker
+     * disputes it, until an admin decides) and the job seeker hasn't sent their payment with a proof yet. Oldest first.
      */
     @Query(value = """
             select r.id from referral_requests r
             left join payments p on p.request_id = r.id
-            where r.candidate_id = :candidateId and r.status = 'INTERVIEW_SCHEDULED' and r.disputed = false
+            where r.candidate_id = :candidateId and r.status = 'INTERVIEW_SCHEDULED'
               and (p.id is null or p.status = 'DUE')
             order by r.id
             """, nativeQuery = true)

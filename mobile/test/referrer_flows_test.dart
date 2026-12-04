@@ -214,6 +214,8 @@ Future<void> pickBackend(WidgetTester tester) async {
   await tester.ensureVisible(find.text(en.t('tx.professionPlaceholder')));
   await tester.tap(find.text(en.t('tx.professionPlaceholder')));
   await tester.pumpAndSettle();
+  await tester.tap(inSheet(find.text('Software & IT')));   // fields start closed
+  await tester.pumpAndSettle();
   await tester.ensureVisible(inSheet(find.text('Backend Development')));
   await tester.pumpAndSettle();
   await tester.tap(inSheet(find.text('Backend Development')));

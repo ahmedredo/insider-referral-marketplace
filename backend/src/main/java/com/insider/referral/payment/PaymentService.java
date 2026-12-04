@@ -263,6 +263,8 @@ public class PaymentService {
         Instant now = Instant.now(clock);
         int sent = 0;
         for (Payment p : payments.findByStatus(Payment.Status.DUE)) {
+            // the request ended another way (an admin closed it over a report): nothing to remind about
+            if (requests.getVisible(p.getRequestId(), Actor.SYSTEM).getStatus() != RequestStatus.INTERVIEW_SCHEDULED) continue;
             long day = ChronoUnit.DAYS.between(p.getDueAt().atZone(TimeConfig.CAIRO).toLocalDate(), today);
             boolean alreadyToday = p.getLastReminderAt() != null
                     && p.getLastReminderAt().atZone(TimeConfig.CAIRO).toLocalDate().equals(today);

@@ -40,13 +40,14 @@ public class NotificationController {
     @GetMapping("/notifications")
     public List<NotificationDto> list(@AuthenticationPrincipal AuthPrincipal me,
                                       @RequestParam(defaultValue = "0") int page,
-                                      @RequestParam(defaultValue = "30") int size) {
-        return notifications.list(me.id(), page, size).stream().map(NotificationDto::of).toList();
+                                      @RequestParam(defaultValue = "30") int size,
+                                      @RequestParam(defaultValue = "false") boolean withoutChat) {
+        return notifications.list(me.id(), page, size, withoutChat).stream().map(NotificationDto::of).toList();
     }
 
     @GetMapping("/notifications/unread-count")
-    public Map<String, Long> unread(@AuthenticationPrincipal AuthPrincipal me) {
-        return Map.of("count", notifications.unreadCount(me.id()));
+    public Map<String, Long> unread(@AuthenticationPrincipal AuthPrincipal me, @RequestParam(defaultValue = "false") boolean withoutChat) {
+        return Map.of("count", notifications.unreadCount(me.id(), withoutChat));
     }
 
     @PostMapping("/notifications/{id}/read")

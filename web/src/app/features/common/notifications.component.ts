@@ -1,8 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { AppNotification } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
+import { Realtime } from '../../core/realtime.service';
 
 interface Row { n: AppNotification; text: string; link?: string; }
 
@@ -29,10 +31,16 @@ interface Row { n: AppNotification; text: string; link?: string; }
 export class NotificationsComponent implements OnInit {
   private api = inject(Api);
   private router = inject(Router);
+  private realtime = inject(Realtime);
+  private destroyRef = inject(DestroyRef);
   i18n = inject(I18n);
   rows = signal<Row[]>([]);
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    this.load();
+    // a new notification while this page is open shows up here too
+    this.realtime.notifications$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+  }
 
   load() {
     this.api.notifications().subscribe(list => this.rows.set(list.map(n => this.render(n))));
@@ -50,10 +58,17 @@ export class NotificationsComponent implements OnInit {
   }
 
   open(r: Row) {
-    if (!r.n.readAt) this.api.markRead(r.n.id).subscribe();
+    if (!r.n.readAt) this.api.markRead(r.n.id).subscribe(() => this.realtime.notificationsRead$.next());
     if (r.link) this.router.navigateByUrl(r.link.replace(/\/(payment|chat)$/, ''));
     else this.load();
   }
 
-  readAll() { this.api.markAllRead().subscribe(() => this.load()); }
+  /** Everything read: the list and the bell's count update right away, no reload. */
+  readAll() {
+    this.api.markAllRead().subscribe(() => {
+      this.rows.update(rows => rows.map(r => (r.n.readAt ? r : { ...r, n: { ...r.n, readAt: new Date().toISOString() } })));
+      this.realtime.notificationsRead$.next();
+      this.load();
+    });
+  }
 }

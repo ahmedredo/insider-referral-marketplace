@@ -392,12 +392,58 @@ class ReferralRequestServiceTest {
     }
 
     @Test
-    void notSelectedIsTerminalAndNotRefunded() {
-        ReferralRequest r = existing(1, RequestStatus.REFERRED);
-        service.markNotSelected(CANDIDATE, 1L, "HR never answered");
+    void referredWithoutInterviewFor30DaysClosesAsNotSelectedWithoutRefund() {
+        ReferralRequest r = existing(1, RequestStatus.ACCEPTED);
+        r.setExpiresAt(null);
+        service.markReferred(REFERRER, 1L);
+        assertThat(r.getStatus()).isEqualTo(RequestStatus.REFERRED);
+        assertThat(r.getExpiresAt()).isEqualTo(NOW.plus(Duration.ofDays(30)));
+
+        service.closeReferredWithoutInterview(1L);           // not due yet
+        assertThat(r.getStatus()).isEqualTo(RequestStatus.REFERRED);
+
+        r.setExpiresAt(NOW.minusSeconds(1));
+        r.setDisputed(true);
+        service.closeReferredWithoutInterview(1L);           // an open report: the admin decides
+        assertThat(r.getStatus()).isEqualTo(RequestStatus.REFERRED);
+
+        r.setDisputed(false);
+        service.closeReferredWithoutInterview(1L);
         assertThat(r.getStatus()).isEqualTo(RequestStatus.NOT_SELECTED);
         assertThat(r.getStatus().isTerminal()).isTrue();
         verify(points, never()).refund(anyLong(), anyInt());
+    }
+
+    @Test
+    void theJobSeekerCanNoLongerCloseAReferralThemselves() {
+        assertThatThrownBy(() -> RequestStateMachine.next(RequestStatus.REFERRED, RequestEvent.MARK_NOT_SELECTED, ActorType.CANDIDATE))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void blockingTheJobSeekerOverAReportEndsTheRequestAsDone() {
+        ReferralRequest r = existing(1, RequestStatus.INTERVIEW_SCHEDULED);
+        r.setInterviewConfirmDeadline(NOW.plusSeconds(60));
+        service.adminCloseAfterReport(50L, 1L, true, null);
+        assertThat(r.getStatus()).isEqualTo(RequestStatus.COMPLETED);
+        assertThat(r.getInterviewConfirmDeadline()).isNull();
+    }
+
+    @Test
+    void blockingTheReferrerOverAReportCancelsTheRequestAndFreesCapacity() {
+        offer.setAcceptedCount(2);
+        ReferralRequest r = existing(1, RequestStatus.ACCEPTED);
+        service.adminCloseAfterReport(50L, 1L, false, null);
+        assertThat(r.getStatus()).isEqualTo(RequestStatus.CANCELLED);
+        assertThat(offer.getAcceptedCount()).isEqualTo(1);
+
+        ReferralRequest referred = existing(2, RequestStatus.REFERRED);
+        service.adminCloseAfterReport(50L, 2L, false, null);
+        assertThat(referred.getStatus()).isEqualTo(RequestStatus.CANCELLED);
+
+        ReferralRequest ended = existing(3, RequestStatus.NOT_SELECTED);
+        service.adminCloseAfterReport(50L, 3L, false, null);   // already ended: left alone
+        assertThat(ended.getStatus()).isEqualTo(RequestStatus.NOT_SELECTED);
     }
 
     @Test

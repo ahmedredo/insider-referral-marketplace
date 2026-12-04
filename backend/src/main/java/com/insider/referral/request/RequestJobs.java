@@ -48,6 +48,14 @@ public class RequestJobs {
                     log.warn("Expiring request {} failed", id, e);
                 }
             }
+            // referred to HR, and no interview reported in 30 days: nothing to pay, closed
+            for (Long id : requests.findExpiredIds(EnumSet.of(RequestStatus.REFERRED), Instant.now(clock))) {
+                try {
+                    service.closeReferredWithoutInterview(id);
+                } catch (RuntimeException e) {
+                    log.warn("Closing referred request {} failed", id, e);
+                }
+            }
         });
     }
 

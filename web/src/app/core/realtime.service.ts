@@ -23,6 +23,8 @@ export class Realtime {
   readonly typing$ = new Subject<TypingSignal>();
   /** This user just read a chat here (badges re-count). */
   readonly readLocally$ = new Subject<number>();
+  /** This user just marked notifications read here (the bell re-counts at once). */
+  readonly notificationsRead$ = new Subject<void>();
   readonly notifications$ = new Subject<Record<string, unknown>>();
   readonly reconnected$ = new Subject<void>();
   /** Admins only: the admin view of every new / edited / deleted chat message (dispute pages). */

@@ -24,6 +24,16 @@ class _FixedSession extends SessionController {
 
   @override
   SessionState build() => _initial;
+
+  /// The server answers with the same account acting as [role].
+  final switchedTo = <Role>[];
+
+  @override
+  Future<void> switchRole(Role role) async {
+    switchedTo.add(role);
+    final s = state as SignedIn;
+    state = SignedIn(Me.fromJson({...s.me.toJson(), 'role': role.wire}), referrerStatus: s.referrerStatus);
+  }
 }
 
 Map<String, String> _read(String f) =>
@@ -31,8 +41,8 @@ Map<String, String> _read(String f) =>
 
 final _dicts = Dictionaries(en: _read('en.json'));
 
-Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {String? goTo}) async {
-  SharedPreferences.setMockInitialValues({'onboardingSeen': true});
+Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {String? goTo, Map<String, Object> saved = const {}}) async {
+  SharedPreferences.setMockInitialValues({'onboardingSeen': true, ...saved});
   final prefs = await SharedPreferences.getInstance();
   final c = ProviderContainer(
     overrides: [
@@ -99,6 +109,7 @@ void main() {
     expect(find.text(_dicts.en['m.nav.myPosts']!), findsNothing);
     expect(find.text(_dicts.en['m.mode.now.seeking']!), findsOneWidget);
     expect(c.read(sharedPrefsProvider).getString(AppModeController.key), 'seeking');
+    expect(c.read(meProvider)!.role, Role.candidate, reason: 'the server remembers the side too (after a reinstall)');
 
     c.read(routerProvider).go('/profile');
     await tester.pumpAndSettle();
@@ -107,6 +118,21 @@ void main() {
     expect(c.read(appModeProvider), AppMode.referring);
     expect(find.text(_dicts.en['m.nav.myPosts']!), findsOneWidget);
   });
+
+  for (final (mode, tab, notTab) in [('seeking', 'm.nav.jobs', 'm.nav.myPosts'), ('referring', 'm.nav.myPosts', 'm.nav.jobs')]) {
+    for (final signedInAs in ['REFERRER', 'CANDIDATE']) {
+      testWidgets('reopening the app opens the mode used last ($mode), signed in as $signedInAs', (tester) async {
+        final account = SignedIn(
+          Me.fromJson(meJson(role: signedInAs, roles: ['CANDIDATE', 'REFERRER'])),
+          referrerStatus: VerificationStatus.verified,
+        );
+        final c = await _pump(tester, account, saved: {AppModeController.key: mode});
+        expect(c.read(appModeProvider).name, mode);
+        expect(find.text(_dicts.en[tab]!), findsOneWidget);
+        expect(find.text(_dicts.en[notTab]!), findsNothing);
+      });
+    }
+  }
 
   testWidgets('company not confirmed yet: starts on the jobs; the referrer tabs explain what to do', (tester) async {
     await _pump(tester, _both(status: VerificationStatus.unverified), goTo: '/referrer/offers');

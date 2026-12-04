@@ -239,7 +239,7 @@ export class AppComponent {
     // Unread badges: re-counted on navigation, on anything live (chat notifications are grouped, so we
     // can't just add one) and every 30 seconds.
     const refresh$ = merge(interval(30_000), this.router.events.pipe(filter(e => e instanceof NavigationEnd)),
-      this.realtime.notifications$, this.realtime.chat$, this.realtime.readLocally$, this.realtime.reconnected$).pipe(
+      this.realtime.notifications$, this.realtime.chat$, this.realtime.readLocally$, this.realtime.notificationsRead$, this.realtime.reconnected$).pipe(
       startWith(0),
       debounceTime(300),
       filter(() => this.auth.loggedIn()),

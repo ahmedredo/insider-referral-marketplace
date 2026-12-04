@@ -37,9 +37,33 @@ public class NotificationService {
         this.clock = clock;
     }
 
+    /**
+     * Steps of one referral request. Each person keeps a single notification per request for these: the next step
+     * replaces it (new text, unread again, back on top) instead of piling up. A job seeker has one request per
+     * opportunity, so that is one notification per opportunity; a referrer gets one per job seeker. Chat has its own.
+     */
+    static final java.util.Set<NotificationType> REQUEST_STEPS = java.util.EnumSet.of(
+            NotificationType.NEW_REQUEST, NotificationType.REQUEST_STATUS_CHANGED, NotificationType.REQUEST_EXPIRING_SOON,
+            NotificationType.PAYMENT_DUE, NotificationType.PAYMENT_REMINDER, NotificationType.PAYMENT_MARKED_PAID,
+            NotificationType.PAYMENT_CONFIRMED, NotificationType.REPORT_OPENED, NotificationType.REPORT_OUTCOME);
+
+    static String requestGroup(Object requestId) { return "request:" + requestId; }
+
     @Transactional
     public void notify(Long userId, NotificationType type, Map<String, Object> payload) {
-        Notification n = new Notification();
+        Object requestId = payload.get("requestId");
+        Notification n = null;
+        if (requestId != null && REQUEST_STEPS.contains(type)) {
+            String group = requestGroup(requestId);
+            n = repo.findFirstByUserIdAndGroupKeyOrderByIdDesc(userId, group).orElse(null);
+            if (n == null) {
+                n = new Notification();
+                n.setGroupKey(group);
+            }
+            n.setReadAt(null);
+        } else {
+            n = new Notification();
+        }
         n.setUserId(userId);
         n.setType(type);
         try {
@@ -104,11 +128,21 @@ public class NotificationService {
         userIds.forEach(id -> notify(id, type, payload));
     }
 
-    public List<Notification> list(Long userId, int page, int size) {
-        return repo.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(page, Math.min(size, 100)));
+    public List<Notification> list(Long userId, int page, int size) { return list(userId, page, size, false); }
+
+    /** @param withoutChat leave out chat messages (the phone apps show those in the chat tab, and as push alerts) */
+    public List<Notification> list(Long userId, int page, int size, boolean withoutChat) {
+        PageRequest p = PageRequest.of(page, Math.min(size, 100));
+        return withoutChat ? repo.findByUserIdAndTypeNotOrderByCreatedAtDesc(userId, NotificationType.NEW_CHAT_MESSAGE, p)
+                : repo.findByUserIdOrderByCreatedAtDesc(userId, p);
     }
 
-    public long unreadCount(Long userId) { return repo.countByUserIdAndReadAtIsNull(userId); }
+    public long unreadCount(Long userId) { return unreadCount(userId, false); }
+
+    public long unreadCount(Long userId, boolean withoutChat) {
+        return withoutChat ? repo.countByUserIdAndReadAtIsNullAndTypeNot(userId, NotificationType.NEW_CHAT_MESSAGE)
+                : repo.countByUserIdAndReadAtIsNull(userId);
+    }
 
     @Transactional
     public void markRead(Long userId, Long id) {
