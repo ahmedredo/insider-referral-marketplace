@@ -26,6 +26,7 @@ import com.insider.referral.request.ReferralRequestService.Actor;
 import com.insider.referral.request.RequestDtos.HistoryEntry;
 import com.insider.referral.request.RequestDtos.RequestView;
 import com.insider.referral.request.RequestPresenter;
+import com.insider.referral.request.RequestStatus;
 
 /**
  * Spec 7: either party reports the other from a request; the request gets the DISPUTED flag;
@@ -150,6 +151,13 @@ public class ReportService {
         if (rep.getStatus() != Report.Status.OPEN) throw ApiException.conflict("ALREADY_RESOLVED", "Already resolved");
         ReferralRequest r = requests.getVisible(rep.getRequestId(), Actor.admin(adminId));
         String note = body.resolution() == null ? null : body.resolution().trim();
+        // An interview dispute has to be settled: either the interview happened (payment is due) or it didn't (closed).
+        // Dismissing it would leave the request at the interview step with no payment and the seeker's points on hold.
+        if (body.action() == Action.DISMISS && rep.getReason() == Report.Reason.INTERVIEW_DISPUTE
+                && r.getStatus() == RequestStatus.INTERVIEW_SCHEDULED) {
+            throw ApiException.conflict("DISPUTE_NEEDS_DECISION",
+                    "Decide whether the interview happened: confirm it (payment is due) or close the request (nothing to pay)");
+        }
 
         switch (body.action()) {
             case DISMISS -> { }

@@ -202,6 +202,9 @@ class Phases5to7IntegrationTest {
         get(cand3.token, "/api/v1/requests/" + req3).andExpect(jsonPath("$.disputed").value(true));
         JsonNode caseFile = body(get(admin, "/api/v1/admin/reports/" + dispute));
         assertThat(caseFile.get("history")).isNotEmpty();
+        // a dispute can't just be dismissed: the admin has to decide whether the interview happened
+        post(admin, "/api/v1/admin/reports/" + dispute + "/resolve", Map.of("action", "DISMISS"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_NEEDS_DECISION"));
         post(admin, "/api/v1/admin/reports/" + dispute + "/resolve", Map.of("action", "CONFIRM_INTERVIEW", "resolution", "HR confirmed by email"))
                 .andExpect(jsonPath("$.status").value("ACTION_TAKEN"));
         get(cand3.token, "/api/v1/requests/" + req3).andExpect(jsonPath("$.disputed").value(false));
