@@ -151,8 +151,14 @@ class ReferralLifecycleIntegrationTest {
         get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.locked").value(true))
                 .andExpect(jsonPath("$.balance").value(0)).andExpect(jsonPath("$.lockedRequestId").value(reqId));
 
-        // --- notifications were persisted for the candidate
-        get(candidate, "/api/v1/notifications").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThan(3)));
+        // --- the candidate's notifications for this request are one, always showing the latest step, unread again
+        JsonNode notes = body(get(candidate, "/api/v1/notifications").andExpect(status().isOk()));
+        java.util.List<JsonNode> forRequest = new java.util.ArrayList<>();
+        notes.forEach(n -> {
+            if (!"NEW_CHAT_MESSAGE".equals(n.get("type").asText()) && n.get("payloadJson").asText().contains("\"requestId\":" + reqId)) forRequest.add(n);
+        });
+        assertThat(forRequest).hasSize(1);
+        assertThat(forRequest.get(0).hasNonNull("readAt")).isFalse();
     }
 
     // ------------------------------------------------------------------ helpers

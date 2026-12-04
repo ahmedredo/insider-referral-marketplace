@@ -200,6 +200,9 @@ class Phases5to7IntegrationTest {
         long dispute = body(post(cand3.token, "/api/v1/requests/" + req3 + "/interview/dispute", Map.of("description", "No interview yet"))
                 .andExpect(status().isCreated())).get("id").asLong();
         get(cand3.token, "/api/v1/requests/" + req3).andExpect(jsonPath("$.disputed").value(true));
+        // "it didn't happen" doesn't free the job seeker: still on hold until the admin decides
+        get(cand3.token, "/api/v1/candidate/points").andExpect(jsonPath("$.locked").value(true))
+                .andExpect(jsonPath("$.lockedRequestId").value(req3));
         JsonNode caseFile = body(get(admin, "/api/v1/admin/reports/" + dispute));
         assertThat(caseFile.get("history")).isNotEmpty();
         // a dispute can't just be dismissed: the admin has to decide whether the interview happened
@@ -244,7 +247,8 @@ class Phases5to7IntegrationTest {
 
         get(cand4.token, "/api/v1/me").andExpect(status().isUnauthorized());                 // access cut immediately
         login(cand4.username, "password123", 403);                                               // ACCOUNT_BLOCKED
-        get(platform.token, "/api/v1/requests/" + req4).andExpect(jsonPath("$.status").value("CANCELLED"));
+        // the reported request ends as done on the referrer's side; the job seeker's other open request is cancelled
+        get(platform.token, "/api/v1/requests/" + req4).andExpect(jsonPath("$.status").value("COMPLETED"));
         get(direct.token, "/api/v1/requests/" + req5).andExpect(jsonPath("$.status").value("CANCELLED"));
         // the blocked user's username stays taken (in any case) and their LinkedIn can't sign up again
         post(null, "/api/v1/auth/register", Map.of("username", cand4.username.toUpperCase(), "password", "password123",

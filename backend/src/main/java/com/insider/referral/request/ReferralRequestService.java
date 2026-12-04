@@ -297,12 +297,18 @@ public class ReferralRequestService {
         return r;
     }
 
+    /**
+     * Referred to HR and no interview reported within {@link SettingKey#REFERRED_TIMEOUT_DAYS}: closed as
+     * "not selected" (nothing to pay). Not while a report on it is open: the admin decides that one.
+     */
     @Transactional
-    public ReferralRequest markNotSelected(Long candidateId, Long requestId, String note) {
-        Actor actor = Actor.candidate(candidateId);
-        ReferralRequest r = lockOwned(requestId, actor);
-        apply(r, RequestEvent.MARK_NOT_SELECTED, actor, "HR_REJECTED_OR_NO_REPLY", note);
-        return r;
+    public void closeReferredWithoutInterview(Long requestId) {
+        ReferralRequest r = requests.findForUpdate(requestId).orElse(null);
+        if (r == null || r.getStatus() != RequestStatus.REFERRED || r.isDisputed()
+                || r.getExpiresAt() == null || r.getExpiresAt().isAfter(Instant.now(clock))) {
+            return; // changed since it was selected
+        }
+        apply(r, RequestEvent.MARK_NOT_SELECTED, Actor.SYSTEM, "NO_INTERVIEW_IN_TIME", null);
     }
 
     // ------------------------------------------------------------------ bulk / system
@@ -390,6 +396,7 @@ public class ReferralRequestService {
         return switch (status) {
             case REQUESTED, UNDER_REVIEW -> now.plus(Duration.ofHours(settings.getInt(SettingKey.REQUEST_RESPONSE_HOURS)));
             case ACCEPTED -> now.plus(Duration.ofDays(settings.getInt(SettingKey.ACCEPTED_TIMEOUT_DAYS)));
+            case REFERRED -> now.plus(Duration.ofDays(settings.getInt(SettingKey.REFERRED_TIMEOUT_DAYS)));
             default -> null;
         };
     }
@@ -472,6 +479,28 @@ public class ReferralRequestService {
         r.setInterviewConfirmDeadline(null);
         RequestEvent event = r.getStatus() == RequestStatus.INTERVIEW_SCHEDULED ? RequestEvent.CANCEL : RequestEvent.MARK_NOT_SELECTED;
         apply(r, event, Actor.admin(adminId), "CLOSED_BY_ADMIN", reason);
+        return r;
+    }
+
+    /**
+     * An admin blocked someone over a report on this request: it ends. The job seeker blocked → done (Completed) on
+     * the referrer's side; the referrer blocked → Cancelled for the job seeker. Nothing happens to an ended request.
+     */
+    @Transactional
+    public ReferralRequest adminCloseAfterReport(Long adminId, Long requestId, boolean jobSeekerBlocked, String note) {
+        ReferralRequest r = lockOwned(requestId, Actor.admin(adminId));
+        if (r.getStatus().isTerminal()) return r;
+        r.setInterviewConfirmDeadline(null);
+        if (jobSeekerBlocked) {
+            apply(r, RequestEvent.CLOSE_AFTER_REPORT, Actor.admin(adminId), "CLOSED_AFTER_REPORT", note);
+        } else {
+            if (r.getStatus() == RequestStatus.ACCEPTED) {
+                ReferrerOffer offer = offers.findForUpdate(r.getOfferId()).orElseThrow();
+                offer.setAcceptedCount(Math.max(0, offer.getAcceptedCount() - 1));
+                offer.syncCapacityStatus();
+            }
+            apply(r, RequestEvent.CANCEL, Actor.admin(adminId), "CLOSED_AFTER_REPORT", note);
+        }
         return r;
     }
 

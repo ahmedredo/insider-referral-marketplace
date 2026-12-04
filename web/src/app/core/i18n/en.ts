@@ -143,7 +143,7 @@ export const EN: Record<string, string> = {
   'post.net': 'You receive {direct} EGP (direct) or {platform} EGP (via platform).',
 
   'offers.title': 'My offers',
-  'offers.accepted': "{n} / {cap} accepted in total",
+  'offers.accepted': "{n} / {cap} got an interview",
   'offers.clear': 'Clear (I am done)',
   'offers.clearConfirm': "Mark this offer as done? Requests you haven't referred yet are closed and refunded; referred ones continue.",
   'offers.cleared': '{n} requests closed.',

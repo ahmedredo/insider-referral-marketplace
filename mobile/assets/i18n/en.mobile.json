@@ -251,7 +251,7 @@
  "m.j.now.r.UNDER_REVIEW": "Open the CV and see if it fits the role. If you accept, you refer them to HR next.",
  "m.j.now.c.ACCEPTED": "Good news: you're a fit! {name} will now refer you to HR.",
  "m.j.now.r.ACCEPTED": "Refer them to HR at your company, then tell us here. A screenshot as proof helps.",
- "m.j.now.c.REFERRED": "You're with HR now. Did they invite you to an interview?",
+ "m.j.now.c.REFERRED": "You're with HR now. Did they invite you to an interview? If there's none within 30 days, this closes by itself and you pay nothing.",
  "m.j.now.r.REFERRED": "Did HR invite them to an interview? Tell us as soon as you know.",
  "m.j.now.c.CONFIRM": "{name} says you got an interview. Is that right? If you don't answer by {t}, it counts as yes.",
  "m.j.now.r.CONFIRM": "We asked {name} to confirm the interview. If they don't answer by {t}, it counts as yes.",
@@ -274,10 +274,8 @@
  "m.j.btn.theyGotInterview": "They got an interview",
  "m.j.btn.yesTheyGotOne": "Yes, they got one",
  "m.j.btn.gotInterview": "I got an interview",
- "m.j.btn.noInterview": "No interview this time",
  "m.j.btn.confirmInterview": "Yes, I got the interview",
  "m.j.btn.yesGotIt": "Yes, I got it",
- "m.j.btn.closeIt": "Close the request",
  "m.j.btn.notNow": "Not now",
  "m.j.sheet.c.title": "Congrats on your interview!",
  "m.j.sheet.c.l1": "You pay {name} {amount} by InstaPay.",
@@ -286,8 +284,5 @@
  "m.j.sheet.r.title": "They got an interview?",
  "m.j.sheet.r.l1": "We ask {name} to confirm it.",
  "m.j.sheet.r.l2": "Then they pay you {amount}.",
- "m.j.sheet.no.title": "No interview this time?",
- "m.j.sheet.no.l1": "HR said no, or never replied.",
- "m.j.sheet.no.l2": "The request closes and you pay nothing.",
  "req.disputeInterview": "It didn't happen"
 }

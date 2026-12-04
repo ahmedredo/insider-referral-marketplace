@@ -161,8 +161,15 @@ public class ReportService {
 
         switch (body.action()) {
             case DISMISS -> { }
-            case BLOCK_REPORTED -> users.block(adminId, rep.getReportedId(), note == null ? "Report #" + reportId : note);
-            case BLOCK_REPORTER -> users.block(adminId, rep.getReporterId(), note == null ? "False report #" + reportId : note);
+            case BLOCK_REPORTED -> {
+                // the request ends first (Completed / Cancelled), before blocking closes the person's other requests
+                requests.adminCloseAfterReport(adminId, r.getId(), rep.getReportedId().equals(r.getCandidateId()), note);
+                users.block(adminId, rep.getReportedId(), note == null ? "Report #" + reportId : note);
+            }
+            case BLOCK_REPORTER -> {
+                requests.adminCloseAfterReport(adminId, r.getId(), rep.getReporterId().equals(r.getCandidateId()), note);
+                users.block(adminId, rep.getReporterId(), note == null ? "False report #" + reportId : note);
+            }
             case CONFIRM_INTERVIEW -> requests.adminConfirmInterview(adminId, r.getId());
             case CLOSE_WITHOUT_PAYMENT -> requests.adminCloseWithoutPayment(adminId, r.getId(), note);
         }

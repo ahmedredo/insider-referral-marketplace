@@ -263,20 +263,9 @@ class _DetailState extends ConsumerState<_Detail> {
             ),
           ]);
         }
+        // no "no interview" button: without one reported in 30 days the request closes by itself (nothing to pay)
         return _Now(Turn.me, say('REFERRED'), [
           BusyButton(label: t.t('m.j.btn.gotInterview'), busy: _busy, onPressed: () => _interviewThen(t, args, (api) => api.markInterview(r.id))),
-          TextButton(
-            onPressed: _busy
-                ? null
-                : () => _explainThen(
-                    icon: Icons.sentiment_neutral_rounded,
-                    title: t.t('m.j.sheet.no.title'),
-                    lines: [t.t('m.j.sheet.no.l1'), t.t('m.j.sheet.no.l2')],
-                    confirm: t.t('m.j.btn.closeIt'),
-                    call: (api) => api.markNotSelected(r.id),
-                  ),
-            child: Text(t.t('m.j.btn.noInterview')),
-          ),
         ]);
       case RequestStatus.interviewScheduled when r.interviewConfirmDeadline != null:
         // the referrer reported it: the job seeker says yes (and pays) or that it didn't happen

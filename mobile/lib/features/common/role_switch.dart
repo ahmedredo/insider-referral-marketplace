@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
+import '../../core/app_mode.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
 import 'sheets.dart';
@@ -42,6 +43,7 @@ class _SwitchRoleScreenState extends ConsumerState<SwitchRoleScreen> {
     setState(() => _error = null);
     try {
       if (ref.read(meProvider)?.role != to) await ref.read(sessionProvider.notifier).switchRole(to);
+      await ref.read(appModeProvider.notifier).follow(to);
       hapticSuccess();
       if (mounted) context.go(_next);
     } catch (e) {

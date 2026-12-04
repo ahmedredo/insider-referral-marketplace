@@ -147,6 +147,8 @@ export const EN_5_7: Record<string, string> = {
   'reason.INTERVIEW_DISPUTED': 'The candidate disputed the interview claim',
   'reason.INTERVIEW_CONFIRMED_BY_ADMIN': 'Interview confirmed by the platform',
   'reason.CLOSED_BY_ADMIN': 'Closed by the platform',
+  'reason.CLOSED_AFTER_REPORT': 'Closed by the platform after a report',
+  'reason.NO_INTERVIEW_IN_TIME': 'No interview within 30 days of the referral',
 
   'notif.NEW_CHAT_MESSAGE': 'New messages ({count}) on request #{requestId}',
   'notif.PAYMENT_REMINDER': 'Reminder: {amount} EGP is due for request #{requestId}',

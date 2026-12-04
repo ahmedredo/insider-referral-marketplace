@@ -13,6 +13,8 @@ public enum SettingKey {
     REQUEST_POINT_COST("points.requestCost", "1"),
     REQUEST_RESPONSE_HOURS("request.responseTimeoutHours", "72"),
     ACCEPTED_TIMEOUT_DAYS("request.acceptedTimeoutDays", "7"),
+    /** Referred to HR and no interview reported for this long: the request closes as "not selected". */
+    REFERRED_TIMEOUT_DAYS("request.referredTimeoutDays", "30"),
     ALLOW_REREQUEST_AFTER_REJECTION("request.allowReRequestAfterRejection", "false"),
     CLEAR_INCLUDES_ACCEPTED("request.clearIncludesAccepted", "true"),
     INTERVIEW_CONFIRM_DAYS("request.interviewConfirmDays", "3"),

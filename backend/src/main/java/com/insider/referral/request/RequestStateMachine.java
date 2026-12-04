@@ -35,7 +35,13 @@ public final class RequestStateMachine {
         on(ACCEPTED, MARK_REFERRED, REFERRED, REFERRER);
 
         on(REFERRED, MARK_INTERVIEW, INTERVIEW_SCHEDULED, CANDIDATE, REFERRER);
-        on(REFERRED, MARK_NOT_SELECTED, NOT_SELECTED, CANDIDATE, ADMIN);
+        // no interview: closed by an admin, or by the system once nobody reported one for 30 days
+        on(REFERRED, MARK_NOT_SELECTED, NOT_SELECTED, SYSTEM, ADMIN);
+        // an admin acted on a report: blocking the referrer cancels it, blocking the job seeker ends it as done
+        on(REFERRED, CANCEL, CANCELLED, ADMIN);
+        for (RequestStatus s : EnumSet.of(ACCEPTED, REFERRED, INTERVIEW_SCHEDULED, PAID)) {
+            on(s, CLOSE_AFTER_REPORT, COMPLETED, ADMIN);
+        }
 
         on(INTERVIEW_SCHEDULED, CONFIRM_PAYMENT, PAID, REFERRER, ADMIN);
         // Once there is an interview the job seeker pays: there is no "not selected" after it. Only an admin can

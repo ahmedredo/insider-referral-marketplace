@@ -82,6 +82,10 @@ class _ProfessionSheet extends ConsumerStatefulWidget {
 class _ProfessionSheetState extends ConsumerState<_ProfessionSheet> {
   String _q = '';
 
+  /// Fields shown open. Every field starts closed (only its name), except the one holding the current choice;
+  /// while searching, every field with a match is open.
+  late final Set<String> _open = {if (widget.selected?.field != null) widget.selected!.field!};
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
@@ -109,16 +113,20 @@ class _ProfessionSheetState extends ConsumerState<_ProfessionSheet> {
           if (fieldHit || _norm(s.name).contains(q)) s,
       ];
       if (!fieldHit && specs.isEmpty) continue;
-      if (widget.allowField) {
-        rows.add(tile(t.t('tx.allOf', {'field': f.name}), Profession(field: f.code), header: true));
-      } else {
-        rows.add(
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(24, 14, 24, 4),
-            child: Text(f.name.toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(color: context.colors.muted, letterSpacing: .6)),
-          ),
-        );
-      }
+      final open = q.isNotEmpty || _open.contains(f.code);
+      // the field's name: tap to open or close its specializations
+      rows.add(
+        ListTile(
+          key: ValueKey('field-${f.code}'),
+          contentPadding: const EdgeInsetsDirectional.only(start: 24, end: 16),
+          title: Text(f.name, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          subtitle: open ? null : Text('${f.specializations.length}', style: TextStyle(color: context.colors.muted)),
+          trailing: Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+          onTap: q.isNotEmpty ? null : () => setState(() => _open.contains(f.code) ? _open.remove(f.code) : _open.add(f.code)),
+        ),
+      );
+      if (!open) continue;
+      if (widget.allowField && fieldHit) rows.add(tile(t.t('tx.allOf', {'field': f.name}), Profession(field: f.code)));
       for (final s in specs) {
         rows.add(
           tile(

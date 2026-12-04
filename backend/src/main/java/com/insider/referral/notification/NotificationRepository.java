@@ -12,7 +12,10 @@ import org.springframework.data.jpa.repository.Query;
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
     List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable page);
     long countByUserIdAndReadAtIsNull(Long userId);
+    List<Notification> findByUserIdAndTypeNotOrderByCreatedAtDesc(Long userId, NotificationType type, Pageable page);
+    long countByUserIdAndReadAtIsNullAndTypeNot(Long userId, NotificationType type);
     Optional<Notification> findByIdAndUserId(Long id, Long userId);
+    Optional<Notification> findFirstByUserIdAndGroupKeyOrderByIdDesc(Long userId, String groupKey);
     Optional<Notification> findFirstByUserIdAndGroupKeyAndReadAtIsNullOrderByIdDesc(Long userId, String groupKey);
 
     @Modifying

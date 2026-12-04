@@ -108,7 +108,6 @@ import { AvatarComponent } from '../../shared/avatar.component';
               }
               @if (isCandidate && r.status === 'REFERRED') {
                 <button (click)="run(api.markInterview(r.id))" [disabled]="busy()">{{ 'req.iGotInterview' | t }}</button>
-                <button class="secondary" (click)="confirmNotSelected(r.id)" [disabled]="busy()">{{ 'req.notSelected' | t }}</button>
               }
               @if (wasAccepted() && !isAdmin) {
                 <button class="secondary" (click)="reportDlg.showModal()">⚑ {{ 'report.button' | t }}</button>
@@ -305,10 +304,6 @@ export class RequestDetailComponent implements OnInit {
       },
       error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); this.reload(); },
     });
-  }
-
-  confirmNotSelected(id: number) {
-    if (confirm(this.i18n.t('common.confirm'))) this.run(this.api.markNotSelected(id));
   }
 
   reject() {
