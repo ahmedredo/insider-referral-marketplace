@@ -140,6 +140,9 @@ export class AdminReportCaseComponent implements OnInit {
     const base: ReportAction[] = ['DISMISS', 'BLOCK_REPORTED', 'BLOCK_REPORTER'];
     if (!k) return base;
     const s = k.request.status;
+    // an interview dispute must be decided one way or the other, so it can't simply be dismissed
+    if (s === 'INTERVIEW_SCHEDULED' && k.report.reason === 'INTERVIEW_DISPUTE')
+      return ['CONFIRM_INTERVIEW', 'CLOSE_WITHOUT_PAYMENT', 'BLOCK_REPORTED', 'BLOCK_REPORTER'];
     if (s === 'INTERVIEW_SCHEDULED') return [...base, 'CONFIRM_INTERVIEW', 'CLOSE_WITHOUT_PAYMENT'];
     if (s === 'REFERRED') return [...base, 'CLOSE_WITHOUT_PAYMENT'];
     return base;
