@@ -31,7 +31,9 @@ public final class RequestDtos {
      */
     public record RequestView(Long id, RequestStatus status, boolean disputed, OpportunitySummary opportunity,
                               Long offerId, BigDecimal price, ReferrerProfile.PayoutMode payoutMode, String message,
-                              RejectionReason rejectionReason, Instant expiresAt, Instant interviewConfirmDeadline,
+                              RejectionReason rejectionReason, Instant expiresAt,
+                              /** The referrer reported an interview and the job seeker hasn't confirmed it or said no yet. */
+                              boolean awaitingInterviewConfirm,
                               Instant createdAt, Instant updatedAt,
                               PublicReferrerView referrer, CandidateSummary candidate,
                               /** Which side the viewer is on for this request: CANDIDATE, REFERRER or ADMIN. */

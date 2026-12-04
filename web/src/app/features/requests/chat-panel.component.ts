@@ -22,7 +22,15 @@ const EDIT_WINDOW_MS = 15 * 60 * 1000;
   standalone: true,
   imports: [FormsModule, TranslatePipe],
   styles: [`
-    .log { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; padding: .25rem; }
+    /* a fixed-size chat window: the messages scroll inside it, never the page; the box to write in stays at the bottom */
+    :host { display: block; }
+    .box { height: min(600px, calc(100vh - 140px)); min-height: 380px; display: flex; flex-direction: column; gap: .5rem; padding: 0; overflow: hidden; }
+    .head { padding: .9rem 1rem .6rem; border-bottom: 1px solid var(--line); }
+    .head h3 { margin: 0; }
+    .log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .5rem; padding: .75rem 1rem; scroll-behavior: smooth; }
+    .log .empty-chat { margin: auto; text-align: center; color: var(--muted); font-size: .9rem; max-width: 280px; }
+    .log .empty-chat .icon { font-size: 1.8rem; display: block; margin-bottom: .35rem; }
+    .foot { padding: 0 1rem .9rem; display: flex; flex-direction: column; gap: .35rem; }
     .msg { max-width: 80%; padding: .55rem .8rem; border-radius: 14px; border-end-start-radius: 4px; background: var(--bubble); align-self: flex-start; }
     .msg.mine { background: var(--bubble-mine); align-self: flex-end; border-end-start-radius: 14px; border-end-end-radius: 4px; }
     .msg.platform { background: var(--bubble-platform); align-self: center; max-width: 90%; border: 1px solid var(--line); border-radius: 12px; }
@@ -37,13 +45,13 @@ const EDIT_WINDOW_MS = 15 * 60 * 1000;
     .edit textarea { width: 100%; min-height: 60px; }
   `],
   template: `
-    <section class="card stack">
-      <div class="row spread">
+    <section class="card box">
+      <div class="head row spread">
         <h3>{{ 'chat.title' | t }}</h3>
         <span class="muted small">{{ 'chat.maskNote' | t }}</span>
       </div>
-      <div class="log" #log>
-        @if (messages().length === 0) { <p class="muted small">{{ 'chat.empty' | t }}</p> }
+      <div class="log" #log role="log" aria-live="polite">
+        @if (messages().length === 0) { <p class="empty-chat"><span class="icon" aria-hidden="true">💬</span>{{ 'chat.empty' | t }}</p> }
         @for (m of messages(); track m.id) {
           <div class="msg" [class.mine]="m.mine" [class.platform]="m.senderRole === 'ADMIN' && !m.mine" [class.deleted]="m.deleted && !isAdmin">
             @if (m.deleted && !isAdmin) {
@@ -84,6 +92,7 @@ const EDIT_WINDOW_MS = 15 * 60 * 1000;
           </div>
         }
       </div>
+      <div class="foot">
       <div class="typing" aria-live="polite">
         @if (typingRole(); as role) { {{ 'chat.typing' | t: { who: ('actor.' + role | t) } }} }
       </div>
@@ -101,6 +110,7 @@ const EDIT_WINDOW_MS = 15 * 60 * 1000;
       } @else {
         <p class="muted small">{{ 'chat.readOnly' | t }}</p>
       }
+      </div>
     </section>`,
 })
 export class ChatPanelComponent implements OnInit {

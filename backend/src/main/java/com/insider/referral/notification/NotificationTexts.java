@@ -41,6 +41,8 @@ public final class NotificationTexts {
             Map.entry(NotificationType.COMMISSION_DUE, new Text("Commission due", "Platform commission of {amount} EGP is due. Send it and upload the proof to keep posting opportunities.")),
             Map.entry(NotificationType.COMMISSION_OVERDUE, new Text("Commission overdue", "Your commission of {amount} EGP is overdue. You can't accept new requests until it's paid.")),
             Map.entry(NotificationType.COMMISSION_CONFIRMED, new Text("Commission confirmed", "We received your commission of {amount} EGP. Thank you!")),
+            Map.entry(NotificationType.COMMISSION_PROOF_REJECTED, new Text("Commission proof not accepted", "We couldn't accept your proof for the {amount} EGP commission: {reason}. Upload a new one to post jobs again.")),
+            Map.entry(NotificationType.INTERVIEW_CONFIRM_NEEDED, new Text("Did you get an interview?", "Your referrer says you got an interview for request #{requestId}. Open it and tell us what happened. Your points are on hold until you answer.")),
             Map.entry(NotificationType.NEW_PROOF, new Text("New proof", "A new proof was added to request #{requestId}.")),
             Map.entry(NotificationType.VERIFICATION_APPROVED, new Text("You're verified", "Your profile is verified. You can now post opportunities and accept requests.")),
             Map.entry(NotificationType.VERIFICATION_REJECTED, new Text("Verification rejected", "Your verification was rejected: {reason}")),

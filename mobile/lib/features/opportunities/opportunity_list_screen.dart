@@ -17,6 +17,7 @@ import 'job_search_bar.dart';
 import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
 import '../common/brand.dart';
+import '../common/categories.dart';
 
 class OpportunityListScreen extends ConsumerStatefulWidget {
   const OpportunityListScreen({super.key});
@@ -244,6 +245,8 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
               ],
             ),
           ),
+          // "For you": the person's own categories, unless they picked a profession above
+          if (f.profession.isAny) _ForYouStrip(forYou: f.forYou, onChanged: (v) => _set(f.copyWith(forYou: v))),
           if (f.skill != null) _SkillHint(f.skill!, onPick: (s) => _set(f.copyWith(skill: () => s))),
           Expanded(
             child: feed.when(
@@ -425,6 +428,128 @@ class _SkillHint extends ConsumerWidget {
             Text(t.t('skills.alsoTry'), style: muted),
             for (final s in others) ActionChip(label: Text(s), visualDensity: VisualDensity.compact, onPressed: () => onPick(s)),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Under the filters: "For you" or "All jobs", with the person's categories and a link to change them. Without any
+/// categories yet, a small card invites them to pick (the list shows every job meanwhile).
+class _ForYouStrip extends ConsumerWidget {
+  const _ForYouStrip({required this.forYou, required this.onChanged});
+
+  final bool forYou;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final c = context.colors;
+    final mine = ref.watch(myCategoriesProvider);
+    if (!mine.hasValue) return const SizedBox.shrink();
+    final codes = mine.value!;
+    final tx = ref.watch(taxonomyProvider).valueOrNull;
+
+    if (codes.isEmpty) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+        child: Material(
+          color: c.brandSoft,
+          borderRadius: AppRadius.md,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => context.push(Paths.categories),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 8, 10),
+              child: Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded, size: 20, color: c.brand),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(t.t('m.cat.invite'), style: theme.textTheme.bodyMedium)),
+                  Icon(Icons.chevron_right_rounded, color: c.brand),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget pill(String label, IconData icon, bool on, VoidCallback onTap) => Expanded(
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: GestureDetector(
+          onTap: on ? null : onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsetsDirectional.symmetric(vertical: 8),
+            decoration: BoxDecoration(color: on ? c.brand : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: on ? c.brandInk : c.muted),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(color: on ? c.brandInk : c.muted, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: c.surface2,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              children: [
+                pill(t.t('m.cat.forYou'), Icons.auto_awesome_rounded, forYou, () => onChanged(true)),
+                pill(t.t('m.cat.allJobs'), Icons.public_rounded, !forYou, () => onChanged(false)),
+              ],
+            ),
+          ),
+          if (forYou)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 6, start: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      categoryNames(tx, codes),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+                    ),
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => context.push(Paths.categories),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(horizontal: 6, vertical: 4),
+                      child: Text(
+                        t.t('m.cat.change'),
+                        style: theme.textTheme.bodySmall?.copyWith(color: c.brand, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

@@ -7,7 +7,7 @@ import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
 import '../core/app_mode.dart';
 import '../features/auth/account_banner.dart';
-import '../features/chat/chat_inbox_screen.dart';
+import '../features/chat/job_chats.dart';
 import '../features/notifications/notifications_screen.dart';
 
 /// One app for everyone — like the website, nothing to switch. The branches are always:
@@ -44,9 +44,12 @@ class AppShell extends ConsumerWidget {
             label: Text(unread > 99 ? '99+' : '$unread'),
             child: Icon(data, semanticLabel: t.t('m.notif.unreadCount', {'n': unread})),
           )
-        // unread chat messages: a dot on Requests (the inbox button there shows the count)
+        // unread chat messages of this mode on Requests; each request card there shows its own count
         : branch == requestsTab && chats > 0
-        ? Badge(child: Icon(data, semanticLabel: t.t('inbox.unread', {'n': chats})))
+        ? Badge(
+            label: Text(chats > 99 ? '99+' : '$chats'),
+            child: Icon(data, semanticLabel: t.t('inbox.unread', {'n': chats})),
+          )
         : Icon(data);
     return Scaffold(
       // the account review and the open sign-up steps show above every tab, like the website's banner

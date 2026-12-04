@@ -172,6 +172,19 @@ class Phases5to7IntegrationTest {
         post(direct.token, "/api/v1/opportunities", Map.of("title", "Posting again", "specialization", "data-engineering",
                 "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3)).andExpect(status().isCreated());
         assertThat(body(get(admin, "/api/v1/notifications")).toString()).contains("ADMIN_COMMISSION_TO_CONFIRM");
+        // the admin finds a problem with the proof: posting stops until a new proof comes in
+        post(admin, "/api/v1/admin/commissions/" + dueId + "/reject", Map.of("reason", " "))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REASON_REQUIRED"));
+        post(admin, "/api/v1/admin/commissions/" + dueId + "/reject", Map.of("reason", "The amount is 50, not 60"))
+                .andExpect(jsonPath("$.status").value("PROOF_REJECTED")).andExpect(jsonPath("$.rejectReason").value("The amount is 50, not 60"));
+        assertThat(body(get(direct.token, "/api/v1/notifications")).toString()).contains("COMMISSION_PROOF_REJECTED");
+        post(direct.token, "/api/v1/opportunities", Map.of("title", "Blocked again", "specialization", "data-engineering",
+                "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMISSION_PROOF_REJECTED"));
+        post(direct.token, "/api/v1/referrer/commissions/" + dueId + "/proof", Map.of("fileId", upload(direct.token, "PROOF", "png")))
+                .andExpect(jsonPath("$.status").value("PROOF_UPLOADED")).andExpect(jsonPath("$.rejectReason").doesNotExist());
+        post(direct.token, "/api/v1/opportunities", Map.of("title", "Posting once more", "specialization", "data-engineering",
+                "jobLink", "https://globex.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3)).andExpect(status().isCreated());
         post(admin, "/api/v1/admin/commissions/" + dueId + "/confirm", Map.of()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         // The referrer's commission transfer stays between referrer and platform (could de-anonymize them).
         assertThat(body(get(cand.token, "/api/v1/requests/" + req + "/proofs")).toString()).doesNotContain("COMMISSION");
@@ -286,6 +299,41 @@ class Phases5to7IntegrationTest {
         try (var c = dataSource.getConnection(); var st = c.prepareStatement("update commission_dues set due_at = now() - interval '1 day' where id = ?")) {
             st.setLong(1, id);
             st.executeUpdate();
+        }
+    }
+
+    @Test
+    void directPayoutNeedsInstapayDetailsToPost() throws Exception {
+        String admin = login("admin_test.local", "admin-pass-123");
+        User u = verifiedReferrer(admin, "Instapay Co " + SEQ.incrementAndGet(), "PLATFORM", null);
+        put(u.token, "/api/v1/referrer/profile", Map.of("payoutMode", "DIRECT", "instapayNumber", "01012345678", "instapayName", "MONA R****"))
+                .andExpect(status().isOk());
+        // the details went missing (an older account): posting asks for them first
+        try (var c = dataSource.getConnection(); var st = c.prepareStatement("update referrer_profiles set instapay_name = null where user_id = ?")) {
+            st.setLong(1, body(get(u.token, "/api/v1/referrer/profile")).get("userId").asLong());
+            st.executeUpdate();
+        }
+        post(u.token, "/api/v1/opportunities", Map.of("title", "Needs payout", "specialization", "data-engineering",
+                "jobLink", "https://instapay.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PAYOUT_DETAILS_REQUIRED"));
+        put(u.token, "/api/v1/referrer/profile", Map.of("instapayName", "MONA R****")).andExpect(status().isOk());
+        post(u.token, "/api/v1/opportunities", Map.of("title", "Has payout", "specialization", "data-engineering",
+                "jobLink", "https://instapay.test/jobs/" + SEQ.incrementAndGet(), "capacity", 3)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void categoriesAreSavedAndFilterJobs() throws Exception {
+        User c = candidate();
+        get(c.token, "/api/v1/me/categories").andExpect(jsonPath("$.categories").isEmpty());
+        put(c.token, "/api/v1/me/categories", Map.of("categories", java.util.List.of("design-and-creative", "software-and-it", "software-and-it")))
+                .andExpect(jsonPath("$.categories.length()").value(2))
+                .andExpect(jsonPath("$.categories[0]").value("software-and-it"));
+        put(c.token, "/api/v1/me/categories", Map.of("categories", java.util.List.of("no-such-field")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_FIELD"));
+        // several fields at once, comma separated: every job is in one of them
+        JsonNode page = body(get(c.token, "/api/v1/opportunities?field=software-and-it,design-and-creative&size=50"));
+        for (JsonNode o : page.get("content")) {
+            assertThat(o.get("field").get("code").asText()).isIn("software-and-it", "design-and-creative");
         }
     }
 

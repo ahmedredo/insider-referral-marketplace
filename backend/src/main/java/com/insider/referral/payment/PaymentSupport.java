@@ -34,10 +34,16 @@ public class PaymentSupport implements CommissionGate {
         return commissions.existsByReferrerIdAndStatusAndDueAtBefore(referrerId, CommissionDue.Status.PENDING, Instant.now(clock));
     }
 
-    /** Any commission still waiting for the referrer's payment proof (not yet overdue too) blocks posting. */
+    /** A commission with no payment proof yet blocks posting; one whose proof waits for review doesn't. */
     @Override
     public boolean hasUnpaidCommission(Long referrerId) {
         return commissions.existsByReferrerIdAndStatus(referrerId, CommissionDue.Status.PENDING);
+    }
+
+    /** An admin rejected a commission proof: posting waits for a new one. */
+    @Override
+    public boolean hasRejectedCommissionProof(Long referrerId) {
+        return commissions.existsByReferrerIdAndStatus(referrerId, CommissionDue.Status.PROOF_REJECTED);
     }
 
     @Scheduled(cron = "0 0 10 * * *", zone = "Africa/Cairo")

@@ -139,7 +139,7 @@ export interface RequestView {
   id: number; status: RequestStatus; disputed: boolean;
   opportunity: { id: number; title: string; companyName: string; specialization?: string; seniority?: string; location?: string; jobLink?: string };
   offerId: number; price: number; payoutMode?: PayoutMode; message?: string; rejectionReason?: RejectionReason;
-  expiresAt?: string; interviewConfirmDeadline?: string; createdAt: string; updatedAt: string;
+  expiresAt?: string; /** the referrer reported an interview; waiting for the job seeker to confirm it */ awaitingInterviewConfirm?: boolean; createdAt: string; updatedAt: string;
   /** When the referrer wrote first in the chat; the job seeker can reply from then on. */
   chatStartedAt?: string;
   referrer: PublicReferrer; candidate?: { fullName: string; photoFileId?: number; linkedinUrl: string; cvLabel?: string; cvUrl?: string };
@@ -176,10 +176,12 @@ export interface Payment {
   instructions?: { method: string; payTo?: string; payToName?: string; checkoutUrl?: string };
   payoutReference?: string; dueAt: string; paidMarkedAt?: string; confirmedAt?: string; payoutAt?: string;
 }
-export type CommissionStatus = 'PENDING' | 'PROOF_UPLOADED' | 'CONFIRMED';
+export type CommissionStatus = 'PENDING' | 'PROOF_UPLOADED' | 'PROOF_REJECTED' | 'CONFIRMED';
 export interface Commission {
   id: number; paymentId: number; requestId: number; amount: number; status: CommissionStatus; dueAt: string;
   overdue: boolean; proofFileId?: number; createdAt: string;
+  /** why the admin didn't accept the proof (PROOF_REJECTED only) */
+  rejectReason?: string;
 }
 
 export type ReportReason = 'DID_NOT_PAY' | 'DID_NOT_REFER' | 'FAKE_PROFILE' | 'ABUSE' | 'OTHER' | 'INTERVIEW_DISPUTE';

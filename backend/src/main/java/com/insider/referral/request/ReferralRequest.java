@@ -43,8 +43,12 @@ public class ReferralRequest {
     private RejectionReason rejectionReason;
 
     private Instant expiresAt;
-    /** Set when the referrer (not the candidate) reports the interview; candidate must confirm or dispute. */
-    private Instant interviewConfirmDeadline;
+    /**
+     * When the referrer (not the job seeker) reported the interview. While set, the job seeker must confirm it or say
+     * it didn't happen; there is no time limit, and their points stay on hold until they answer.
+     */
+    @Column(name = "interview_confirm_deadline")
+    private Instant interviewClaimedAt;
     /** When the referrer sent the first chat message; until then the job seeker can read the chat but not write. */
     private Instant chatStartedAt;
     private Instant createdAt;

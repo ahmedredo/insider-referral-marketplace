@@ -48,7 +48,7 @@ public class RequestPresenter {
         }
         return new RequestView(r.getId(), r.getStatus(), r.isDisputed(), opp, r.getOfferId(), r.getPrice(),
                 r.getPayoutMode(), r.getMessage(), r.getRejectionReason(), r.getExpiresAt(),
-                r.getInterviewConfirmDeadline(), r.getCreatedAt(), r.getUpdatedAt(), referrer, candidate, viewer.type(),
+                r.getStatus() == RequestStatus.INTERVIEW_SCHEDULED && r.getInterviewClaimedAt() != null, r.getCreatedAt(), r.getUpdatedAt(), referrer, candidate, viewer.type(),
                 r.getChatStartedAt());
     }
 }

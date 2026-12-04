@@ -103,7 +103,10 @@ void main() {
       'fullName': 'Mona Ali',
       'linkedinUrl': 'https://www.linkedin.com/in/mona',
     });
-    expect(loc(c), '/profile', reason: 'job seekers start by adding a CV link');
+    expect(loc(c), '/categories', reason: 'job seekers first pick their line of work');
+    await tester.tap(find.text(en.t('m.cat.skip')));
+    await tester.pumpAndSettle();
+    expect(loc(c), '/profile', reason: 'then add a CV link');
   });
 
   testWidgets('sign up to refer: company, role and an anonymous name on one page; the code comes next', (tester) async {

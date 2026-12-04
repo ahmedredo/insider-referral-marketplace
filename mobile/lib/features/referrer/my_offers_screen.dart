@@ -8,6 +8,7 @@ import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../chat/job_chats.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import '../requests/request_providers.dart';
@@ -200,6 +201,8 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
                 style: theme.textTheme.bodySmall,
               ),
             ],
+            const SizedBox(height: 14),
+            OfferConversationsRow(offerId: o.offerId, title: o.opportunity.title, company: o.opportunity.companyName),
             if (live) ...[
               const SizedBox(height: 8),
               Wrap(

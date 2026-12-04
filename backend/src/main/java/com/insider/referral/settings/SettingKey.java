@@ -17,7 +17,6 @@ public enum SettingKey {
     REFERRED_TIMEOUT_DAYS("request.referredTimeoutDays", "30"),
     ALLOW_REREQUEST_AFTER_REJECTION("request.allowReRequestAfterRejection", "false"),
     CLEAR_INCLUDES_ACCEPTED("request.clearIncludesAccepted", "true"),
-    INTERVIEW_CONFIRM_DAYS("request.interviewConfirmDays", "3"),
     PAYMENT_REMINDER_DAYS("payment.reminderDays", "1,3,7"),
     COMMISSION_DIRECT_PCT("payment.commissionDirectPct", "20"),
     COMMISSION_PLATFORM_PCT("payment.commissionPlatformPct", "25"),

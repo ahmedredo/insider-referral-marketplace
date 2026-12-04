@@ -50,7 +50,9 @@ public class PaymentService {
                               Instant paidMarkedAt, Instant confirmedAt, Instant payoutAt) {}
 
     public record CommissionView(Long id, Long paymentId, Long requestId, BigDecimal amount, CommissionDue.Status status,
-                                 Instant dueAt, boolean overdue, Long proofFileId, Instant createdAt) {}
+                                 Instant dueAt, boolean overdue, Long proofFileId, Instant createdAt,
+                                 /** Why the admin rejected the last proof (PROOF_REJECTED only). */
+                                 String rejectReason) {}
 
     private final PaymentRepository payments;
     private final CommissionDueRepository commissions;
@@ -193,6 +195,8 @@ public class PaymentService {
         proofs.record(r, referrerId, Proof.Type.COMMISSION, fileId);
         c.setProofFileId(fileId);
         c.setStatus(CommissionDue.Status.PROOF_UPLOADED);
+        c.setRejectReason(null);
+        c.setRejectedAt(null);
         notifications.notifyAdmins(NotificationType.ADMIN_COMMISSION_TO_CONFIRM,
                 Map.of("requestId", p.getRequestId(), "amount", c.getAmount(), "link", "/admin/payments"));
         return toView(c);
@@ -250,6 +254,27 @@ public class PaymentService {
         notifications.notify(c.getReferrerId(), NotificationType.COMMISSION_CONFIRMED,
                 Map.of("amount", c.getAmount(), "link", "/referrer/commissions"));
         audit.log(adminId, "COMMISSION_CONFIRM", "commission_due", commissionId, Map.of("amount", c.getAmount()));
+        return toView(c);
+    }
+
+    /**
+     * The proof doesn't hold up (wrong amount, unreadable, not sent to us): the referrer can't post or join jobs again
+     * until they upload a new one. Waiting for review never blocks them; only a rejected proof does.
+     */
+    @Transactional
+    public CommissionView adminRejectCommission(Long adminId, Long commissionId, String reason) {
+        String why = reason == null ? "" : reason.trim();
+        if (why.isEmpty()) throw ApiException.badRequest("REASON_REQUIRED", "Say what is wrong with the proof");
+        CommissionDue c = commissions.findForUpdate(commissionId).orElseThrow(() -> ApiException.notFound("Commission"));
+        if (c.getStatus() != CommissionDue.Status.PROOF_UPLOADED) {
+            throw ApiException.conflict("NO_PROOF_TO_REJECT", "There is no proof waiting for review");
+        }
+        c.setStatus(CommissionDue.Status.PROOF_REJECTED);
+        c.setRejectReason(why.length() > 500 ? why.substring(0, 500) : why);
+        c.setRejectedAt(Instant.now(clock));
+        notifications.notify(c.getReferrerId(), NotificationType.COMMISSION_PROOF_REJECTED,
+                Map.of("amount", c.getAmount(), "reason", c.getRejectReason(), "link", "/referrer/commissions"));
+        audit.log(adminId, "COMMISSION_REJECT", "commission_due", commissionId, Map.of("reason", c.getRejectReason()));
         return toView(c);
     }
 
@@ -334,6 +359,7 @@ public class PaymentService {
         Long requestId = payments.findById(c.getPaymentId()).map(Payment::getRequestId).orElse(null);
         boolean overdue = c.getStatus() == CommissionDue.Status.PENDING && c.getDueAt().isBefore(Instant.now(clock));
         return new CommissionView(c.getId(), c.getPaymentId(), requestId, c.getAmount(), c.getStatus(), c.getDueAt(),
-                overdue, c.getProofFileId(), c.getCreatedAt());
+                overdue, c.getProofFileId(), c.getCreatedAt(),
+                c.getStatus() == CommissionDue.Status.PROOF_REJECTED ? c.getRejectReason() : null);
     }
 }

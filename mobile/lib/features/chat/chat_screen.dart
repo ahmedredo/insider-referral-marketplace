@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/models.dart';
+import '../../core/app_mode.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
 import '../../core/files.dart';
@@ -16,7 +17,7 @@ import '../../core/theme/app_theme.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import '../requests/request_detail_screen.dart';
-import 'chat_inbox_screen.dart';
+import 'job_chats.dart';
 
 /// The chat can be written in while the request is in one of these; afterwards it is read-only.
 const chatWritable = {
@@ -259,6 +260,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         ? (req.candidate?.fullName ?? t.t('actor.CANDIDATE'))
         : referrerLabel(req.referrer, t);
     final otherPhoto = req == null ? null : (asReferrer ? req.candidate?.photoFileId : req.referrer.photoFileId);
+    // each mode keeps its own chats: one from the other side (an old link, a notification) asks to switch first
+    final mode = ref.watch(appModeProvider);
+    if (req != null && req.viewerSide != null && req.viewerSide != mode.role.wire) {
+      return OtherSideChat(belongsTo: asReferrer ? AppMode.referring : AppMode.seeking, otherName: otherName, job: req.opportunity.title);
+    }
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -775,6 +781,81 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
           const SizedBox(height: 8),
           OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
         ],
+      ),
+    );
+  }
+}
+
+/// Shown instead of a chat that belongs to the other mode: what it is, and one button to switch over.
+class OtherSideChat extends ConsumerStatefulWidget {
+  const OtherSideChat({super.key, required this.belongsTo, required this.otherName, required this.job});
+
+  final AppMode belongsTo;
+  final String otherName, job;
+
+  @override
+  ConsumerState<OtherSideChat> createState() => _OtherSideChatState();
+}
+
+class _OtherSideChatState extends ConsumerState<OtherSideChat> {
+  bool _busy = false;
+
+  Future<void> _switch() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(appModeProvider.notifier).set(widget.belongsTo);
+    } catch (e) {
+      if (mounted) showToast(context, ref.read(i18nProvider).error(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final c = context.colors;
+    final mode = t.t('m.mode.${widget.belongsTo.name}');
+    return Scaffold(
+      appBar: AppBar(title: Text(t.t('chat.title'))),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsetsDirectional.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(color: c.brandSoft, shape: BoxShape.circle),
+                  child: Icon(Icons.swap_horiz_rounded, size: 36, color: c.brand),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  t.t('m.chat.otherSide.title', {'mode': mode}),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  t.t('m.chat.otherSide.text', {'name': widget.otherName, 'job': widget.job, 'mode': mode}),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: c.muted, height: 1.4),
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _switch,
+                  icon: _busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.swap_horiz_rounded),
+                  label: Text(t.t('m.mode.switchTo.${widget.belongsTo.name}')),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

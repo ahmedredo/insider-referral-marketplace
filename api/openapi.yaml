@@ -302,6 +302,20 @@ paths:
       operationId: deleteCv
       description: Requests already sent keep the link they were sent with.
       responses: { '204': { description: Deleted } }
+  /api/v1/me/categories:
+    get:
+      tags: [profile]
+      operationId: myCategories
+      description: The main job categories (field codes from GET /taxonomy) the person works in; the jobs list starts filtered to them.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Categories' } } } }
+    put:
+      tags: [profile]
+      operationId: replaceMyCategories
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Categories' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Categories' } } } }
+        '400': { description: 'INVALID_FIELD, TOO_MANY_CATEGORIES (up to 5)' }
   /api/v1/candidate/interests:
     get:
       tags: [profile]
@@ -508,7 +522,7 @@ paths:
       parameters:
         - { name: q, in: query, schema: { type: string } }
         - { name: companyId, in: query, schema: { type: integer, format: int64 } }
-        - { name: field, in: query, schema: { type: string, example: engineering }, description: A whole field (code from GET /taxonomy) }
+        - { name: field, in: query, schema: { type: string, example: engineering }, description: "A whole field (code from GET /taxonomy), or several separated by commas: software-and-it,design-and-creative" }
         - { name: specialization, in: query, schema: { type: string, example: mechanical-engineering } }
         - { name: industry, in: query, schema: { type: string, example: automotive } }
         - { name: skill, in: query, schema: { type: string, example: AutoCAD }, description: Exact skill, any case }
@@ -751,6 +765,7 @@ paths:
     get:
       tags: [chat]
       operationId: chatInbox
+      parameters: [ { name: as, in: query, required: false, schema: { type: string, enum: [CANDIDATE, REFERRER] }, description: Only the chats on this side (each side keeps its own) } ]
       description: >
         Conversations on the side the caller acts as (candidate or referrer), newest activity first: every request
         whose chat has opened, with the request, its last message, the unread count and whether it is writable.
@@ -761,6 +776,7 @@ paths:
     get:
       tags: [chat]
       operationId: chatUnreadCount
+      parameters: [ { name: as, in: query, required: false, schema: { type: string, enum: [CANDIDATE, REFERRER] } } ]
       responses:
         '200': { description: '{ count } unread chat messages', content: { application/json: { schema: { type: object, properties: { count: { type: integer } } } } } }
   /api/v1/requests/{id}/chat:
@@ -892,9 +908,21 @@ paths:
     get:
       tags: [admin]
       operationId: adminCommissions
-      parameters: [ { name: status, in: query, schema: { type: string, enum: [PENDING, PROOF_UPLOADED, CONFIRMED], default: PROOF_UPLOADED } } ]
+      parameters: [ { name: status, in: query, schema: { type: string, enum: [PENDING, PROOF_UPLOADED, PROOF_REJECTED, CONFIRMED], default: PROOF_UPLOADED } } ]
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Commission' } } } } }
+  /api/v1/admin/commissions/{id}/reject:
+    post:
+      tags: [admin]
+      operationId: adminRejectCommission
+      description: >
+        The commission proof doesn't hold up. The referrer is told why and can't post or join jobs until they upload a
+        new proof (a proof waiting for review never blocks them).
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Commission' } } } }
+        '409': { description: NO_PROOF_TO_REJECT }
   /api/v1/admin/commissions/{id}/confirm:
     post:
       tags: [admin]
@@ -1441,7 +1469,7 @@ components:
         message: { type: string }
         rejectionReason: { $ref: '#/components/schemas/RejectionReason' }
         expiresAt: { type: string, format: date-time, nullable: true }
-        interviewConfirmDeadline: { type: string, format: date-time, nullable: true }
+        awaitingInterviewConfirm: { type: boolean, description: The referrer reported an interview and the job seeker hasn't answered yet (their points are on hold) }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         referrer: { $ref: '#/components/schemas/PublicReferrer' }
@@ -1530,6 +1558,10 @@ components:
         paidMarkedAt: { type: string, format: date-time }
         confirmedAt: { type: string, format: date-time }
         payoutAt: { type: string, format: date-time }
+    Categories:
+      type: object
+      properties:
+        categories: { type: array, items: { type: string }, description: Field codes, e.g. software-and-it }
     Commission:
       type: object
       properties:
@@ -1537,7 +1569,8 @@ components:
         paymentId: { type: integer, format: int64 }
         requestId: { type: integer, format: int64 }
         amount: { type: number }
-        status: { type: string, enum: [PENDING, PROOF_UPLOADED, CONFIRMED] }
+        status: { type: string, enum: [PENDING, PROOF_UPLOADED, PROOF_REJECTED, CONFIRMED] }
+        rejectReason: { type: string, nullable: true, description: Why the admin rejected the proof (PROOF_REJECTED only) }
         dueAt: { type: string, format: date-time }
         overdue: { type: boolean, description: An overdue PENDING commission blocks accepting new requests }
         proofFileId: { type: integer, format: int64 }

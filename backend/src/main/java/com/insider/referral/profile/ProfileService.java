@@ -73,6 +73,8 @@ public class ProfileService {
         if (body.photoFileId() != null) {
             files.requireOwned(body.photoFileId(), userId, StoredFile.Purpose.PHOTO);
             p.setPhotoFileId(body.photoFileId());
+            // one real photo per person: it is also the photo shown when they refer (unless they appear anonymously)
+            referrers.findById(userId).ifPresent(r -> r.setPhotoFileId(body.photoFileId()));
         }
         return candidate(userId);
     }
@@ -206,6 +208,8 @@ public class ProfileService {
         if (body.photoFileId() != null) {
             files.requireOwned(body.photoFileId(), userId, StoredFile.Purpose.PHOTO);
             p.setPhotoFileId(body.photoFileId());
+            // the same real photo on the job-seeker side
+            candidates.findById(userId).ifPresent(c -> c.setPhotoFileId(body.photoFileId()));
         }
         if (body.nickname() != null) p.setNickname(cleanNickname(body.nickname(), userId));
         if (body.nickPhotoFileId() != null) {

@@ -9,11 +9,12 @@ import { AvatarComponent } from '../../shared/avatar.component';
 import { Toast, SkeletonComponent } from '../../shared/shared';
 import { Profession, TaxonomyService } from '../../core/taxonomy.service';
 import { ProfessionPickerComponent } from '../../shared/profession-picker.component';
+import { MyCategoriesCardComponent } from '../categories/categories';
 
 @Component({
   selector: 'app-candidate-profile',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent, CvLinksComponent, AvatarComponent, ProfessionPickerComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent, CvLinksComponent, AvatarComponent, ProfessionPickerComponent, MyCategoriesCardComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'candidate.profileTitle' | t }}</h1>
@@ -28,6 +29,7 @@ import { ProfessionPickerComponent } from '../../shared/profession-picker.compon
               <app-avatar [fileId]="p.photoFileId" [size]="64" [fallback]="(p.fullName || '?').charAt(0).toUpperCase()" [alt]="p.fullName" />
               <label style="flex:1">{{ 'cand.photo' | t }}
                 <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadPhoto($event)">
+                <span class="muted small" style="font-weight:400">{{ 'cand.photoHint' | t }}</span>
               </label>
             </div>
             <label>{{ 'ref.realName' | t }} <input [(ngModel)]="fullName" name="fullName">
@@ -49,6 +51,9 @@ import { ProfessionPickerComponent } from '../../shared/profession-picker.compon
           </section>
 
         </div>
+
+        <!-- the fields they work in: the jobs list starts filtered to them -->
+        <app-my-categories-card />
 
         <section class="card stack" id="cvs">
           <div>

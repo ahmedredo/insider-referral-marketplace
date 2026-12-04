@@ -88,6 +88,14 @@ public class PaymentController {
         return payments.adminCommissions(status);
     }
 
+    public record RejectBody(String reason) {}
+
+    @PostMapping("/admin/commissions/{id}/reject")
+    public CommissionView adminRejectCommission(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id,
+                                                @RequestBody RejectBody body) {
+        return payments.adminRejectCommission(me.id(), id, body == null ? null : body.reason());
+    }
+
     @PostMapping("/admin/commissions/{id}/confirm")
     public CommissionView adminConfirmCommission(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
         return payments.adminConfirmCommission(me.id(), id);

@@ -51,17 +51,20 @@ import { AvatarComponent } from '../../shared/avatar.component';
             }
           </div>
         }
-        @if (r.interviewConfirmDeadline) {
+        @if (r.awaitingInterviewConfirm) {
           @if (isCandidate) {
-            <div class="notice warn row spread">
-              <span>{{ 'req.confirmInterviewText' | t: { t: i18n.date(r.interviewConfirmDeadline) } }}</span>
+            <div class="notice warn stack" role="alert" style="gap:.6rem">
+              <div>
+                <strong style="display:block">{{ 'req.confirmInterviewTitle' | t }}</strong>
+                <span class="small">{{ 'req.confirmInterviewText' | t }}</span>
+              </div>
               <div class="row">
                 <button (click)="run(api.confirmInterview(r.id))" [disabled]="busy()">{{ 'req.confirmInterview' | t }}</button>
                 <button class="secondary" (click)="disputeDlg.showModal()" [disabled]="busy()">{{ 'req.disputeInterview' | t }}</button>
               </div>
             </div>
           } @else {
-            <div class="notice">{{ 'req.waitingCandidateConfirm' | t: { t: i18n.date(r.interviewConfirmDeadline) } }}</div>
+            <div class="notice">{{ 'req.waitingCandidateConfirm' | t }}</div>
           }
         }
 
@@ -260,7 +263,7 @@ export class RequestDetailComponent implements OnInit {
   chatWritable = computed(() => CHAT_WRITABLE.includes(this.req()?.status as RequestStatus));
   showPayment = computed(() => {
     const r = this.req();
-    return !!r && PAYMENT_STAGE.includes(r.status) && !r.interviewConfirmDeadline;
+    return !!r && PAYMENT_STAGE.includes(r.status) && !r.awaitingInterviewConfirm;
   });
 
   closedReason = computed(() => {

@@ -16,6 +16,10 @@ abstract final class Paths {
   /// The two sign-up steps (email, LinkedIn), each with its own status.
   static const account = '/account';
   static const accountWelcome = '/account?welcome=1';
+
+  /// "What's your line of work?" (main job categories). [welcomeCategories]: right after sign-up, then [next].
+  static const categories = '/categories';
+  static String welcomeCategories(String next) => Uri(path: categories, queryParameters: {'welcome': '1', 'next': next}).toString();
   static const changePassword = '/account/password';
   static const webOnly = '/web-only';
 
@@ -47,7 +51,7 @@ abstract final class Paths {
   static String request(int id) => '/requests/$id';
   static String requestChat(int id) => '/requests/$id/chat';
 
-  /// All chats (the website's /chats inbox).
+  /// The old chat inbox; opens the Requests tab now.
   static const chats = '/chats';
 
   /// Screens reachable without an account.
@@ -69,5 +73,7 @@ abstract final class Paths {
     candidateNotifications: notifications,
     referrerNotifications: notifications,
     candidateProfile: profile,
+    // the Messages page is gone: chats live in each job and request now
+    chats: requests,
   };
 }

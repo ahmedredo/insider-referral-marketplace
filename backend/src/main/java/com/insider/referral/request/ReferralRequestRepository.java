@@ -58,9 +58,6 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
     @Query("select r from ReferralRequest r where r.status in :statuses and r.expiresAt >= :from and r.expiresAt < :to")
     List<ReferralRequest> findExpiringBetween(Collection<RequestStatus> statuses, Instant from, Instant to);
 
-    @Query("select r.id from ReferralRequest r where r.status = 'INTERVIEW_SCHEDULED' and r.interviewConfirmDeadline < :now")
-    List<Long> findInterviewConfirmOverdueIds(Instant now);
-
     Page<ReferralRequest> findByCandidateIdOrderByCreatedAtDesc(Long candidateId, Pageable page);
 
     Page<ReferralRequest> findByReferrerIdOrderByCreatedAtDesc(Long referrerId, Pageable page);

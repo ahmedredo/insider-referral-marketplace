@@ -84,6 +84,9 @@ public class ReferralRequestService {
 
         /** A commission with no payment proof yet: the referrer can't post or join opportunities until they send it. */
         default boolean hasUnpaidCommission(Long referrerId) { return false; }
+
+        /** An admin rejected a commission proof: no posting or joining until a new proof is uploaded. */
+        default boolean hasRejectedCommissionProof(Long referrerId) { return false; }
     }
 
     private final CandidateCvRepository cvs;
@@ -270,15 +273,18 @@ public class ReferralRequestService {
     // ------------------------------------------------------------------ either side
 
     /**
-     * Spec 6.7: candidate says "I got an interview, I'll pay" (confirmed at once), or the referrer
-     * says so and the candidate has N days to confirm or dispute (silence = confirmed).
+     * Spec 6.7: the job seeker says "I got an interview, I'll pay" (confirmed at once), or the referrer says so and the
+     * job seeker confirms it or says it didn't happen. Nothing is assumed from silence.
      */
     @Transactional
     public ReferralRequest markInterview(Actor actor, Long requestId) {
         ReferralRequest r = lockOwned(requestId, actor);
         apply(r, RequestEvent.MARK_INTERVIEW, actor, null, null);
         if (actor.type() == ActorType.REFERRER) {
-            r.setInterviewConfirmDeadline(Instant.now(clock).plus(Duration.ofDays(settings.getInt(SettingKey.INTERVIEW_CONFIRM_DAYS))));
+            r.setInterviewClaimedAt(Instant.now(clock));
+            // the job seeker has to answer: points stay on hold until they do (no deadline, nothing is assumed)
+            notifications.notify(r.getCandidateId(), NotificationType.INTERVIEW_CONFIRM_NEEDED,
+                    Map.of("requestId", r.getId(), "link", "/requests/" + r.getId()));
         } else {
             notifyPaymentDue(r);
         }
@@ -288,10 +294,10 @@ public class ReferralRequestService {
     @Transactional
     public ReferralRequest confirmInterview(Long candidateId, Long requestId) {
         ReferralRequest r = lockOwned(requestId, Actor.candidate(candidateId));
-        if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED || r.getInterviewConfirmDeadline() == null) {
+        if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED || r.getInterviewClaimedAt() == null) {
             throw ApiException.conflict("NOTHING_TO_CONFIRM", "There is no interview waiting for your confirmation");
         }
-        r.setInterviewConfirmDeadline(null);
+        r.setInterviewClaimedAt(null);
         recordHistory(r, r.getStatus(), r.getStatus(), Actor.candidate(candidateId), "INTERVIEW_CONFIRMED", null);
         notifyPaymentDue(r);
         return r;
@@ -362,17 +368,6 @@ public class ReferralRequestService {
         apply(r, RequestEvent.EXPIRE, Actor.SYSTEM, REASON_NO_RESPONSE, null);
     }
 
-    /** Referrer claimed an interview and the candidate stayed silent: treated as confirmed (spec 6.7). */
-    @Transactional
-    public void autoConfirmInterview(Long requestId) {
-        ReferralRequest r = requests.findForUpdate(requestId).orElse(null);
-        if (r == null || r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED || r.getInterviewConfirmDeadline() == null
-                || r.getInterviewConfirmDeadline().isAfter(Instant.now(clock))) return;
-        r.setInterviewConfirmDeadline(null);
-        recordHistory(r, r.getStatus(), r.getStatus(), Actor.SYSTEM, "INTERVIEW_AUTO_CONFIRMED", null);
-        notifyPaymentDue(r);
-    }
-
     // ------------------------------------------------------------------ core
 
     /** The single place where a request changes status. */
@@ -437,7 +432,7 @@ public class ReferralRequestService {
     @Transactional
     public ReferralRequest completePayment(Long requestId, Actor actor) {
         ReferralRequest r = lockOwned(requestId, actor);
-        if (r.getInterviewConfirmDeadline() != null) {
+        if (r.getInterviewClaimedAt() != null) {
             throw ApiException.conflict("INTERVIEW_NOT_CONFIRMED", "The interview is still waiting for the candidate's confirmation");
         }
         apply(r, RequestEvent.CONFIRM_PAYMENT, actor, null, null);
@@ -445,14 +440,14 @@ public class ReferralRequestService {
         return r;
     }
 
-    /** Candidate disputes the referrer's interview claim: the auto-confirm stops and the request is flagged. */
+    /** The job seeker says the interview the referrer reported didn't happen: the request is flagged for an admin. */
     @Transactional
     public ReferralRequest disputeInterview(Long candidateId, Long requestId) {
         ReferralRequest r = lockOwned(requestId, Actor.candidate(candidateId));
-        if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED || r.getInterviewConfirmDeadline() == null) {
+        if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED || r.getInterviewClaimedAt() == null) {
             throw ApiException.conflict("NOTHING_TO_DISPUTE", "There is no interview claim waiting for your answer");
         }
-        r.setInterviewConfirmDeadline(null);
+        r.setInterviewClaimedAt(null);
         r.setDisputed(true);
         recordHistory(r, r.getStatus(), r.getStatus(), Actor.candidate(candidateId), "INTERVIEW_DISPUTED", null);
         return r;
@@ -463,7 +458,7 @@ public class ReferralRequestService {
     public ReferralRequest adminConfirmInterview(Long adminId, Long requestId) {
         ReferralRequest r = lockOwned(requestId, Actor.admin(adminId));
         if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED) throw ApiException.conflict("INVALID_TRANSITION", "No interview to confirm");
-        r.setInterviewConfirmDeadline(null);
+        r.setInterviewClaimedAt(null);
         recordHistory(r, r.getStatus(), r.getStatus(), Actor.admin(adminId), "INTERVIEW_CONFIRMED_BY_ADMIN", null);
         notifyPaymentDue(r);
         return r;
@@ -476,7 +471,7 @@ public class ReferralRequestService {
     @Transactional
     public ReferralRequest adminCloseWithoutPayment(Long adminId, Long requestId, String reason) {
         ReferralRequest r = lockOwned(requestId, Actor.admin(adminId));
-        r.setInterviewConfirmDeadline(null);
+        r.setInterviewClaimedAt(null);
         RequestEvent event = r.getStatus() == RequestStatus.INTERVIEW_SCHEDULED ? RequestEvent.CANCEL : RequestEvent.MARK_NOT_SELECTED;
         apply(r, event, Actor.admin(adminId), "CLOSED_BY_ADMIN", reason);
         return r;
@@ -490,7 +485,7 @@ public class ReferralRequestService {
     public ReferralRequest adminCloseAfterReport(Long adminId, Long requestId, boolean jobSeekerBlocked, String note) {
         ReferralRequest r = lockOwned(requestId, Actor.admin(adminId));
         if (r.getStatus().isTerminal()) return r;
-        r.setInterviewConfirmDeadline(null);
+        r.setInterviewClaimedAt(null);
         if (jobSeekerBlocked) {
             apply(r, RequestEvent.CLOSE_AFTER_REPORT, Actor.admin(adminId), "CLOSED_AFTER_REPORT", note);
         } else {

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
+import '../common/categories.dart';
 import '../common/taxonomy_pickers.dart';
 
 export '../common/taxonomy_pickers.dart' show Profession, taxonomyProvider;
@@ -19,7 +20,12 @@ class OpportunityFilter {
     this.employmentType,
     this.skill,
     this.location = '',
+    this.forYou = true,
   });
+
+  /// "For you": while no profession is picked, only jobs in the person's own categories (if they picked any).
+  /// On by default, so the list opens personalised; "All jobs" turns it off.
+  final bool forYou;
 
   final String q;
   final Profession profession;
@@ -50,6 +56,7 @@ class OpportunityFilter {
     EmploymentType? Function()? employmentType,
     String? Function()? skill,
     String? location,
+    bool? forYou,
   }) => OpportunityFilter(
     q: q ?? this.q,
     profession: profession ?? this.profession,
@@ -60,6 +67,7 @@ class OpportunityFilter {
     employmentType: employmentType != null ? employmentType() : this.employmentType,
     skill: skill != null ? skill() : this.skill,
     location: location ?? this.location,
+    forYou: forYou ?? this.forYou,
   );
 
   @override
@@ -73,10 +81,11 @@ class OpportunityFilter {
       other.workMode == workMode &&
       other.employmentType == employmentType &&
       other.skill == skill &&
-      other.location == location;
+      other.location == location &&
+      other.forYou == forYou;
 
   @override
-  int get hashCode => Object.hash(q, profession, industry, seniority, company?.id, workMode, employmentType, skill, location);
+  int get hashCode => Object.hash(q, profession, industry, seniority, company?.id, workMode, employmentType, skill, location, forYou);
 }
 
 class OpportunityFilterController extends Notifier<OpportunityFilter> {
@@ -84,7 +93,8 @@ class OpportunityFilterController extends Notifier<OpportunityFilter> {
   OpportunityFilter build() => const OpportunityFilter();
 
   void set(OpportunityFilter f) => state = f;
-  void clear() => state = const OpportunityFilter();
+  /// Clears the filters; "For you" / "All jobs" stays as the person left it.
+  void clear() => state = OpportunityFilter(forYou: state.forYou);
 }
 
 final opportunityFilterProvider = NotifierProvider<OpportunityFilterController, OpportunityFilter>(OpportunityFilterController.new);
@@ -113,16 +123,28 @@ class OpportunityFeed extends AsyncNotifier<Feed<Opportunity>> {
   static const pageSize = 20;
 
   @override
-  Future<Feed<Opportunity>> build() {
+  Future<Feed<Opportunity>> build() async {
     final f = ref.watch(opportunityFilterProvider);
-    return _page(f, 0).then((p) => Feed(items: p.content, page: 0, isLast: p.isLast));
+    // the person's categories (none, or not loaded: every job)
+    _mine = await ref.watch(myCategoriesProvider.future).catchError((_) => const <String>[]);
+    final p = await _page(f, 0);
+    return Feed(items: p.content, page: 0, isLast: p.isLast);
+  }
+
+  List<String> _mine = const [];
+
+  /// The field filter sent: the picked profession's field, else (For you) the person's categories, comma separated.
+  String? _field(OpportunityFilter f) {
+    if (f.profession.specialization != null) return null;
+    if (f.profession.field != null) return f.profession.field;
+    return f.forYou && _mine.isNotEmpty ? _mine.join(',') : null;
   }
 
   Future<Page<Opportunity>> _page(OpportunityFilter f, int page) => ref
       .read(apiProvider)
       .searchOpportunities(
         q: f.q.trim(),
-        field: f.profession.specialization == null ? f.profession.field : null,
+        field: _field(f),
         specialization: f.profession.specialization,
         industry: f.industry,
         skill: f.skill,

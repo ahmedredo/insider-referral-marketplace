@@ -34,7 +34,7 @@ Map<String, Object?> req(int id, String status, {String? deadline, String side =
   'message': 'Hello, I have 3 years with Spring',
   'createdAt': '2026-11-01T10:00:00Z',
   'updatedAt': '2026-11-01T10:00:00Z',
-  'interviewConfirmDeadline': deadline,
+  'awaitingInterviewConfirm': deadline != null,
   'referrer': {'displayName': 'Anonymous Backend Engineer', 'anonymous': true, 'roleTitle': 'Backend Engineer', 'stats': {}},
   'viewerSide': side,
   'candidate': {
@@ -69,6 +69,7 @@ class Backend {
   final calls = <String>[];
   final bodies = <String, Object?>{};
   final listQueries = <Object?>[];
+  final chatSides = <String?>[];
   final uploads = <FormData>[];
   bool exists = false;
   bool overdue = true;
@@ -146,6 +147,22 @@ class Backend {
       if (p == '/referrer/nickname-suggestions') return (200, ['Ginger Cat', 'Brave Fox']);
       if (p == '/referrer/payout-preview') {
         return (200, {'price': 200, 'directCommissionPct': 20, 'directNet': 160, 'platformCommissionPct': 25, 'platformNet': 150});
+      }
+      if (p == '/chats') {
+        chatSides.add(o.queryParameters['as'] as String?);
+        return (
+          200,
+          [
+            {
+              'request': req(2, statuses[2]!, side: side),
+              'lastMessage': {'id': 9, 'requestId': 2, 'senderRole': 'CANDIDATE', 'mine': false, 'body': 'Thanks for looking!',
+                'createdAt': DateTime.now().toUtc().toIso8601String(), 'seen': false},
+              'unread': 1,
+              'writable': true,
+              'side': side,
+            },
+          ],
+        );
       }
       if (p == '/referrer/offers') {
         return (
@@ -485,6 +502,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /offers/1/clear'));
     expect(find.text('${en.t('offers.cleared', {'n': '3'})}\n${en.t('offers.keptPost', {'n': '1'})}'), findsOneWidget);
+  });
+
+  testWidgets('my offers: the conversations of a post open from the post, with unread; only referring chats load', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(role: 'REFERRER'));
+    c.read(routerProvider).go('/referrer/offers');
+    await tester.pumpAndSettle();
+
+    expect(b.chatSides.toSet(), {'REFERRER'});
+    expect(find.text(en.t('m.jc.title')), findsOneWidget);
+    expect(find.text('${en.t('m.jc.countOne')} · ${en.t('inbox.unread', {'n': '1'})}'), findsOneWidget);
+    await tester.tap(find.text(en.t('m.jc.title')));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text('Thanks for looking!')), findsOneWidget, reason: 'the last message from the candidate');
+    await tester.tap(inSheet(find.text('Thanks for looking!')));
+    await tester.pumpAndSettle();
+    expect(c.read(routerProvider).routerDelegate.currentConfiguration.last.matchedLocation, '/requests/2/chat');
   });
 
   testWidgets('post: OPPORTUNITY_EXISTS offers "join instead" and opens the existing one', (tester) async {

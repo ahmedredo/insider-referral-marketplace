@@ -213,7 +213,8 @@ export class RegisterComponent {
       // referrers see their company code next; job seekers start by adding a CV link
       next: (t: { user: Me }) => {
         this.g.pending.set(null);
-        this.router.navigateByUrl(referrer ? '/referrer/verification' : '/candidate/profile?welcome=1');
+        // referrers go to their company code; job seekers first pick their line of work, then add a CV link
+        this.router.navigateByUrl(referrer ? '/referrer/verification' : '/welcome/fields?next=' + encodeURIComponent('/candidate/profile?welcome=1'));
         void t;
       },
       error: e => { this.error.set(this.i18n.error(e)); this.busy.set(false); },

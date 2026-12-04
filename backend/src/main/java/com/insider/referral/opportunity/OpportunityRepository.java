@@ -23,7 +23,7 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, Long> 
            select o from Opportunity o
            where o.status = 'OPEN'
              and (:companyId is null or o.companyId = :companyId)
-             and (:fieldId is null or o.fieldId = :fieldId)
+             and (:byField = false or o.fieldId in :fieldIds)
              and (:specializationId is null or o.specializationId = :specializationId)
              and (:industryId is null or o.industryId = :industryId)
              and (:seniority is null or o.seniority = :seniority)
@@ -39,7 +39,7 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, Long> 
                              and lower(js.name) like lower(concat('%', cast(:q as string), '%'))))
            order by o.createdAt desc
            """)
-    Page<Opportunity> search(String q, Long companyId, Long fieldId, Long specializationId, Long industryId, String seniority,
+    Page<Opportunity> search(String q, Long companyId, boolean byField, java.util.Collection<Long> fieldIds, Long specializationId, Long industryId, String seniority,
                              String workMode, String employmentType, String location,
                              boolean bySkill, java.util.Collection<Long> skillIds,
                              boolean qIsSkill, java.util.Collection<Long> qSkillIds, Pageable page);

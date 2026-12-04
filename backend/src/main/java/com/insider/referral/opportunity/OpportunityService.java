@@ -77,7 +77,7 @@ public class OpportunityService {
     @Transactional
     public OpportunityDto create(Long referrerId, CreateOpportunity body) {
         ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
-        requireNoUnpaidCommission(referrerId);
+        requireCanPost(me);
         String jobLink = blankToNull(body.jobLink());
         boolean internal = Boolean.TRUE.equals(body.internal());
         // a public role needs its job link (it is also how duplicates are found); internal roles have none
@@ -172,7 +172,7 @@ public class OpportunityService {
     @Transactional
     public OfferCard join(Long referrerId, Long opportunityId, JoinOpportunity body) {
         ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
-        requireNoUnpaidCommission(referrerId);
+        requireCanPost(me);
         Opportunity o = openOpportunity(opportunityId);
         if (!o.getCompanyId().equals(me.getCompanyId())) {
             throw ApiException.forbidden("You can only refer for your own company");
@@ -305,7 +305,12 @@ public class OpportunityService {
         java.util.Set<Long> skillIds = bySkill ? skills.withNarrower(f.skill()) : java.util.Set.of();
         // a search for a skill under any spelling ("springboot") finds its jobs too
         java.util.Set<Long> qSkillIds = f.q() == null || f.q().isBlank() ? java.util.Set.of() : skills.withNarrower(f.q());
-        return opportunities.search(blankToNull(f.q()), f.companyId(), taxonomy.fieldId(f.field()),
+        // one field, or several separated by commas (the person's own categories: "software-and-it,design-and-creative")
+        java.util.List<Long> fieldIds = f.field() == null ? java.util.List.of()
+                : java.util.Arrays.stream(f.field().split(",")).map(String::trim).filter(c -> !c.isEmpty())
+                        .map(taxonomy::fieldId).toList();
+        return opportunities.search(blankToNull(f.q()), f.companyId(), !fieldIds.isEmpty(),
+                fieldIds.isEmpty() ? java.util.List.of(-1L) : fieldIds,
                 taxonomy.specializationId(f.specialization()), taxonomy.industryId(f.industry()), blankToNull(f.seniority()),
                 blankToNull(f.workMode()), blankToNull(f.employmentType()), blankToNull(f.location()),
                 bySkill, skillIds.isEmpty() ? java.util.List.of(-1L) : skillIds,
@@ -386,10 +391,21 @@ public class OpportunityService {
                 presenter.present(of.getReferrerId()));
     }
 
-    /** Posting (or joining) waits until every commission has its payment proof (spec 8). */
-    private void requireNoUnpaidCommission(Long referrerId) {
+    /**
+     * Posting (or joining) needs: every commission sent with its payment proof (a proof waiting for review is fine,
+     * a rejected one isn't), and, for direct payouts, the InstaPay number and name job seekers pay to.
+     */
+    private void requireCanPost(ReferrerProfile me) {
+        Long referrerId = me.getUserId();
+        if (commissionGate != null && commissionGate.hasRejectedCommissionProof(referrerId)) {
+            throw ApiException.conflict("COMMISSION_PROOF_REJECTED", "We couldn't accept your commission proof. Upload a new one to post jobs again");
+        }
         if (commissionGate != null && commissionGate.hasUnpaidCommission(referrerId)) {
             throw ApiException.conflict("COMMISSION_UNPAID", "Send our commission and upload the proof to post opportunities again");
+        }
+        if (me.getPayoutMode() == ReferrerProfile.PayoutMode.DIRECT
+                && (me.getInstapayNumber() == null || me.getInstapayNumber().isBlank() || me.getInstapayName() == null)) {
+            throw ApiException.conflict("PAYOUT_DETAILS_REQUIRED", "Add your InstaPay number and name in your profile to post jobs");
         }
     }
 

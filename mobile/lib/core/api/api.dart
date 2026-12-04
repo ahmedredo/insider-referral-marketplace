@@ -305,8 +305,23 @@ class Api {
       _call(_dio.delete('$_b/requests/$requestId/chat/$messageId'), (d) => ChatMessage.fromJson(_j(d)));
   Future<void> markChatRead(int requestId, int lastMessageId) =>
       _void(_dio.post('$_b/requests/$requestId/chat/read', data: {'lastMessageId': lastMessageId}));
-  Future<List<ChatSummary>> listChats() => _call(_dio.get('$_b/chats'), (d) => _l(d, ChatSummary.fromJson));
-  Future<int> chatUnreadCount() => _call(_dio.get('$_b/chats/unread-count'), (d) => ((d as Json)['count'] as num? ?? 0).toInt());
+  /// Chats on one side only ([as]: job seeker or referrer): each side keeps its own conversations.
+  Future<List<ChatSummary>> listChats({Role? as}) =>
+      _call(_dio.get('$_b/chats', queryParameters: _q({'as': as?.wire})), (d) => _l(d, ChatSummary.fromJson));
+  Future<int> chatUnreadCount({Role? as}) => _call(
+    _dio.get('$_b/chats/unread-count', queryParameters: _q({'as': as?.wire})),
+    (d) => ((d as Json)['count'] as num? ?? 0).toInt(),
+  );
+
+  /// The main job categories (field codes) the person works in; the jobs list starts filtered to them.
+  Future<List<String>> myCategories() => _call(
+    _dio.get('$_b/me/categories'),
+    (d) => [for (final c in ((d as Json)['categories'] as List? ?? const [])) '$c'],
+  );
+  Future<List<String>> saveMyCategories(List<String> codes) => _call(
+    _dio.put('$_b/me/categories', data: {'categories': codes}),
+    (d) => [for (final c in ((d as Json)['categories'] as List? ?? const [])) '$c'],
+  );
   Future<List<Proof>> listProofs(int requestId) => _call(_dio.get('$_b/requests/$requestId/proofs'), (d) => _l(d, Proof.fromJson));
 
   /// Only REFERRAL and INTERVIEW proofs go through here; payment/commission proofs have their own calls.

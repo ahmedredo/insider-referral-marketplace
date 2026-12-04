@@ -8,6 +8,8 @@ import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Profession, TaxonomyService } from '../../core/taxonomy.service';
 import { ProfessionPickerComponent } from '../../shared/profession-picker.component';
 import { SkeletonComponent } from '../../shared/shared';
+import { MyCategories, categoryIcon } from '../categories/categories';
+import { AuthService } from '../../core/auth.service';
 
 interface SkillRef { name: string; }
 interface SkillGraph { skill: SkillRef; broader: SkillRef[]; narrower: SkillRef[]; related: SkillRef[]; }
@@ -32,12 +34,40 @@ interface SkillGraph { skill: SkillRef; broader: SkillRef[]; narrower: SkillRef[
     .active-filter { display: inline-flex; align-items: center; gap: .3rem; }
     .active-filter button { min-height: 0; height: 20px; width: 20px; padding: 0; border-radius: 50%; background: transparent; border: 0; color: inherit; }
     .card-link { color: inherit; text-decoration: none; }
+    .foryou { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+    .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+    .seg button { min-height: 0; padding: .35rem .9rem; border-radius: 999px; background: transparent; color: var(--muted); border: 0; font-weight: 600; }
+    .seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow, 0 1px 2px rgb(0 0 0 / .08)); }
+    .invite { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; padding: .8rem 1rem;
+      border-radius: var(--radius); background: var(--brand-soft); color: var(--brand-soft-ink); }
     @media (max-width: 860px) { .main { grid-template-columns: 1fr; } }
   `],
   imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent, ProfessionPickerComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'nav.opportunities' | t }}</h1>
+      <!-- job seekers' own fields: the list starts filtered to them; one tap shows every job -->
+      @if (mine(); as codes) {
+        @if (!profession) {
+          @if (codes.length === 0) {
+            <div class="invite">
+              <span>✨ {{ 'myfields.invite' | t }}</span>
+              <a class="btn small" routerLink="/welcome/fields" [queryParams]="{ next: '/opportunities' }">{{ 'myfields.pick' | t }}</a>
+            </div>
+          } @else {
+            <div class="foryou">
+              <div class="seg" role="tablist">
+                <button type="button" role="tab" [class.on]="forYou()" [attr.aria-selected]="forYou()" (click)="setForYou(true)">{{ 'myfields.forYou' | t }}</button>
+                <button type="button" role="tab" [class.on]="!forYou()" [attr.aria-selected]="!forYou()" (click)="setForYou(false)">{{ 'myfields.allJobs' | t }}</button>
+              </div>
+              @if (forYou()) {
+                <span class="small muted">@for (c of codes; track c; let last = $last) { {{ icon(c) }} {{ tx.fieldName(c) || c }}@if (!last) { · } }</span>
+                <a class="small" routerLink="/candidate/profile">{{ 'myfields.change' | t }}</a>
+              }
+            </div>
+          }
+        }
+      }
       <form class="card" (ngSubmit)="apply()" role="search">
         <div class="main">
           <input name="q" [(ngModel)]="f.q" [placeholder]="'tx.searchPlaceholder' | t" [attr.aria-label]="'tx.searchPlaceholder' | t">
@@ -153,6 +183,12 @@ export class OpportunityListComponent implements OnInit {
   f: Required<Pick<OpportunityFilters, 'q' | 'industry' | 'seniority' | 'workMode' | 'employmentType' | 'location' | 'skill'>>
     & { companyId?: number } = this.empty();
   private tick = signal(0);   // recompute counters after changes to the plain fields above
+  private auth = inject(AuthService);
+  private myCats = inject(MyCategories);
+  /** My fields (job seekers only); null while loading or for others. */
+  mine = computed(() => (this.auth.holds('CANDIDATE') ? this.myCats.codes() : null));
+  /** "For you" (my fields) unless "All jobs" was picked (?all=1). */
+  forYou = signal(true);
 
   moreCount = computed(() => {
     this.tick();
@@ -165,6 +201,11 @@ export class OpportunityListComponent implements OnInit {
 
   ngOnInit() {
     this.tx.load();
+    // the first search waits for my fields, so the list doesn't jump from all jobs to mine
+    if (this.auth.holds('CANDIDATE') && this.myCats.codes() === null) {
+      const later = () => this.search(Number(this.route.snapshot.queryParamMap.get('page') ?? 0));
+      this.myCats.load().subscribe({ next: later, error: () => { this.myCats.codes.set([]); later(); } });
+    }
     this.api.companies().subscribe(c => this.companies.set(c));
     this.route.queryParamMap.subscribe(m => {
       const s = (k: string) => m.get(k) ?? '';
@@ -177,8 +218,9 @@ export class OpportunityListComponent implements OnInit {
       this.skillGraph.set(null);
       if (this.f.skill) this.http.get<SkillGraph>('/api/v1/skills/graph', { params: { name: this.f.skill } })
         .subscribe({ next: g => this.skillGraph.set(g), error: () => this.skillGraph.set(null) });
+      this.forYou.set(m.get('all') !== '1');
       this.tick.update(n => n + 1);
-      this.search(Number(m.get('page') ?? 0));
+      if (!this.auth.holds('CANDIDATE') || this.myCats.codes() !== null) this.search(Number(m.get('page') ?? 0));
     });
   }
 
@@ -190,12 +232,26 @@ export class OpportunityListComponent implements OnInit {
       field: p?.specialization ? null : p?.field || null, specialization: p?.specialization || null,
       industry: this.f.industry || null, companyId: this.f.companyId ?? null, seniority: this.f.seniority || null,
       workMode: this.f.workMode || null, employmentType: this.f.employmentType || null, page: null,
+      all: this.forYou() ? null : '1',
     };
     this.tick.update(n => n + 1);
     this.router.navigate([], { relativeTo: this.route, queryParams: params, replaceUrl: true });
   }
 
   bySkill(s: string) { this.f.skill = s; this.apply(); }
+
+  setForYou(on: boolean) { this.forYou.set(on); this.apply(); }
+
+  icon(code: string) { return categoryIcon(code); }
+
+  /** A picked profession wins; otherwise "For you" searches all my fields at once (comma-separated). */
+  private fieldParam(): string | undefined {
+    const p = this.profession;
+    if (p?.specialization) return undefined;
+    if (p?.field) return p.field;
+    const codes = this.mine();
+    return this.forYou() && codes?.length ? codes.join(',') : undefined;
+  }
 
   names(list: { name: string }[]) { return list.map(x => x.name).join(', '); }
 
@@ -205,7 +261,7 @@ export class OpportunityListComponent implements OnInit {
     const p = this.profession;
     this.page.set(null);
     this.api.searchOpportunities({
-      ...this.f, field: p?.specialization ? undefined : p?.field ?? undefined, specialization: p?.specialization ?? undefined,
+      ...this.f, field: this.fieldParam(), specialization: p?.specialization ?? undefined,
       page, size: 18,
     }).subscribe(r => this.page.set(r));
   }

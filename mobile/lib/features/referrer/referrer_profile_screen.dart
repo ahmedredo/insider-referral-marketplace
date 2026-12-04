@@ -14,6 +14,7 @@ import '../common/settings_screen.dart' show AccountActionsCard;
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
+import '../opportunities/opportunity_providers.dart' show candidateProfileProvider;
 import '../common/brand.dart';
 
 class ReferrerProfileScreen extends ConsumerWidget {
@@ -80,7 +81,10 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       final f = await uploadPhoto(api, file);
       await api.updateReferrerProfile(UpdateReferrerProfile(photoFileId: f.id));
       hapticSuccess();
-      ref.invalidate(referrerProfileProvider);
+      // one photo for both sides: the job-seeker profile shows it too
+      ref
+        ..invalidate(referrerProfileProvider)
+        ..invalidate(candidateProfileProvider);
       if (mounted) showToast(context, t.t('ref.photoSaved'));
     } catch (e) {
       if (mounted) showToast(context, t.error(e));

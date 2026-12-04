@@ -62,21 +62,24 @@ public class ChatController {
         return chat.markRead(actors.forRequest(me, id), id, body == null ? null : body.lastMessageId());
     }
 
-    /** The inbox: conversations on every side the caller has (job seeker and/or referrer), newest first. */
+    /**
+     * Conversations, newest first. Each side keeps its own: {@code as=CANDIDATE} or {@code as=REFERRER} lists only the
+     * chats where the caller is on that side (the app shows the side its mode is in); without it, every side they hold.
+     */
     @GetMapping("/chats")
-    public List<ChatService.ChatSummary> inbox(@AuthenticationPrincipal AuthPrincipal me) {
-        return chat.inbox(me.id(), sides(me));
+    public List<ChatService.ChatSummary> inbox(@AuthenticationPrincipal AuthPrincipal me, @RequestParam(required = false) Role as) {
+        return chat.inbox(me.id(), sides(me, as));
     }
 
     @GetMapping("/chats/unread-count")
-    public Map<String, Long> unread(@AuthenticationPrincipal AuthPrincipal me) {
-        return Map.of("count", sides(me).stream().mapToLong(chat::unreadTotal).sum());
+    public Map<String, Long> unread(@AuthenticationPrincipal AuthPrincipal me, @RequestParam(required = false) Role as) {
+        return Map.of("count", sides(me, as).stream().mapToLong(chat::unreadTotal).sum());
     }
 
-    private static List<Actor> sides(AuthPrincipal me) {
+    private static List<Actor> sides(AuthPrincipal me, Role as) {
         List<Actor> out = new java.util.ArrayList<>();
-        if (me.has(Role.CANDIDATE)) out.add(Actor.candidate(me.id()));
-        if (me.has(Role.REFERRER)) out.add(Actor.referrer(me.id()));
+        if (me.has(Role.CANDIDATE) && (as == null || as == Role.CANDIDATE)) out.add(Actor.candidate(me.id()));
+        if (me.has(Role.REFERRER) && (as == null || as == Role.REFERRER)) out.add(Actor.referrer(me.id()));
         return out;
     }
 

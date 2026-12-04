@@ -120,7 +120,6 @@ class _ProfessionSheetState extends ConsumerState<_ProfessionSheet> {
           key: ValueKey('field-${f.code}'),
           contentPadding: const EdgeInsetsDirectional.only(start: 24, end: 16),
           title: Text(f.name, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-          subtitle: open ? null : Text('${f.specializations.length}', style: TextStyle(color: context.colors.muted)),
           trailing: Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded),
           onTap: q.isNotEmpty ? null : () => setState(() => _open.contains(f.code) ? _open.remove(f.code) : _open.add(f.code)),
         ),
