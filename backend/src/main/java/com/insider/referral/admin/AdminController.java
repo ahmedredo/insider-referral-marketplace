@@ -39,7 +39,9 @@ public class AdminController {
 
     public record Stats(Map<String, Map<String, Long>> users, Map<String, Long> opportunities, Map<String, Long> requests,
                         BigDecimal gmv, BigDecimal revenueCollected, BigDecimal commissionOutstanding,
-                        long openReports, long pendingVerifications) {}
+                        long openReports, long pendingVerifications,
+                        // the admin's to-do list: each is a queue on one admin page
+                        long accountsToReview, long paymentsToConfirm, long payoutsToSend, long proofsToCheck) {}
 
     private final UserAdminService users;
     private final UserRepository userRepo;
@@ -138,7 +140,11 @@ public class AdminController {
                 .add(commissions.sumAmount(CommissionDue.Status.PROOF_REJECTED));
         return new Stats(byRole, toMap(opportunities.countByStatus()), toMap(requests.countByStatus()),
                 payments.sumAmount(paidStatuses), revenue, outstanding, reports.countByStatus(Report.Status.OPEN),
-                verifications.countByStatus(VerificationRequest.Status.PENDING));
+                verifications.countByStatus(VerificationRequest.Status.PENDING),
+                userRepo.countByApprovalStatusAndRoleNot(com.insider.referral.user.User.Approval.PENDING, com.insider.referral.user.Role.ADMIN),
+                payments.countByStatusAndMode(Payment.Status.MARKED_PAID, com.insider.referral.profile.ReferrerProfile.PayoutMode.PLATFORM),
+                payments.countByStatusAndMode(Payment.Status.CONFIRMED, com.insider.referral.profile.ReferrerProfile.PayoutMode.PLATFORM),
+                commissions.countByStatus(CommissionDue.Status.PROOF_UPLOADED));
     }
 
     private static Map<String, Long> toMap(List<Object[]> rows) {

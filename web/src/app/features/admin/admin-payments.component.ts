@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { Commission, CommissionStatus, Payment, PaymentStatus, PayoutMode } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
@@ -112,7 +112,14 @@ export class AdminPaymentsComponent implements OnInit {
   commissionStatus: CommissionStatus = 'PROOF_UPLOADED';
   refs: Record<number, string> = {};
 
-  ngOnInit() { this.load(); }
+  private route = inject(ActivatedRoute);
+
+  ngOnInit() {
+    // the dashboard links straight to a queue: ?tab=payouts, ?tab=commissions (proofs to check first)
+    const t = this.route.snapshot.queryParamMap.get('tab');
+    if (t === 'toConfirm' || t === 'payouts' || t === 'commissions' || t === 'all') this.tab.set(t);
+    this.load();
+  }
 
   select(t: 'toConfirm' | 'payouts' | 'commissions' | 'all') { this.tab.set(t); this.load(); }
 

@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { AuthService } from '../../core/auth.service';
 import { LoginComponent } from './login.component';
 
-/** Everyone signs in with Google; the username + password form is only at the hidden /login?admin=1. */
+/** Everyone signs in with Google here; admins sign in on their own private page. */
 describe('LoginComponent', () => {
   function render(query: Record<string, string>) {
     TestBed.resetTestingModule();
@@ -25,10 +25,9 @@ describe('LoginComponent', () => {
     expect(el.textContent).not.toMatch(/admin sign-in/i);
   });
 
-  it('keeps the emergency username + password form at /login?admin=1', () => {
+  it('has no hidden admin form any more (admins have their own private page)', () => {
     const el = render({ admin: '1' });
-    expect(el.querySelector('input[formcontrolname=username]')).not.toBeNull();
-    expect(el.querySelector('input[type=password]')).not.toBeNull();
+    expect(el.querySelector('input[type=password]')).toBeNull();
   });
 });
 
@@ -37,6 +36,13 @@ describe('AuthService.homeFor', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const auth = TestBed.inject(AuthService);
-    expect(auth.homeFor({ id: 9, role: 'ADMIN', roles: ['ADMIN'], username: 'boss', email: 'boss@gmail.com' } as never)).toBe('/admin/stats');
+    expect(auth.homeFor({ id: 9, role: 'ADMIN', roles: ['ADMIN'], username: 'boss', email: 'boss@gmail.com' } as never)).toBe('/admin');
+  });
+  it('sends everyone else to the download page (job seekers and referrers use the app)', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const auth = TestBed.inject(AuthService);
+    expect(auth.homeFor({ id: 3, role: 'CANDIDATE', roles: ['CANDIDATE', 'REFERRER'], username: 'sara' } as never)).toBe('/');
+    expect(auth.homeFor(null)).toBe('/');
   });
 });

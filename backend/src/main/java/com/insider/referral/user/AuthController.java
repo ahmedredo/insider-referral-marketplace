@@ -49,6 +49,26 @@ public class AuthController {
         return deliver(auth.login(body, req.getRemoteAddr()), req, res);
     }
 
+    /**
+     * The private admin page asks whether its key is right before showing anything (a wrong key is a 404, like a
+     * page that doesn't exist). Then admins sign in there with Google, or the emergency username + password.
+     */
+    @PostMapping("/auth/admin/entry")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void adminEntry(@Valid @RequestBody AdminEntryRequest body, HttpServletRequest req) {
+        auth.checkAdminKey(body.key(), req.getRemoteAddr());
+    }
+
+    @PostMapping("/auth/admin/google")
+    public TokenResponse adminGoogle(@Valid @RequestBody AdminGoogleRequest body, HttpServletRequest req, HttpServletResponse res) {
+        return deliver(auth.adminGoogle(body.key(), body.idToken(), req.getRemoteAddr()), req, res);
+    }
+
+    @PostMapping("/auth/admin/login")
+    public TokenResponse adminLogin(@Valid @RequestBody AdminLoginRequest body, HttpServletRequest req, HttpServletResponse res) {
+        return deliver(auth.adminLogin(body.key(), new LoginRequest(body.username(), body.password()), req.getRemoteAddr()), req, res);
+    }
+
     /** Sign in (or finish signing up) with a Google ID token. */
     @PostMapping("/auth/google")
     public TokenResponse google(@Valid @RequestBody GoogleAuthRequest body, HttpServletRequest req, HttpServletResponse res) {

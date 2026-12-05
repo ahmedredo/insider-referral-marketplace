@@ -28,6 +28,8 @@ export class AuthService {
   get accessToken(): string | null { return this.token; }
 
   login(username: string, password: string) { return this.api.login(username, password).pipe(tap(t => this.store(t))); }
+  adminLogin(key: string, username: string, password: string) { return this.api.adminLogin(key, username, password).pipe(tap(t => this.store(t))); }
+  adminGoogle(key: string, idToken: string) { return this.api.adminGoogle(key, idToken).pipe(tap(t => this.store(t))); }
   register(body: RegisterRequest) { return this.api.register(body).pipe(tap(t => this.store(t))); }
   /** Act as the other role (adding it on first use); the server returns tokens for that role. */
   switchRole(role: Role) { return this.api.switchRole(role).pipe(tap(t => this.store(t))); }
@@ -83,14 +85,13 @@ export class AuthService {
     localStorage.removeItem('ir.access');   // left over from older versions
     localStorage.removeItem('ir.refresh');
     this.user.set(null);
-    this.router.navigateByUrl('/login');
+    // back to the public home (the download page): nothing points to the private admin sign-in
+    this.router.navigateByUrl('/');
   }
 
-  /** Where a user lands after login, given what they still need to do. */
+  /** Where a signed-in person belongs on the website: admins in the admin area, everyone else on the download page. */
   homeFor(me: Me | null = this.user()): string {
-    if (!me) return '/login';
-    if (me.role === 'ADMIN') return '/admin/stats';
-    return me.role === 'CANDIDATE' ? '/opportunities' : '/referrer/requests';
+    return me?.role === 'ADMIN' ? '/admin' : '/';
   }
 
   private store(t: TokenResponse) {

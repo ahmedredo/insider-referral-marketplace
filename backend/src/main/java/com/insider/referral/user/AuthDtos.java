@@ -61,6 +61,13 @@ public final class AuthDtos {
 
     public record LoginRequest(@NotBlank String username, @NotBlank String password) {}
 
+    /** The private admin page: its key (from the page address) and either a Google token or username + password. */
+    public record AdminEntryRequest(@NotBlank String key) {}
+
+    public record AdminGoogleRequest(@NotBlank String key, @NotBlank String idToken) {}
+
+    public record AdminLoginRequest(@NotBlank String key, @NotBlank String username, @NotBlank String password) {}
+
     public record RefreshRequest(@NotBlank String refreshToken) {}
 
     public record TokenResponse(String accessToken, String refreshToken, long expiresIn, MeResponse user) {}

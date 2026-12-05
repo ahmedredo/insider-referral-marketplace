@@ -34,6 +34,10 @@ export class Api {
   // auth
   register(body: RegisterRequest) { return this.http.post<TokenResponse>(`${B}/auth/register`, body); }
   login(username: string, password: string) { return this.http.post<TokenResponse>(`${B}/auth/login`, { username, password }); }
+  /** The private admin sign-in page: is the key in its address right (404 if not)? Then admins sign in there. */
+  adminEntry(key: string) { return this.http.post<void>(`${B}/auth/admin/entry`, { key }); }
+  adminGoogle(key: string, idToken: string) { return this.http.post<TokenResponse>(`${B}/auth/admin/google`, { key, idToken }); }
+  adminLogin(key: string, username: string, password: string) { return this.http.post<TokenResponse>(`${B}/auth/admin/login`, { key, username, password }); }
   google(body: GoogleAuthRequest) { return this.http.post<TokenResponse>(`${B}/auth/google`, body); }
   switchRole(role: Role) { return this.http.post<TokenResponse>(`${B}/auth/switch-role`, { role }); }
   googleConfig() { return this.http.get<{ clientId: string | null }>(`${B}/auth/google/config`); }

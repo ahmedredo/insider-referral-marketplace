@@ -33,11 +33,11 @@ describe('roleGuard', () => {
 
   afterEach(() => localStorage.clear());
 
-  it('sends guests to login', () => expect(run(null, 'CANDIDATE')).toBe('/login'));
+  it('sends guests to the download page', () => expect(run(null, 'CANDIDATE')).toBe('/'));
   it('keeps other roles out', () =>
-    expect(run({ id: 1, role: 'CANDIDATE' }, 'ADMIN')).toBe('/opportunities'));
+    expect(run({ id: 1, role: 'CANDIDATE' }, 'ADMIN')).toBe('/'));
   it('keeps a single-role user out of the other role', () =>
-    expect(run({ id: 3, role: 'CANDIDATE', roles: ['CANDIDATE'] }, 'REFERRER')).toBe('/opportunities'));
+    expect(run({ id: 3, role: 'CANDIDATE', roles: ['CANDIDATE'] }, 'REFERRER')).toBe('/'));
 
   it('lets a user who holds both roles into either side without switching', () => {
     expect(run({ id: 4, role: 'CANDIDATE', roles: ['CANDIDATE', 'REFERRER'] }, 'REFERRER')).toBeTrue();
@@ -59,7 +59,7 @@ describe('password page', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const guard = page!.canActivate![0] as (...a: unknown[]) => unknown;
     const result = TestBed.runInInjectionContext(() => guard({}, {}));
-    expect(result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : result).toBe('/opportunities');
+    expect(result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : result).toBe('/');
     localStorage.clear();
   });
 });

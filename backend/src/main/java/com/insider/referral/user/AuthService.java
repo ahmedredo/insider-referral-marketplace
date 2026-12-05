@@ -50,6 +50,12 @@ public class AuthService {
     /** Development / tests: new accounts are approved right away instead of waiting for an admin. */
     @Value("${app.accounts.auto-approve:false}")
     private boolean autoApprove;
+    /**
+     * The admin entrance key (ADMIN_ENTRY_KEY). When set, admins sign in only through the private admin page, whose
+     * address holds this key; the public sign-in treats admin accounts like unknown ones. Blank: no separate door.
+     */
+    @Value("${app.admin.entry-key:}")
+    private String adminEntryKey;
 
     public AuthService(UserRepository users, BlacklistRepository blacklist, RefreshTokenRepository refreshTokens,
                        CandidateProfileRepository candidates,
@@ -102,7 +108,43 @@ public class AuthService {
     public TokenResponse google(GoogleAuthRequest r, String clientIp) {
         rateLimiter.check("google-ip:" + clientIp, 50, Duration.ofMinutes(15));
         GoogleTokenVerifier.GoogleIdentity g = google.verify(r.idToken());
-        return socialSignIn(Provider.GOOGLE, g.subject(), g.email(), r);
+        return socialSignIn(Provider.GOOGLE, g.subject(), g.email(), r, false);
+    }
+
+    /** Whether admins have their own entrance (ADMIN_ENTRY_KEY is set). */
+    boolean adminDoorOn() { return !isBlank(adminEntryKey); }
+
+    /**
+     * Checks the key of the private admin page. Wrong keys look exactly like a page that doesn't exist (404), and
+     * guessing is slowed down per address. Without a configured key there is no admin page at all.
+     */
+    public void checkAdminKey(String key, String clientIp) {
+        rateLimiter.check("admin-door-ip:" + clientIp, 20, Duration.ofMinutes(15));
+        boolean ok = adminDoorOn() && key != null && java.security.MessageDigest.isEqual(
+                key.getBytes(java.nio.charset.StandardCharsets.UTF_8), adminEntryKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (!ok) throw ApiException.notFound("Page");
+    }
+
+    /** Admin sign-in with Google, through the private admin page: only admin emails get in. */
+    @Transactional
+    public TokenResponse adminGoogle(String key, String idToken, String clientIp) {
+        checkAdminKey(key, clientIp);
+        rateLimiter.check("google-ip:" + clientIp, 50, Duration.ofMinutes(15));
+        GoogleTokenVerifier.GoogleIdentity g = google.verify(idToken);
+        return socialSignIn(Provider.GOOGLE, g.subject(), g.email(), new GoogleAuthRequest(idToken, null, null, null, null,
+                null, null, null, null, null, null, null), true);
+    }
+
+    /** The emergency username + password admin, through the private admin page. */
+    @Transactional
+    public TokenResponse adminLogin(String key, LoginRequest r, String clientIp) {
+        checkAdminKey(key, clientIp);
+        return login(r, clientIp, true);
+    }
+
+    /** What the public sign-in says to an admin when admins have their own entrance: the same as for a stranger. */
+    private static ApiException signInFailed() {
+        return new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "We couldn't sign you in");
     }
 
     /**
@@ -114,7 +156,7 @@ public class AuthService {
     public TokenResponse apple(GoogleAuthRequest r, String clientIp) {
         rateLimiter.check("apple-ip:" + clientIp, 50, Duration.ofMinutes(15));
         AppleTokenVerifier.AppleIdentity a = apple.verify(r.idToken());
-        return socialSignIn(Provider.APPLE, a.subject(), a.email(), r);
+        return socialSignIn(Provider.APPLE, a.subject(), a.email(), r, false);
     }
 
     public AppleConfigResponse appleConfig() {
@@ -123,11 +165,16 @@ public class AuthService {
 
     private enum Provider { GOOGLE, APPLE }
 
-    private TokenResponse socialSignIn(Provider provider, String subject, String email, GoogleAuthRequest r) {
+    /** {@code viaAdminDoor}: from the private admin page, where only admins get in. */
+    private TokenResponse socialSignIn(Provider provider, String subject, String email, GoogleAuthRequest r, boolean viaAdminDoor) {
         boolean isApple = provider == Provider.APPLE;
         var existing = (isApple ? users.findByAppleSub(subject) : users.findByGoogleSub(subject))
                 .or(() -> users.findByEmailIgnoreCase(Normalizers.email(email)));
         boolean adminEmail = adminAccess.isAdminEmail(email);
+        boolean adminAccount = existing.map(u -> u.getRole() == Role.ADMIN).orElse(adminEmail);
+        // with a separate admin entrance, admins never sign in from the public page, and nobody else from theirs
+        if (viaAdminDoor && !adminAccount) throw signInFailed();
+        if (!viaAdminDoor && adminAccount && adminDoorOn() && !isApple) throw signInFailed();
         if (existing.isPresent()) {
             User u = existing.get();
             requireActive(u);
@@ -288,12 +335,20 @@ public class AuthService {
 
     @Transactional
     public TokenResponse login(LoginRequest r, String clientIp) {
+        return login(r, clientIp, false);
+    }
+
+    private TokenResponse login(LoginRequest r, String clientIp, boolean viaAdminDoor) {
         String username = Normalizers.username(r.username());
         rateLimiter.check("login:" + username, 10, Duration.ofMinutes(15));
         rateLimiter.check("login-ip:" + clientIp, 50, Duration.ofMinutes(15));
         User u = users.findByUsername(username)
                 .filter(x -> x.getPasswordHash() != null && encoder.matches(r.password(), x.getPasswordHash()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Wrong username or password"));
+        boolean admin = u.getRole() == Role.ADMIN;
+        if (viaAdminDoor != admin && (viaAdminDoor || adminDoorOn())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Wrong username or password");
+        }
         requireActive(u);
         return issueTokens(u);
     }

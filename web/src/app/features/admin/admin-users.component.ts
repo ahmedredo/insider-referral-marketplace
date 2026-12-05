@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnInit, ViewChild, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { AccountRejectReason, AdminUser, Approval, BlacklistEntry, Page, Role } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
@@ -189,7 +189,14 @@ export class AdminUsersComponent implements OnInit {
     { value: 'REFERRER', label: 'review.referrers' }, { value: 'BOTH', label: 'review.both' },
   ];
 
-  ngOnInit() { this.search(0); }
+  private route = inject(ActivatedRoute);
+
+  ngOnInit() {
+    // the dashboard opens "accounts waiting for review" as /admin/users?approval=PENDING
+    const a = this.route.snapshot.queryParamMap.get('approval');
+    if (a === 'PENDING' || a === 'APPROVED' || a === 'REJECTED') this.approval = a;
+    this.search(0);
+  }
 
   setKind(k: Kind) { this.kind.set(k); this.search(0); }
 
