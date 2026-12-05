@@ -16,8 +16,7 @@ String referrerLabel(PublicReferrer r, I18n i18n) {
 /// Photo to show, or null. For anonymous referrers the server sends their nickname picture, never their real one.
 int? referrerPhotoId(PublicReferrer r) => r.photoFileId;
 
-/// LinkedIn to show, or null. Never for anonymous referrers.
-String? referrerLinkedin(PublicReferrer r) => r.anonymous ? null : r.linkedinUrl;
+// A referrer's LinkedIn is never shown to job seekers: it is only for checking the account.
 
 /// Who wrote a chat message, from the message's role only (no user ids exist on the client).
 String chatSenderLabel(ChatMessage m, I18n i18n) {

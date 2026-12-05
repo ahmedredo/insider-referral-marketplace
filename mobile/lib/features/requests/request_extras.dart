@@ -10,13 +10,6 @@ import '../common/widgets.dart';
 
 // The parts of the request page that come after acceptance, like the website: proofs and "Report a problem".
 
-const _referredOrLater = {
-  RequestStatus.referred,
-  RequestStatus.interviewScheduled,
-  RequestStatus.paid,
-  RequestStatus.completed,
-  RequestStatus.notSelected,
-};
 const _interviewOrLater = {RequestStatus.interviewScheduled, RequestStatus.paid, RequestStatus.completed};
 
 final proofsProvider = FutureProvider.autoDispose.family<List<Proof>, int>((ref, id) => ref.watch(apiProvider).listProofs(id));
@@ -37,10 +30,8 @@ class ProofsCard extends ConsumerStatefulWidget {
 class _ProofsCardState extends ConsumerState<ProofsCard> {
   bool _busy = false;
 
-  List<ProofType> get _allowed => [
-    if (_referredOrLater.contains(widget.status)) ProofType.referral,
-    if (_interviewOrLater.contains(widget.status)) ProofType.interview,
-  ];
+  // "Referred to HR" needs no proof: only the interview invitation can be added (older referral proofs still show)
+  List<ProofType> get _allowed => [if (_interviewOrLater.contains(widget.status)) ProofType.interview];
 
   Future<void> _add() async {
     final t = ref.read(i18nProvider);
@@ -63,7 +54,7 @@ class _ProofsCardState extends ConsumerState<ProofsCard> {
       ref.invalidate(proofsProvider(widget.requestId));
       if (mounted) showToast(context, t.t('proof.added'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -101,7 +92,7 @@ class _ProofsCardState extends ConsumerState<ProofsCard> {
                     try {
                       await openStoredFile(ref, p.fileId);
                     } catch (e) {
-                      if (context.mounted) showToast(context, t.error(e));
+                      if (context.mounted) showToast(context, t.error(e), error: true);
                     }
                   },
                   child: Text(t.t('common.view')),

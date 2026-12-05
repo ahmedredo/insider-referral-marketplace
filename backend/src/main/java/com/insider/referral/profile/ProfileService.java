@@ -197,7 +197,40 @@ public class ProfileService {
         if (referrers.existsByNicknameIgnoreCaseAndUserIdNot(nick, userId)) {
             throw ApiException.conflict("NICKNAME_TAKEN", "Someone already uses this nickname");
         }
+        // a nickname must not give away who the referrer is ...
+        if (looksLikeOwnName(nick, userId)) {
+            throw ApiException.badRequest("NICKNAME_IS_YOUR_NAME", "Your nickname can't be your real name");
+        }
+        // ... nor pass as someone else (the message doesn't say why, so it reveals nobody's account)
+        if (referrers.existsByFullNameIgnoreCaseAndUserIdNot(nick, userId)
+                || candidates.existsByFullNameIgnoreCaseAndUserIdNot(nick, userId)) {
+            throw ApiException.conflict("NICKNAME_NOT_ALLOWED", "Choose a different nickname");
+        }
         return nick;
+    }
+
+    /** True when the nickname holds the person's whole real name, or is made only of parts of it ("Omar", "Test Omar"). */
+    private boolean looksLikeOwnName(String nick, Long userId) {
+        java.util.Set<String> nickWords = nameWords(nick);
+        if (nickWords.isEmpty()) return false;
+        java.util.List<String> realNames = new java.util.ArrayList<>();
+        referrers.findById(userId).map(ReferrerProfile::getFullName).ifPresent(realNames::add);
+        candidates.findById(userId).map(CandidateProfile::getFullName).ifPresent(realNames::add);
+        for (String real : realNames) {
+            java.util.Set<String> realWords = nameWords(real);
+            if (realWords.isEmpty()) continue;
+            if (nickWords.containsAll(realWords) || realWords.containsAll(nickWords)) return true;
+        }
+        return false;
+    }
+
+    private static java.util.Set<String> nameWords(String name) {
+        if (name == null) return java.util.Set.of();
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String w : name.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (!w.isEmpty()) out.add(w);
+        }
+        return out;
     }
 
     /** Company and role change only through re-verification (VerificationService). */

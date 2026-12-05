@@ -39,7 +39,7 @@ public class RequestPresenter {
         OpportunitySummary opp = new OpportunitySummary(o.getId(), o.getTitle(), companyName, spec == null ? null : spec.name(),
                 o.getSeniority(), o.getLocation(), o.getJobLink());
 
-        PublicReferrerView referrer = referrers.present(r.getReferrerId());
+        PublicReferrerView referrer = referrers.present(r.getReferrerId(), r.isReferrerAnonymous());
         CandidateSummary candidate = null;
         if (viewer.type() != ActorType.CANDIDATE) {
             CandidateProfile cp = candidates.findById(r.getCandidateId()).orElse(null);
@@ -47,7 +47,7 @@ public class RequestPresenter {
                     "https://www." + r.getLinkedinUrl(), r.getCvLabel(), r.getCvUrl());
         }
         return new RequestView(r.getId(), r.getStatus(), r.isDisputed(), opp, r.getOfferId(), r.getPrice(),
-                r.getPayoutMode(), r.getMessage(), r.getRejectionReason(), r.getExpiresAt(),
+                r.getPayoutMode(), r.getMessage(), r.getRejectionReason(), r.getRejectionFeedback(), r.getExpiresAt(),
                 r.getStatus() == RequestStatus.INTERVIEW_SCHEDULED && r.getInterviewClaimedAt() != null, r.getCreatedAt(), r.getUpdatedAt(), referrer, candidate, viewer.type(),
                 r.getChatStartedAt());
     }

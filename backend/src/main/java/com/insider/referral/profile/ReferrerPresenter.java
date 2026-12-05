@@ -4,30 +4,32 @@ import org.springframework.stereotype.Component;
 
 import com.insider.referral.company.CompanyRepository;
 import com.insider.referral.request.ReferralRequestRepository;
-import com.insider.referral.user.UserRepository;
 
 /** Builds {@link PublicReferrerView}s with live stats. */
 @Component
 public class ReferrerPresenter {
     private final ReferrerProfileRepository profiles;
     private final CompanyRepository companies;
-    private final UserRepository users;
     private final ReferralRequestRepository requests;
 
-    public ReferrerPresenter(ReferrerProfileRepository profiles, CompanyRepository companies, UserRepository users,
+    public ReferrerPresenter(ReferrerProfileRepository profiles, CompanyRepository companies,
                              ReferralRequestRepository requests) {
         this.profiles = profiles;
         this.companies = companies;
-        this.users = users;
         this.requests = requests;
     }
 
     public PublicReferrerView present(Long referrerId) {
+        return present(referrerId, false);
+    }
+
+    /** [keepAnonymous]: shown anonymously even if the referrer is public now (a request made while they were anonymous). */
+    public PublicReferrerView present(Long referrerId, boolean keepAnonymous) {
         ReferrerProfile p = profiles.findById(referrerId).orElseThrow();
         String company = p.getCompanyId() == null ? null
                 : companies.findById(p.getCompanyId()).map(c -> c.getName()).orElse(null);
-        String linkedin = users.findById(referrerId).map(u -> u.getLinkedinUrl()).orElse(null);
-        return PublicReferrerView.of(p, company, linkedin == null ? null : "https://www." + linkedin, stats(referrerId));
+        // LinkedIn is for checking the account only: never passed to job seekers
+        return PublicReferrerView.of(p, company, null, stats(referrerId), keepAnonymous);
     }
 
     public ReferrerStats stats(Long referrerId) {

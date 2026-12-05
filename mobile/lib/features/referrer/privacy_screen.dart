@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
@@ -87,7 +88,7 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
       ref.invalidate(referrerProfileProvider);
       if (mounted) showToast(context, t.t('ref.photoSaved'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _photoBusy = false);
     }
@@ -107,7 +108,10 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
           );
       hapticSuccess();
       ref.invalidate(referrerProfileProvider);
-      if (mounted) showToast(context, t.t('common.saved'));
+      if (!mounted) return;
+      showToast(context, t.t('common.saved'));
+      // saved: back to where I came from (a page opened from the Profile tab); the tab's own page stays
+      if (context.canPop()) context.pop();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -121,7 +125,6 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
     final theme = Theme.of(context);
     final c = context.colors;
     final p = widget.p;
-    final me = ref.watch(meProvider);
     final anonymous = _mode == DisplayMode.anonymous;
     final banner = formError(_error, t);
 
@@ -131,7 +134,6 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
       companyName: p.companyName,
       roleTitle: _showRoleTitle ? (p.roleTitle ?? t.t('ref.roleUnknown')) : null,
       photoFileId: anonymous ? p.nickPhotoFileId : p.photoFileId,
-      linkedinUrl: me?.linkedinUrl,
       verifiedProfile: p.verified,
       stats: p.stats,
     );
@@ -175,6 +177,26 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
             title: Text(t.t('m.privacy.showTitle')),
             subtitle: Text(p.roleTitle ?? t.t('ref.roleUnknown')),
           ),
+          // anonymous with the job title showing: company + title can be enough to guess who it is
+          if (anonymous && _showRoleTitle)
+            Container(
+              margin: const EdgeInsetsDirectional.only(top: 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
+              decoration: BoxDecoration(color: c.brandSoft, borderRadius: AppRadius.md),
+              child: Row(
+                children: [
+                  Icon(Icons.lightbulb_outline_rounded, size: 20, color: c.brand),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(t.t('m.privacy.hideTitleTip'), style: theme.textTheme.bodySmall)),
+                  TextButton(onPressed: () => setState(() => _showRoleTitle = false), child: Text(t.t('m.privacy.hideTitle'))),
+                ],
+              ),
+            ),
+          // going public: conversations that started anonymously stay anonymous
+          if (!anonymous && p.displayMode == DisplayMode.anonymous) ...[
+            const SizedBox(height: 8),
+            NoticeBanner(t.t('m.privacy.keepsOld'), tone: Tone.info, icon: Icons.shield_outlined),
+          ],
           // the nickname part only matters when anonymous: it slides in and out
           AnimatedSize(
             duration: const Duration(milliseconds: 250),
@@ -243,7 +265,6 @@ class SeenAsCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final c = context.colors;
     final label = referrerLabel(r, t);
-    final linkedin = referrerLinkedin(r);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       padding: const EdgeInsetsDirectional.all(16),
@@ -281,11 +302,6 @@ class SeenAsCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text([r.roleTitle, r.companyName].whereType<String>().join(' · '), style: theme.textTheme.bodySmall),
-                  if (linkedin != null)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(top: 4),
-                      child: Text(t.t('req.linkedin'), style: theme.textTheme.labelMedium?.copyWith(color: c.brand)),
-                    ),
                 ],
               ),
             ),

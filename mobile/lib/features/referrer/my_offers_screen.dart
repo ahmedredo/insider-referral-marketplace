@@ -26,7 +26,11 @@ class MyOffersScreen extends ConsumerWidget {
     return Scaffold(
       appBar: brandAppBar(
         title: t.t('offers.title'),
-        actions: [IconButton(tooltip: t.t('nav.post'), icon: const Icon(Icons.add), onPressed: () => context.push(Paths.referrerPost))],
+        actions: [
+          // every chat on my posts: who wrote and about which post
+          const ChatsAction(),
+          IconButton(tooltip: t.t('nav.post'), icon: const Icon(Icons.add), onPressed: () => context.push(Paths.referrerPost)),
+        ],
       ),
       body: async.when(
         skipLoadingOnRefresh: true,
@@ -85,7 +89,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
         ..invalidate(incomingRequestsProvider);
       if (mounted) showToast(context, okText);
     } catch (e) {
-      if (mounted) showToast(context, ref.read(i18nProvider).error(e));
+      if (mounted) showToast(context, ref.read(i18nProvider).error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

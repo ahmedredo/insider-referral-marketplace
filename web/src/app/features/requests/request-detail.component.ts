@@ -181,9 +181,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
       <dialog #referredDlg>
         <form class="stack" (ngSubmit)="markReferred()">
           <h2>{{ 'req.sentToHr' | t }}</h2>
-          <label>{{ 'req.referralProof' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
-            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" (change)="pickFile($event, 'referral')">
-          </label>
+          <p>{{ 'req.sentToHrText' | t }}</p>
           <div class="row">
             <button type="submit" [disabled]="busy()">{{ 'common.confirmBtn' | t }}</button>
             <button type="button" class="secondary" (click)="referredDlg.close()">{{ 'common.cancel' | t }}</button>
@@ -255,7 +253,6 @@ export class RequestDetailComponent implements OnInit {
   reportReason: ReportReason = 'FAKE_PROFILE';
   reportText = '';
   disputeText = '';
-  private referralFile: File | null = null;
   private reportFiles: File[] = [];
 
   /** payoutMode is locked at acceptance, so it tells us the request was accepted at some point. */
@@ -316,22 +313,15 @@ export class RequestDetailComponent implements OnInit {
     this.run(this.api.reject(r.id, this.rejectReason(), this.feedback.trim() || undefined));
   }
 
-  pickFile(ev: Event, target: 'referral' | 'report') {
-    const files = Array.from((ev.target as HTMLInputElement).files ?? []);
-    if (target === 'referral') this.referralFile = files[0] ?? null;
-    else this.reportFiles = files.slice(0, 10);
+  pickFile(ev: Event, _target: 'report') {
+    this.reportFiles = Array.from((ev.target as HTMLInputElement).files ?? []).slice(0, 10);
   }
 
   markReferred() {
     const r = this.req();
     if (!r) return;
     this.referredDlg.nativeElement.close();
-    if (!this.referralFile) { this.run(this.api.markReferredWithProof(r.id)); return; }
-    this.busy.set(true);
-    this.api.upload('PROOF', this.referralFile).subscribe({
-      next: f => this.run(this.api.markReferredWithProof(r.id, f.id)),
-      error: e => { this.busy.set(false); this.toast.err(this.i18n.error(e)); },
-    });
+    this.run(this.api.markReferred(r.id));
   }
 
   dispute() {

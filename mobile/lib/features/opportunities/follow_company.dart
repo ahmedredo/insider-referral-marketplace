@@ -36,7 +36,7 @@ class _FollowCompanyButtonState extends ConsumerState<FollowCompanyButton> {
       hapticSuccess();
       if (mounted) showToast(context, t.t(index >= 0 ? 'common.saved' : 'opp.followed'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

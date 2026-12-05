@@ -161,7 +161,6 @@ export class Api {
   }
   proofs(requestId: number) { return this.http.get<Proof[]>(`${B}/requests/${requestId}/proofs`); }
   addProof(requestId: number, type: ProofType, fileId: number) { return this.http.post<Proof>(`${B}/requests/${requestId}/proofs`, { type, fileId }); }
-  markReferredWithProof(id: number, proofFileId?: number) { return this.http.post<RequestView>(`${B}/requests/${id}/referred`, { proofFileId }); }
 
   // ---- phase 6: payments
   payment(requestId: number) { return this.http.get<Payment>(`${B}/requests/${requestId}/payment`); }

@@ -192,6 +192,9 @@ void main() {
     expect(find.byType(OtherSideChat), findsOneWidget);
     expect(find.text(en.t('m.mode.switchTo.referring')), findsOneWidget);
     expect(find.byTooltip(en.t('chat.send')), findsNothing);
+    // the page took the referring colour: let its last background loads finish
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('chat: the job seeker can only read until the referrer writes first; their message unlocks the box', (tester) async {
@@ -283,13 +286,11 @@ void main() {
     c.read(routerProvider).push('/requests/6');
     await tester.pumpAndSettle();
 
-    // proofs
+    // proofs: an older referral proof still shows; only the interview invitation can be added (no type to pick)
     expect(find.text(en.t('proof.title')), findsOneWidget);
     expect(find.text(en.t('proof.type.REFERRAL')), findsOneWidget);
     await tester.ensureVisible(find.text(en.t('proof.add')));
     await tester.tap(find.text(en.t('proof.add')));
-    await tester.pumpAndSettle();
-    await tester.tap(_inSheet(find.text(en.t('proof.type.INTERVIEW'))));
     await tester.pumpAndSettle();
     expect(b.uploads, ['PROOF']);
     expect(b.bodies['POST /requests/6/proofs'], {'type': 'INTERVIEW', 'fileId': 70});

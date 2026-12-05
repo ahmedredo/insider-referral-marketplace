@@ -105,7 +105,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       if (_picked!.contains(code)) {
         _picked!.remove(code);
       } else if (_picked!.length >= maxCategories) {
-        showToast(context, t.t('m.cat.max', {'n': maxCategories}));
+        showToast(context, t.t('m.cat.max', {'n': maxCategories}), error: true);
       } else {
         _picked!.add(code);
         HapticFeedback.selectionClick();

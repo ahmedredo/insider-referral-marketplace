@@ -1106,6 +1106,7 @@ class RequestView {
     this.payoutMode,
     this.message,
     this.rejectionReason,
+    this.rejectionFeedback,
     this.expiresAt,
     this.awaitingInterviewConfirm = false,
     this.createdAt,
@@ -1124,6 +1125,9 @@ class RequestView {
   final PayoutMode? payoutMode;
   final String? message;
   final RejectionReason? rejectionReason;
+
+  /// The referrer's written feedback on a rejection.
+  final String? rejectionFeedback;
   final DateTime? expiresAt, createdAt, updatedAt;
 
   /// The referrer reported an interview and the job seeker hasn't answered yet (no deadline; points on hold).
@@ -1153,6 +1157,7 @@ class RequestView {
     payoutMode: _enumN(PayoutMode.values, j['payoutMode']),
     message: _str(j['message']),
     rejectionReason: _enumN(RejectionReason.values, j['rejectionReason']),
+    rejectionFeedback: _str(j['rejectionFeedback']),
     expiresAt: _dt(j['expiresAt']),
     awaitingInterviewConfirm: j['awaitingInterviewConfirm'] == true,
     createdAt: _dt(j['createdAt']),

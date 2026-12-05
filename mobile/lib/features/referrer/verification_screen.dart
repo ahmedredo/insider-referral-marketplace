@@ -16,6 +16,7 @@ import '../../core/theme/app_theme.dart';
 import '../auth/auth_fields.dart';
 import '../common/company_picker.dart';
 import '../common/forms.dart';
+import '../common/sheets.dart';
 import '../common/widgets.dart';
 
 /// The referrer's current LinkedIn verification; null when none was started yet (404).
@@ -267,7 +268,7 @@ class _PendingView extends ConsumerWidget {
     await Clipboard.setData(ClipboardData(text: v.otp ?? ''));
     hapticSuccess();
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.t('m.common.copied'))));
+      showToast(context, t.t('m.common.copied'), icon: Icons.content_copy_rounded);
     }
   }
 
@@ -275,7 +276,7 @@ class _PendingView extends ConsumerWidget {
     final uri = Uri.tryParse(v.platformLinkedinUrl);
     final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.t('err.generic'))));
+      showToast(context, t.t('err.generic'), error: true);
     }
   }
 
@@ -308,7 +309,7 @@ class _PendingView extends ConsumerWidget {
       await ref.read(verificationProvider.notifier).start(CompanyChoice(name: v.companyName ?? ''), v.roleTitle ?? '');
       hapticSuccess();
     } catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.error(e))));
+      if (context.mounted) showToast(context, t.error(e), error: true);
     }
   }
 

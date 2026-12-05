@@ -225,7 +225,7 @@ void main() {
     expect(find.text('Engineer 0'), findsOneWidget);
   });
 
-  testWidgets('opportunity detail: anonymous referrers never show name or LinkedIn; no ratings; full offers', (tester) async {
+  testWidgets('opportunity detail: anonymous referrers never show their name, no referrer LinkedIn; no ratings; full offers', (tester) async {
     final b = Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
@@ -233,7 +233,7 @@ void main() {
 
     expect(find.text('Anonymous · Backend Engineer'), findsOneWidget);
     expect(find.text('Mona Secret'), findsOneWidget, reason: 'only the public referrer card');
-    expect(find.text(en.t('req.linkedin')), findsOneWidget, reason: 'LinkedIn only on the public card');
+    expect(find.text(en.t('req.linkedin')), findsNothing, reason: 'job seekers never see a referrer\'s LinkedIn, even a public one');
     expect(find.byIcon(Icons.star_rounded), findsNothing, reason: 'ratings are gone');
     expect(find.text(en.t('opp.track', {'referred': '35', 'interviews': '22'})), findsNWidgets(2));
     expect(find.text(en.t('opp.full')), findsOneWidget);

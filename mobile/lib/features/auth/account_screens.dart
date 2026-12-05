@@ -496,7 +496,7 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
       ok?.call(v);
       if (doneKey != null && mounted) showToast(context, t.t(doneKey));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -506,7 +506,7 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
     final t = ref.read(i18nProvider);
     final msg = validateLinkedin(_url.text, t);
     if (msg != null) {
-      showToast(context, msg);
+      showToast(context, msg, error: true);
       return Future.value();
     }
     return _run(() => ref.read(apiProvider).setLinkedin(_url.text.trim()), ok: _apply, doneKey: 'setup.linkedinSaved');
@@ -755,7 +755,7 @@ class _CodeBox extends ConsumerWidget {
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: code));
                   hapticSuccess();
-                  if (context.mounted) showToast(context, t.t('m.common.copied'));
+                  if (context.mounted) showToast(context, t.t('m.common.copied'), icon: Icons.content_copy_rounded);
                 },
                 icon: const Icon(Icons.copy_rounded),
                 label: Text(t.t('m.common.copy')),
@@ -767,7 +767,7 @@ class _CodeBox extends ConsumerWidget {
                 onPressed: () async {
                   final uri = Uri.tryParse(check.platformLinkedinUrl);
                   final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  if (!ok && context.mounted) showToast(context, t.t('err.generic'));
+                  if (!ok && context.mounted) showToast(context, t.t('err.generic'), error: true);
                 },
                 icon: const Icon(Icons.open_in_new_rounded),
                 label: Text(t.t('verify.openPage')),

@@ -162,6 +162,8 @@ public class ReferralRequestService {
         r.setOpportunityId(opp.getId());
         r.setCandidateId(candidateId);
         r.setReferrerId(offer.getReferrerId());
+        r.setReferrerAnonymous(referrers.findById(offer.getReferrerId())
+                .map(p -> p.getDisplayMode() == com.insider.referral.profile.ReferrerProfile.DisplayMode.ANONYMOUS).orElse(false));
         r.setCvLabel(cv.getLabel());
         r.setCvUrl(cv.getUrl());
         r.setLinkedinUrl(linkedin);
@@ -247,6 +249,7 @@ public class ReferralRequestService {
         r.setRejectionReason(body.reason());
         String note = body.feedback() == null || body.feedback().isBlank() ? null
                 : com.insider.referral.chat.ContactMasker.mask(body.feedback().strip());
+        r.setRejectionFeedback(note);
         apply(r, RequestEvent.REJECT, actor, body.reason().name(), note);
         return r;
     }

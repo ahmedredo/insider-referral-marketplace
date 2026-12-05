@@ -296,15 +296,9 @@ void main() {
     expect(find.text(en.t('status.REJECTED')), findsWidgets);
   });
 
-  testWidgets('accept, then "sent to HR" with a proof photo uploaded as PROOF', (tester) async {
+  testWidgets('accept, then "sent to HR": a plain confirmation, no proof to upload', (tester) async {
     final b = Backend();
-    final picker = FakePicker()..next = const PickedFile(name: 'proof.jpg', size: 2048, bytes: [255, 216, 255, 0]);
-    final c = await pumpApp(
-      tester,
-      adapter: b.adapter,
-      store: signedInStore(role: 'REFERRER'),
-      overrides: [filePickingProvider.overrideWithValue(picker)],
-    );
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(role: 'REFERRER'));
     c.read(routerProvider).push('/requests/2');
     await tester.pumpAndSettle();
 
@@ -317,15 +311,12 @@ void main() {
     await tester.ensureVisible(find.widgetWithText(FilledButton, en.t('m.j.btn.referred')));
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.j.btn.referred')));
     await tester.pumpAndSettle();
-    await tester.tap(inSheet(find.text(en.t('chat.attach'))));
-    await tester.pumpAndSettle();
-    expect(inSheet(find.text('proof.jpg')), findsOneWidget);
+    expect(inSheet(find.text(en.t('chat.attach'))), findsNothing, reason: 'no proof option');
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('common.confirmBtn'))));
     await tester.pumpAndSettle();
 
-    expect(b.uploads.single.files.single.value.contentType.toString(), 'image/jpeg');
-    expect(b.calls.where((x) => x.startsWith('POST /files')), hasLength(1));
-    expect(b.bodies['POST /requests/2/referred'], {'proofFileId': 70});
+    expect(b.calls.where((x) => x.startsWith('POST /files')), isEmpty);
+    expect(b.calls, contains('POST /requests/2/referred'));
     expect(find.text(en.t('m.j.now.r.REFERRED')), findsOneWidget);
   });
 

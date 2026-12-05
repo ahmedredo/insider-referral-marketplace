@@ -138,7 +138,7 @@ class _NameCardState extends ConsumerState<_NameCard> {
         ..invalidate(referrerProfileProvider);
       if (mounted) showToast(context, t.t('ref.photoSaved'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _photoBusy = false);
     }
@@ -151,9 +151,12 @@ class _NameCardState extends ConsumerState<_NameCard> {
       await ref.read(apiProvider).updateCandidateProfile(fullName: _name.text.trim());
       ref.invalidate(candidateProfileProvider);
       hapticSuccess();
-      if (mounted) showToast(context, t.t('common.saved'));
+      if (!mounted) return;
+      showToast(context, t.t('common.saved'));
+      // saved: back to where I came from (a page opened from the Profile tab); the tab's own page stays
+      if (context.canPop()) context.pop();
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -336,7 +339,7 @@ class _InterestsCard extends ConsumerWidget {
       await action();
       hapticSuccess();
     } catch (e) {
-      if (context.mounted) showToast(context, ref.read(i18nProvider).error(e));
+      if (context.mounted) showToast(context, ref.read(i18nProvider).error(e), error: true);
     }
   }
 

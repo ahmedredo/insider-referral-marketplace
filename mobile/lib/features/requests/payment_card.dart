@@ -56,7 +56,7 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
       if (statusChanged) widget.onStatusChanged?.call();
       if (mounted) showToast(context, t.t(okKey));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -191,7 +191,7 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
                       icon: const Icon(Icons.copy_rounded),
                       onPressed: () async {
                         await Clipboard.setData(ClipboardData(text: i.payTo!));
-                        if (mounted) showToast(context, t.t('m.common.copied'));
+                        if (mounted) showToast(context, t.t('m.common.copied'), icon: Icons.content_copy_rounded);
                       },
                     ),
                 ],

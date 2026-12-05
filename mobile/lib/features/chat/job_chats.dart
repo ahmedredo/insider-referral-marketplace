@@ -117,10 +117,13 @@ class UnreadPill extends StatelessWidget {
 /// One conversation: the other person, the last message and when, an unread count. [showJob] adds the job's
 /// title under the name; inside a job's own list the request's status shows there instead.
 class ConversationTile extends ConsumerWidget {
-  const ConversationTile(this.c, {super.key, this.showJob = true});
+  const ConversationTile(this.c, {super.key, this.showJob = true, this.onOpen});
 
   final ChatSummary c;
   final bool showJob;
+
+  /// Runs before the chat opens (e.g. closing the sheet the tile is in).
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -152,7 +155,11 @@ class ConversationTile extends ConsumerWidget {
         : t.t('status.${r.status.wire}');
 
     return InkWell(
-      onTap: () => context.push(Paths.requestChat(r.id)),
+      onTap: () {
+        final router = GoRouter.of(context);
+        onOpen?.call();
+        router.push(Paths.requestChat(r.id));
+      },
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
         child: Row(
@@ -454,6 +461,113 @@ class RequestChatChip extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The chat icon in the top bar of "My posts" (referring) and "My applications" (job hunting): a badge with how
+/// many chats are going on, coloured when one has unread messages. Opens all of this mode's chats; each says who
+/// it's with and which job it's about, and opens the chat.
+class ChatsAction extends ConsumerWidget {
+  const ChatsAction({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final colors = context.colors;
+    final list = ref.watch(chatsProvider).valueOrNull ?? const <ChatSummary>[];
+    final active = list.where((c) => chatWritable.contains(c.request.status)).length;
+    final unread = list.fold<int>(0, (s, c) => s + c.unread);
+    return IconButton(
+      tooltip: t.t('m.chats.tooltip'),
+      onPressed: () => showAllConversations(context),
+      icon: Badge(
+        isLabelVisible: active > 0,
+        backgroundColor: unread > 0 ? colors.brand : colors.muted,
+        textColor: unread > 0 ? colors.brandInk : colors.surface,
+        label: Text(active > 99 ? '99+' : '$active'),
+        child: Icon(
+          unread > 0 ? Icons.forum_rounded : Icons.forum_outlined,
+          semanticLabel: [
+            t.t('m.chats.active', {'n': t.number(active)}),
+            if (unread > 0) t.t('inbox.unread', {'n': t.number(unread)}),
+          ].join(', '),
+        ),
+      ),
+    );
+  }
+}
+
+/// All the chats of the current mode, newest first, in a sheet.
+Future<void> showAllConversations(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => DraggableScrollableSheet(
+    expand: false,
+    initialChildSize: .7,
+    minChildSize: .4,
+    maxChildSize: .92,
+    builder: (_, scroll) => _AllConversationsSheet(scroll: scroll),
+  ),
+);
+
+class _AllConversationsSheet extends ConsumerWidget {
+  const _AllConversationsSheet({required this.scroll});
+
+  final ScrollController scroll;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final colors = context.colors;
+    final referring = ref.watch(appModeProvider) == AppMode.referring;
+    final async = ref.watch(chatsProvider);
+    final list = async.valueOrNull ?? const <ChatSummary>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t.t(referring ? 'm.chats.referrer' : 'm.chats.seeker'),
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                t.t(referring ? 'm.chats.referrerText' : 'm.chats.seekerText'),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: colors.line),
+        Expanded(
+          child: async.isLoading && list.isEmpty
+              ? const SkeletonList(count: 3, cardHeight: 64)
+              : list.isEmpty
+              ? ListView(
+                  controller: scroll,
+                  children: [
+                    const SizedBox(height: 32),
+                    MessageView(icon: Icons.forum_outlined, text: t.t(referring ? 'm.chats.noneReferrer' : 'm.chats.none')),
+                  ],
+                )
+              : ListView.separated(
+                  controller: scroll,
+                  padding: const EdgeInsetsDirectional.only(bottom: 24),
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) => Divider(height: 1, indent: 76, color: colors.line),
+                  // the sheet closes so the chat opens on the page underneath
+                  itemBuilder: (_, i) => ConversationTile(list[i], onOpen: () => Navigator.of(context).pop()),
+                ),
+        ),
+      ],
     );
   }
 }

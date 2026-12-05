@@ -8,7 +8,6 @@ import '../../core/api/api.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
-import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
@@ -17,6 +16,7 @@ import '../../core/theme/app_theme.dart';
 import '../candidate/cv_links.dart';
 import '../chat/chat_screen.dart' show chatWritable;
 import '../common/sheets.dart';
+import '../common/side_theme.dart';
 import '../common/widgets.dart';
 import 'payment_card.dart';
 import 'request_extras.dart';
@@ -97,7 +97,7 @@ class RequestDetailScreen extends ConsumerWidget {
         appBar: appBar,
         body: ErrorView(error: e, onRetry: () => ref.invalidate(requestDetailProvider(id))),
       ),
-      data: (r) => _Detail(r: r, appBar: appBar),
+      data: (r) => SideTheme(referring: r.viewedAsReferrer, child: _Detail(r: r, appBar: appBar)),
     );
   }
 }
@@ -127,7 +127,7 @@ class _DetailState extends ConsumerState<_Detail> {
       hapticSuccess();
       if (mounted) showToast(context, okText ?? t.t('status.${next.status.wire}'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
       await ref.read(requestDetailProvider(r.id).notifier).reload();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -148,18 +148,14 @@ class _DetailState extends ConsumerState<_Detail> {
   }
 
   Future<void> _sentToHr(I18n t) async {
-    final proof = await showModalBottomSheet<_ProofChoice>(
+    final ok = await showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       builder: (_) => const _ReferredSheet(),
     );
-    if (proof == null) return;
-    await _run((api) async {
-      int? fileId;
-      if (proof.file != null) fileId = (await uploadProof(api, proof.file!)).id;
-      return api.markReferred(r.id, proofFileId: fileId);
-    });
+    if (ok != true) return;
+    await _run((api) => api.markReferred(r.id));
   }
 
   Future<void> _dispute(I18n t) async {
@@ -176,7 +172,7 @@ class _DetailState extends ConsumerState<_Detail> {
       hapticSuccess();
       if (mounted) showToast(context, t.t('report.sent'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       await ref.read(requestDetailProvider(r.id).notifier).reload();
       if (mounted) setState(() => _busy = false);
@@ -304,13 +300,20 @@ class _DetailState extends ConsumerState<_Detail> {
     }
   }
 
+  /// The referrer's written feedback on a rejection (older requests: from the history).
+  String? _feedback(List<HistoryEntry> history) {
+    final text = r.rejectionFeedback ??
+        history.where((h) => h.toStatus == RequestStatus.rejected).lastOrNull?.reasonText;
+    return text == null || text.trim().isEmpty ? null : text.trim();
+  }
+
   /// Why a request ended early, in one or two lines (null = nothing to add).
   String? _endNote(I18n t, List<HistoryEntry> history) {
     final last = history.where((h) => h.toStatus == r.status).lastOrNull;
     switch (r.status) {
       case RequestStatus.rejected:
-        final why = r.rejectionReason == null ? null : t.t('reason.${r.rejectionReason!.wire}');
-        return [why, last?.reasonText].whereType<String>().where((x) => x.isNotEmpty).join('\n');
+        // the written feedback has its own card at the top of the page
+        return r.rejectionReason == null ? null : t.t('reason.${r.rejectionReason!.wire}');
       case RequestStatus.notSelected:
         return t.t('m.j.end.NOT_SELECTED');
       case RequestStatus.cancelled when (last?.fromStatus == RequestStatus.interviewScheduled):
@@ -351,6 +354,10 @@ class _DetailState extends ConsumerState<_Detail> {
             children: [
               _Hero(r: r, turn: turn, other: other),
               const SizedBox(height: 12),
+              if (r.status == RequestStatus.rejected && _feedback(history) != null) ...[
+                _FeedbackCard(r: r, feedback: _feedback(history)!, isReferrer: _isReferrer),
+                const SizedBox(height: 12),
+              ],
               _JourneyCard(
                 r: r,
                 journey: journey,
@@ -382,6 +389,57 @@ class _DetailState extends ConsumerState<_Detail> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A rejected request: the referrer's reason and written feedback, where the job seeker sees it first.
+class _FeedbackCard extends ConsumerWidget {
+  const _FeedbackCard({required this.r, required this.feedback, required this.isReferrer});
+
+  final RequestView r;
+  final String feedback;
+  final bool isReferrer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final c = context.colors;
+    return Card(
+      color: c.brandSoft,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.rate_review_outlined, size: 20, color: c.brand),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      t.t(isReferrer ? 'm.req.feedback.yours' : 'm.req.feedback.title'),
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (r.rejectionReason != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                t.t('reason.${r.rejectionReason!.wire}'),
+                style: theme.textTheme.labelLarge?.copyWith(color: c.brand, fontWeight: FontWeight.w700),
+              ),
+            ],
+            const SizedBox(height: 6),
+            SelectableText('“$feedback”', style: theme.textTheme.bodyLarge?.copyWith(height: 1.4)),
+          ],
         ),
       ),
     );
@@ -1188,34 +1246,12 @@ class _RejectSheetState extends ConsumerState<_RejectSheet> {
   }
 }
 
-class _ProofChoice {
-  const _ProofChoice(this.file);
-
-  final PickedFile? file;
-}
-
-class _ReferredSheet extends ConsumerStatefulWidget {
+/// "Referred to HR": what it means, then confirm.
+class _ReferredSheet extends ConsumerWidget {
   const _ReferredSheet();
 
   @override
-  ConsumerState<_ReferredSheet> createState() => _ReferredSheetState();
-}
-
-class _ReferredSheetState extends ConsumerState<_ReferredSheet> {
-  PickedFile? _file;
-  String? _error;
-
-  Future<void> _pick() async {
-    final f = await ref.read(filePickingProvider).pickProof();
-    if (f == null) return;
-    setState(() {
-      _error = f.size > proofMaxBytes ? ref.read(i18nProvider).t('err.FILE_TOO_LARGE') : null;
-      _file = f.size > proofMaxBytes ? null : f;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
     return SafeArea(
@@ -1228,26 +1264,8 @@ class _ReferredSheetState extends ConsumerState<_ReferredSheet> {
             Text(t.t('req.sentToHr'), style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(t.t('m.req.sentToHrText')),
-            const SizedBox(height: 16),
-            Text('${t.t('req.referralProof')} (${t.t('common.optional')})', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            if (_file == null)
-              OutlinedButton.icon(onPressed: _pick, icon: const Icon(Icons.attach_file), label: Text(t.t('chat.attach')))
-            else
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(_file!.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined),
-                title: Text(_file!.name),
-                subtitle: Text(fileSize(_file!.size)),
-                trailing: IconButton(
-                  tooltip: t.t('candidate.remove'),
-                  icon: const Icon(Icons.close),
-                  onPressed: () => setState(() => _file = null),
-                ),
-              ),
-            if (_error != null) ...[const SizedBox(height: 8), NoticeBanner(_error!)],
-            const SizedBox(height: 16),
-            FilledButton(onPressed: () => Navigator.pop(context, _ProofChoice(_file)), child: Text(t.t('common.confirmBtn'))),
+            const SizedBox(height: 20),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(t.t('common.confirmBtn'))),
             const SizedBox(height: 8),
             OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
           ],
