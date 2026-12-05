@@ -11,4 +11,4 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /src/dist/web/browser /usr/share/nginx/html
 EXPOSE 80
-HEALTHCHECK CMD wget -qO- http://localhost/healthz || exit 1
+HEALTHCHECK CMD wget -qO- http://127.0.0.1/healthz || exit 1

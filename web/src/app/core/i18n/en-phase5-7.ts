@@ -125,6 +125,7 @@ export const EN_5_7: Record<string, string> = {
   'admin.allStatuses': 'All statuses',
   'admin.userStatus.ACTIVE': 'Active',
   'admin.userStatus.BLOCKED': 'Blocked',
+  'admin.userStatus.DELETED': 'Deleted',
   'admin.since': 'since {t}',
   'admin.public': 'Public',
   'admin.blockedOn': 'Blocked on {t}',
