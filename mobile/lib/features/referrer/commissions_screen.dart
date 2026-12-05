@@ -79,7 +79,7 @@ class _CommissionCardState extends ConsumerState<_CommissionCard> {
       ref.invalidate(commissionsProvider);
       if (mounted) showToast(context, t.t('comm.proofSent'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

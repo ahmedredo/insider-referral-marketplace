@@ -159,6 +159,28 @@ class ReferralLifecycleIntegrationTest {
         });
         assertThat(forRequest).hasSize(1);
         assertThat(forRequest.get(0).hasNonNull("readAt")).isFalse();
+
+        // --- going public later: requests made while anonymous stay anonymous
+        put(referrer, "/api/v1/referrer/profile", Map.of("displayMode", "PUBLIC")).andExpect(status().isOk());
+        JsonNode old = body(get(candidate, "/api/v1/requests/" + reqId).andExpect(status().isOk()));
+        assertThat(old.at("/referrer/anonymous").asBoolean()).isTrue();
+        assertThat(old.toString()).doesNotContain(REFERRER_NAME).doesNotContain("ref-one");
+        assertThat(body(get(candidate, "/api/v1/requests")).toString()).doesNotContain(REFERRER_NAME);
+
+        // --- a job seeker asking now sees the real name; the rejection feedback shows on the request, contacts masked
+        String cand2 = register("CANDIDATE", "cand_two_life.local", "Cand Two", "linkedin.com/in/cand-two-life");
+        long cv2 = body(post(cand2, "/api/v1/candidate/cvs", Map.of("label", "CV", "url", "https://drive.google.com/file/d/c2/view"))
+                .andExpect(status().isCreated())).get("id").asLong();
+        long reqB = body(post(cand2, "/api/v1/requests", Map.of("offerId", offerId, "cvId", cv2)).andExpect(status().isCreated()))
+                .get("id").asLong();
+        get(cand2, "/api/v1/requests/" + reqB).andExpect(jsonPath("$.referrer.displayName").value(REFERRER_NAME))
+                .andExpect(jsonPath("$.rejectionFeedback").doesNotExist());
+        post(referrer, "/api/v1/requests/" + reqB + "/reject",
+                Map.of("reason", "CV_NEEDS_IMPROVEMENT", "feedback", "Add your projects, then mail me at me@acme.test"))
+                .andExpect(status().isOk());
+        JsonNode rejected = body(get(cand2, "/api/v1/requests/" + reqB));
+        assertThat(rejected.get("rejectionReason").asText()).isEqualTo("CV_NEEDS_IMPROVEMENT");
+        assertThat(rejected.get("rejectionFeedback").asText()).contains("Add your projects").doesNotContain("me@acme.test");
     }
 
     // ------------------------------------------------------------------ helpers

@@ -12,6 +12,8 @@ import jakarta.persistence.LockModeType;
 
 public interface CandidateProfileRepository extends JpaRepository<CandidateProfile, Long> {
 
+    boolean existsByFullNameIgnoreCaseAndUserIdNot(String fullName, Long userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from CandidateProfile p where p.userId = :userId")
     Optional<CandidateProfile> findForUpdate(Long userId);

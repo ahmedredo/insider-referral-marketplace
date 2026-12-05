@@ -5,6 +5,7 @@ import '../../core/api/models.dart';
 import '../../core/app_mode.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
+import '../chat/job_chats.dart';
 import '../common/brand.dart';
 import '../referrer/incoming_requests_screen.dart';
 import '../referrer/verified_gate.dart';
@@ -31,7 +32,11 @@ class RequestsTab extends ConsumerWidget {
           _ => ref.watch(appModeProvider) == AppMode.referring,
         };
     return Scaffold(
-      appBar: brandAppBar(title: t.t(referring ? 'm.req.toReview' : 'm.req.myApplications')),
+      appBar: brandAppBar(
+        title: t.t(referring ? 'm.req.toReview' : 'm.req.myApplications'),
+        // job hunting: all my chats with referrers, on the right
+        actions: [if (!referring) const ChatsAction()],
+      ),
       body: referring ? const VerifiedGate(child: IncomingRequestsBody()) : const MyRequestsBody(),
     );
   }

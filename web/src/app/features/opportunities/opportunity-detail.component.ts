@@ -110,7 +110,6 @@ import { LinkedinState } from '../../core/api.models';
               </div>
               <div class="row small">
                 @if (c.referrer.verifiedProfile) { <span class="badge verified">✓ {{ 'opp.verified' | t }}</span> }
-                @if (c.referrer.linkedinUrl) { <a [href]="c.referrer.linkedinUrl" target="_blank" rel="noopener">LinkedIn ↗</a> }
               </div>
               <app-track [stats]="c.referrer.stats" />
               @if (c.referrer.stats.avgResponseMinutes != null) {

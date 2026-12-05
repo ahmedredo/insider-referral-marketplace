@@ -55,7 +55,7 @@ Future<Profession?> pickProfession(
   try {
     tx = await ref.read(taxonomyProvider.future);
   } catch (e) {
-    if (context.mounted) showToast(context, t.error(e));
+    if (context.mounted) showToast(context, t.error(e), error: true);
     return null;
   }
   if (!context.mounted) return null;
@@ -176,7 +176,7 @@ Future<String?> pickIndustry(BuildContext context, WidgetRef ref, {String? selec
   try {
     tx = await ref.read(taxonomyProvider.future);
   } catch (e) {
-    if (context.mounted) showToast(context, t.error(e));
+    if (context.mounted) showToast(context, t.error(e), error: true);
     return null;
   }
   if (!context.mounted) return null;

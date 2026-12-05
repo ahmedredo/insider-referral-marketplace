@@ -16,7 +16,7 @@ import '../opportunities/opportunity_providers.dart';
 Future<void> openCvLink(BuildContext context, WidgetRef ref, String url) async {
   final uri = Uri.tryParse(url);
   final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) showToast(context, ref.read(i18nProvider).t('err.generic'));
+  if (!ok && context.mounted) showToast(context, ref.read(i18nProvider).t('err.generic'), error: true);
 }
 
 /// Add or edit a CV link in a bottom sheet. Returns the saved link, or null when cancelled.
@@ -314,7 +314,7 @@ class _CvLinksCardState extends ConsumerState<CvLinksCard> {
       hapticSuccess();
       if (mounted) showToast(context, t.t('cv.deleted'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _deleting = null);
     }

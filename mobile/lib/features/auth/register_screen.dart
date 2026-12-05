@@ -47,6 +47,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _showRoleTitle = true;
   List<String> _suggestions = const [];
   bool _busy = false;
+  /// After the first "Create": each field checks itself again as it's edited, so a fixed field loses its red error.
+  bool _tried = false;
   Object? _error;
 
   @override
@@ -112,6 +114,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       setState(() => _details = false);
       return;
     }
+    if (!_tried) setState(() => _tried = true);
     final formOk = _form.currentState!.validate();
     setState(() => _companyMissing = _referrer && _company == null);
     if (_busy || !formOk || _companyMissing) return;
@@ -259,6 +262,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       appBar: _appBar(back: () => setState(() => _details = false)),
       body: Form(
         key: _form,
+        autovalidateMode: _tried ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
         child: ListView(
           padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
           children: [
@@ -285,6 +289,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               keyboardType: TextInputType.url,
               validator: (v) => validateLinkedin(v, t),
               serverError: fieldError(_error, 'linkedinUrl', t),
+              onChanged: (_) {
+                if (fieldError(_error, 'linkedinUrl', t) != null) setState(() => _error = null);
+              },
             ),
 
             if (_referrer) ...[
@@ -357,7 +364,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               Text(t.t('signup.codeNext'), style: theme.textTheme.bodySmall),
             ],
             const SizedBox(height: 12),
-            NoticeBanner(t.t('m.auth.privacyNote'), tone: Tone.info, icon: Icons.lock_outline),
+            NoticeBanner(t.t(_referrer ? 'm.auth.privacyNote' : 'm.auth.privacyNoteSeeker'), tone: Tone.info, icon: Icons.lock_outline),
           ],
         ),
       ),

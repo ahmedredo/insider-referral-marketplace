@@ -76,7 +76,8 @@ class PublicReferrerViewTest {
         assertThat(v.anonymous()).isFalse();
         assertThat(v.displayName()).isEqualTo("Mona Secret-Name");
         assertThat(v.photoFileId()).isEqualTo(777L);
-        assertThat(v.linkedinUrl()).isEqualTo("https://www.linkedin.com/in/mona-secret");
+        // LinkedIn is for checking the account only, never shown to job seekers
+        assertThat(v.linkedinUrl()).isNull();
     }
 
     @Test

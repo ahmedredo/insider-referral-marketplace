@@ -78,6 +78,17 @@ class AccountReviewIntegrationTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NICKNAME_TAKEN"));
         put(ref2, "/api/v1/referrer/profile", Map.of("nickname", "<b>"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_NICKNAME"));
+        // a nickname can't be your own real name (whole, reordered, a part of it, or with extras around it) ...
+        for (String own : new String[] {"Other Person", "person  OTHER", "Person", "Other Person 7"}) {
+            put(ref2, "/api/v1/referrer/profile", Map.of("nickname", own))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("NICKNAME_IS_YOUR_NAME"));
+        }
+        // ... nor someone else's real name (a neutral message: it doesn't confirm that person has an account)
+        put(ref2, "/api/v1/referrer/profile", Map.of("nickname", "mona real-name"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NICKNAME_NOT_ALLOWED"));
+        // sharing one word with your name is fine
+        put(ref2, "/api/v1/referrer/profile", Map.of("nickname", "Other Fox"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nickname").value("Other Fox"));
 
         long opp = body(post(ref, "/api/v1/opportunities", Map.of("title", "SRE", "specialization", "devops-and-cloud",
                 "jobLink", "https://careers.initech-review.test/jobs/77", "capacity", 3))).get("id").asLong();

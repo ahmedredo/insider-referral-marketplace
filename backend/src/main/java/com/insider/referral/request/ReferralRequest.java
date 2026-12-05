@@ -41,6 +41,10 @@ public class ReferralRequest {
 
     @Enumerated(EnumType.STRING)
     private RejectionReason rejectionReason;
+    /** The referrer's note on a rejection (contact details masked), shown to the job seeker. */
+    private String rejectionFeedback;
+    /** The referrer was anonymous when this request was made: it stays anonymous even if they go public later. */
+    private boolean referrerAnonymous;
 
     private Instant expiresAt;
     /**

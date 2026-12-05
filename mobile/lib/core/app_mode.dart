@@ -20,12 +20,12 @@ class AppModeController extends Notifier<AppMode> {
   @override
   AppMode build() {
     final me = ref.watch(meProvider);
+    // signed in: the account's own current side, which the server keeps per account (switching saves it there).
+    // The phone's saved mode belongs to whoever used it last, so it only counts while nobody is signed in;
+    // otherwise a new referrer could open in the previous person's job-hunting mode.
+    if (me != null) return me.role == Role.referrer ? AppMode.referring : AppMode.seeking;
     final saved = ref.read(sharedPrefsProvider).getString(key);
-    final mode = AppMode.values.where((m) => m.name == saved).firstOrNull;
-    // the saved choice, while the account still has that side; otherwise the side the account signed in as
-    if (me == null) return mode ?? AppMode.seeking;
-    if (mode != null && me.holds(mode.role)) return mode;
-    return me.role == Role.referrer ? AppMode.referring : AppMode.seeking;
+    return AppMode.values.where((m) => m.name == saved).firstOrNull ?? AppMode.seeking;
   }
 
   /// Switches to [mode]. Adds that side to the account first if it doesn't have it yet. The choice is kept on this

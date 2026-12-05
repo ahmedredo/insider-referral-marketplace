@@ -12,7 +12,7 @@ import '../../core/config.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../referrer/referrer_providers.dart';
-import 'sheets.dart' show showToast;
+import 'sheets.dart' show showToast, showToastIn;
 
 /// Settings as a few calm groups: who you are, how job seekers see you (referrers), your account and
 /// how the app looks. Logging out and deleting the account live at the bottom of the Profile tab.
@@ -230,12 +230,12 @@ Future<void> confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
     ),
   );
   if (ok != true || !context.mounted) return;
-  final messenger = ScaffoldMessenger.of(context);
+  final overlay = Overlay.of(context, rootOverlay: true);
   try {
     await ref.read(sessionProvider.notifier).deleteAccount();
     await ref.read(googleAuthProvider).forget();
-    messenger.showSnackBar(SnackBar(content: Text(t.t('m.deleteAccount.done'))));
+    showToastIn(overlay, t.t('m.deleteAccount.done'));
   } catch (e) {
-    if (context.mounted) showToast(context, t.error(e));
+    if (context.mounted) showToast(context, t.error(e), error: true);
   }
 }

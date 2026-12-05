@@ -54,7 +54,7 @@ class _AccountBannerState extends ConsumerState<AccountBanner> with WidgetsBindi
       await call();
       if (mounted) showToast(context, t.t(doneKey));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

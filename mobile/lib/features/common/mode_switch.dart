@@ -11,6 +11,7 @@ import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import 'settings_screen.dart' show AccountActionsCard;
 import 'widgets.dart';
+import 'sheets.dart';
 
 /// "I'm here to…": job hunting or referring, as two big friendly tiles at the top of the Profile tab.
 /// The chosen one is filled and ticked; tapping the other switches at once and keeps you on the Profile tab
@@ -29,9 +30,8 @@ class _ModeCardState extends ConsumerState<ModeCard> {
   Future<void> _pick(AppMode mode) async {
     if (_busy != null || ref.read(appModeProvider) == mode) return;
     final t = ref.read(i18nProvider);
-    final messenger = ScaffoldMessenger.of(context);
+    final overlay = Overlay.of(context, rootOverlay: true);
     final router = GoRouter.of(context);
-    final ink = Theme.of(context).snackBarTheme.contentTextStyle?.color;
     final newSide = !(ref.read(meProvider)?.holds(mode.role) ?? true);
     setState(() => _busy = mode);
     try {
@@ -40,22 +40,9 @@ class _ModeCardState extends ConsumerState<ModeCard> {
       // stay on the Profile tab: it reshapes itself for the new side, and the tabs below change with it
       // a brand-new referrer has one thing left to do: confirm where they work
       if (newSide && mode == AppMode.referring) router.push(Paths.referrerVerification);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(modeIcon(mode), size: 20, color: ink),
-                const SizedBox(width: 12),
-                Expanded(child: Text(t.t('m.mode.now.${mode.name}'))),
-              ],
-            ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+      showToastIn(overlay, t.t('m.mode.now.${mode.name}'), icon: modeIcon(mode));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(t.error(e))));
+      showToastIn(overlay, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = null);
     }

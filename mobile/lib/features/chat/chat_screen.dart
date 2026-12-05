@@ -172,7 +172,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     try {
       await call();
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -214,7 +214,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (!mounted) return;
     if (choice == 'copy') {
       await Clipboard.setData(ClipboardData(text: m.body!));
-      if (mounted) showToast(context, t.t('m.common.copied'));
+      if (mounted) showToast(context, t.t('m.common.copied'), icon: Icons.content_copy_rounded);
       return;
     }
     if (choice == 'edit') return _edit(m);
@@ -533,7 +533,7 @@ class _Bubble extends ConsumerWidget {
                               try {
                                 await openStoredFile(ref, m.attachmentFileId!);
                               } catch (e) {
-                                if (context.mounted) showToast(context, t.error(e));
+                                if (context.mounted) showToast(context, t.error(e), error: true);
                               }
                             },
                             child: Container(
@@ -805,7 +805,7 @@ class _OtherSideChatState extends ConsumerState<OtherSideChat> {
     try {
       await ref.read(appModeProvider.notifier).set(widget.belongsTo);
     } catch (e) {
-      if (mounted) showToast(context, ref.read(i18nProvider).error(e));
+      if (mounted) showToast(context, ref.read(i18nProvider).error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

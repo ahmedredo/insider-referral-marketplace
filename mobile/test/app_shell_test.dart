@@ -122,14 +122,19 @@ void main() {
     expect(location(), '/profile');
   });
 
-  for (final (mode, tab, notTab) in [('seeking', 'm.nav.jobs', 'm.nav.myPosts'), ('referring', 'm.nav.myPosts', 'm.nav.jobs')]) {
-    for (final signedInAs in ['REFERRER', 'CANDIDATE']) {
-      testWidgets('reopening the app opens the mode used last ($mode), signed in as $signedInAs', (tester) async {
+  // the account's current side decides (the server keeps it per account); a mode saved on the phone by someone
+  // else (or before) doesn't: a new referrer never opens in the last person's job-hunting mode
+  for (final (signedInAs, mode, tab, notTab) in [
+    ('CANDIDATE', 'seeking', 'm.nav.jobs', 'm.nav.myPosts'),
+    ('REFERRER', 'referring', 'm.nav.myPosts', 'm.nav.jobs'),
+  ]) {
+    for (final saved in ['seeking', 'referring']) {
+      testWidgets('signed in as $signedInAs opens in $mode, whatever the phone saved ($saved)', (tester) async {
         final account = SignedIn(
           Me.fromJson(meJson(role: signedInAs, roles: ['CANDIDATE', 'REFERRER'])),
           referrerStatus: VerificationStatus.verified,
         );
-        final c = await _pump(tester, account, saved: {AppModeController.key: mode});
+        final c = await _pump(tester, account, saved: {AppModeController.key: saved});
         expect(c.read(appModeProvider).name, mode);
         expect(find.text(_dicts.en[tab]!), findsOneWidget);
         expect(find.text(_dicts.en[notTab]!), findsNothing);

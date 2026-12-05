@@ -45,6 +45,8 @@ const _codeToField = {
   'INVALID_INSTAPAY_NAME': 'instapayName',
   'NICKNAME_REQUIRED': 'nickname',
   'NICKNAME_TAKEN': 'nickname',
+  'NICKNAME_IS_YOUR_NAME': 'nickname',
+  'NICKNAME_NOT_ALLOWED': 'nickname',
   'INVALID_NICKNAME': 'nickname',
   'LOOKS_LIKE_TITLE': 'skills',
   'JOB_LINK_REQUIRED': 'jobLink',

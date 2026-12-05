@@ -5,7 +5,6 @@ import { Proof, RequestStatus } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Toast } from '../../shared/shared';
 
-const REFERRED_OR_LATER: RequestStatus[] = ['REFERRED', 'INTERVIEW_SCHEDULED', 'PAID', 'COMPLETED', 'NOT_SELECTED'];
 const INTERVIEW_OR_LATER: RequestStatus[] = ['INTERVIEW_SCHEDULED', 'PAID', 'COMPLETED'];
 
 /** Spec 6.6: proofs shown to both parties (and to admins in disputes). */
@@ -45,12 +44,12 @@ export class ProofsPanelComponent implements OnInit {
   private toast = inject(Toast);
   i18n = inject(I18n);
   proofs = signal<Proof[]>([]);
-  type: 'REFERRAL' | 'INTERVIEW' = 'REFERRAL';
+  type: 'REFERRAL' | 'INTERVIEW' = 'INTERVIEW';
 
   allowedTypes = computed(() => {
     const s = this.status();
     const out: ('REFERRAL' | 'INTERVIEW')[] = [];
-    if (REFERRED_OR_LATER.includes(s)) out.push('REFERRAL');
+    // "Sent to HR" needs no proof: only the interview invitation can be added (older referral proofs still show)
     if (INTERVIEW_OR_LATER.includes(s)) out.push('INTERVIEW');
     return out;
   });

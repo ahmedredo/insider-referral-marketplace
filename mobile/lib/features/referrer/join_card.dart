@@ -60,7 +60,7 @@ class _JoinOpportunityCardState extends ConsumerState<JoinOpportunityCard> {
           ..invalidate(commissionsProvider)
           ..invalidate(referrerProfileProvider);
       }
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

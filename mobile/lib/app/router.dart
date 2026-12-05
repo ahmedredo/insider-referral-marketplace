@@ -26,6 +26,7 @@ import '../features/common/placeholder_screens.dart';
 import '../features/common/profile_tab.dart';
 import '../features/common/role_switch.dart';
 import '../features/common/settings_screen.dart';
+import '../features/common/side_theme.dart';
 import '../features/referrer/privacy_screen.dart';
 import '../features/common/splash_screen.dart';
 import '../features/common/widgets.dart';
@@ -137,7 +138,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'chat',
-            builder: (_, s) => ChatScreen(requestId: _id(s)!),
+            builder: (_, s) => Consumer(
+              // the chat takes the colour of my side on this request, like the request page
+              builder: (_, ref, child) => SideTheme(
+                referring: ref.watch(requestDetailProvider(_id(s)!)).valueOrNull?.viewedAsReferrer ??
+                    (ref.watch(appModeProvider) == AppMode.referring),
+                child: child!,
+              ),
+              child: ChatScreen(requestId: _id(s)!),
+            ),
           ),
         ],
       ),

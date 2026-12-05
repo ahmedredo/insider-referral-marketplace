@@ -14,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../chat/job_chats.dart';
 import '../common/widgets.dart';
 import '../referrer/join_card.dart';
+import '../referrer/referrer_providers.dart';
 import 'follow_company.dart';
 import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
@@ -39,6 +40,10 @@ class OpportunityDetailScreen extends ConsumerWidget {
     // job-hunting mode, not the role the account signed up with: referrers look for jobs too (switching to job
     // hunting adds that side to the account), so they get the request buttons like anyone else
     final isCandidate = ref.watch(meProvider) != null && ref.watch(appModeProvider) == AppMode.seeking;
+    // my own offers on this job (when I also refer): no request button, the server would refuse it anyway
+    final mine = isCandidate && (ref.watch(meProvider)?.holds(Role.referrer) ?? false)
+        ? {for (final m in ref.watch(myOffersProvider).valueOrNull ?? const <MyOffer>[]) m.offerId}
+        : const <int>{};
 
     return Scaffold(
       appBar: AppBar(title: Text(opp.valueOrNull?.companyName ?? '')),
@@ -66,8 +71,9 @@ class OpportunityDetailScreen extends ConsumerWidget {
                         for (final c in list) ...[
                           ReferrerOfferCard(
                             offer: c,
+                            mine: mine.contains(c.offerId),
                             // no new requests after the application deadline (DEADLINE_PASSED)
-                            onRequest: isCandidate && c.status == OfferStatus.open && !o.deadlinePassed
+                            onRequest: isCandidate && !mine.contains(c.offerId) && c.status == OfferStatus.open && !o.deadlinePassed
                                 ? () => showRequestSheet(context, offer: c)
                                 : null,
                           ),
@@ -192,7 +198,10 @@ class _JobCard extends ConsumerWidget {
 
 /// A referrer's offer as candidates see it. Name / photo / LinkedIn only through the privacy helpers.
 class ReferrerOfferCard extends ConsumerWidget {
-  const ReferrerOfferCard({super.key, required this.offer, this.onRequest});
+  const ReferrerOfferCard({super.key, required this.offer, this.onRequest, this.mine = false});
+
+  /// The offer is my own (I refer on this job): says so instead of offering a request.
+  final bool mine;
 
   final OfferCard offer;
   final VoidCallback? onRequest;
@@ -203,7 +212,6 @@ class ReferrerOfferCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final r = offer.referrer;
     final label = referrerLabel(r, t);
-    final linkedin = referrerLinkedin(r);
     final stats = r.stats;
     final full = offer.status == OfferStatus.full || offer.remainingCapacity <= 0;
 
@@ -246,12 +254,6 @@ class ReferrerOfferCard extends ConsumerWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (r.verifiedProfile) ToneChip('✓ ${t.t('opp.verified')}', Tone.good),
-                if (linkedin != null)
-                  TextButton.icon(
-                    onPressed: () => launchUrl(Uri.parse(linkedin), mode: LaunchMode.externalApplication),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: Text(t.t('req.linkedin')),
-                  ),
               ],
             ),
             const SizedBox(height: 8),
@@ -279,7 +281,21 @@ class ReferrerOfferCard extends ConsumerWidget {
                 ),
               ],
             ),
-            if (onRequest != null && !full) ...[
+            if (mine) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: context.colors.mutedSoft, borderRadius: AppRadius.md),
+                child: Row(
+                  children: [
+                    Icon(Icons.person_pin_outlined, size: 18, color: context.colors.muted),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(t.t('m.opp.yourOffer'), style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+                  ],
+                ),
+              ),
+            ] else if (onRequest != null && !full) ...[
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,

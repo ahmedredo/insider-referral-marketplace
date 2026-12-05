@@ -67,12 +67,11 @@ void main() {
       'linkedinUrl': 'https://www.linkedin.com/in/mona',
     });
 
-    test('anonymous referrers show their nickname and never a LinkedIn link', () {
+    test('anonymous referrers show their nickname', () {
       final r = referrer(anonymous: true, name: 'Ginger Cat');
       expect(referrerLabel(r, en), 'Ginger Cat');
       // for anonymous referrers the server sends the nickname picture, never the real photo
       expect(referrerPhotoId(r), 9);
-      expect(referrerLinkedin(r), isNull);
     });
 
     test('anonymous referrers without a nickname show "Anonymous · role" in the app language', () {
@@ -83,7 +82,6 @@ void main() {
     test('a missing anonymous flag is treated as anonymous', () {
       final r = PublicReferrer.fromJson({'displayName': 'Anonymous QA', 'roleTitle': 'QA', 'linkedinUrl': 'https://www.linkedin.com/in/x'});
       expect(referrerLabel(r, en), 'Anonymous · QA');
-      expect(referrerLinkedin(r), isNull);
     });
 
     test('public referrers show their name', () {

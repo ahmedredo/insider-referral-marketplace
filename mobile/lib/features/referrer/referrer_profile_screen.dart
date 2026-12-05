@@ -87,7 +87,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         ..invalidate(candidateProfileProvider);
       if (mounted) showToast(context, t.t('ref.photoSaved'));
     } catch (e) {
-      if (mounted) showToast(context, t.error(e));
+      if (mounted) showToast(context, t.error(e), error: true);
     } finally {
       if (mounted) setState(() => _photoBusy = false);
     }
@@ -131,7 +131,10 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           );
       hapticSuccess();
       ref.invalidate(referrerProfileProvider);
-      if (mounted) showToast(context, t.t('common.saved'));
+      if (!mounted) return;
+      showToast(context, t.t('common.saved'));
+      // saved: back to where I came from (a page opened from the Profile tab); the tab's own page stays
+      if (context.canPop()) context.pop();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
