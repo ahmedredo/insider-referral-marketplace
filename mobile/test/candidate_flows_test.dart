@@ -276,7 +276,7 @@ void main() {
 
     await tester.tap(inSheet(find.text(en.t('cv.add'))));
     await tester.pumpAndSettle();
-    final cvSheet = find.ancestor(of: find.text(en.t('cv.intro')), matching: find.byType(BottomSheet));
+    final cvSheet = find.ancestor(of: find.text(en.t('m.cv.sheet.sub')), matching: find.byType(BottomSheet));
     Finder inCvSheet(Finder f) => find.descendant(of: cvSheet, matching: f);
     await tester.enterText(inCvSheet(find.widgetWithText(TextFormField, en.t('cv.label'))), 'Data');
     await tester.enterText(inCvSheet(find.widgetWithText(TextFormField, en.t('cv.url'))), 'http://example.com/cv');
@@ -381,7 +381,7 @@ void main() {
 
     expect(find.text('3'), findsOneWidget, reason: 'points ring');
     expect(find.text(en.t('cv.title')), findsOneWidget);
-    expect(find.text(en.t('cv.welcome')), findsOneWidget);
+    expect(find.text(en.t('m.cv.empty.text')), findsOneWidget);
 
     await tester.ensureVisible(find.text(en.t('cv.add')));
     await tester.tap(find.text(en.t('cv.add')));

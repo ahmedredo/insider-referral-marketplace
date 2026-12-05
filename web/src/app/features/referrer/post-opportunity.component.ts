@@ -10,11 +10,12 @@ import { ProfessionPickerComponent } from '../../shared/profession-picker.compon
 import { SkillsInputComponent } from '../../shared/skills-input.component';
 import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.component';
 import { Toast } from '../../shared/shared';
+import { PostingHoldComponent } from '../../shared/posting-hold.component';
 
 @Component({
   selector: 'app-post-opportunity',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ProfessionPickerComponent, SkillsInputComponent, CapacityModeComponent],
+  imports: [ReactiveFormsModule, RouterLink, TranslatePipe, ProfessionPickerComponent, SkillsInputComponent, CapacityModeComponent, PostingHoldComponent],
   template: `
     <main class="container narrow stack">
       <h1>{{ 'post.title' | t }}</h1>
@@ -24,6 +25,7 @@ import { Toast } from '../../shared/shared';
           <a class="btn" routerLink="/referrer/verification">{{ 'ref.verifyNow' | t }}</a>
         </div>
       }
+      @if (profile(); as p) { <app-posting-hold [profile]="p" /> }
       @if (existingId()) {
         <div class="notice warn row spread">
           <span>{{ 'post.exists' | t }}</span>

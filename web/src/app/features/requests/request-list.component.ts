@@ -1,4 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime, interval, merge } from 'rxjs';
+import { Realtime } from '../../core/realtime.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { RequestStatus, RequestView, TERMINAL_STATUSES } from '../../core/api.models';
@@ -11,6 +14,7 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
   selector: 'app-request-list',
   standalone: true,
   imports: [RouterLink, TranslatePipe, StatusBadgeComponent, ReferrerNamePipe, SkeletonComponent],
+  styles: [`.badge.chat { background: var(--brand); color: var(--brand-ink); font-weight: 700; }`],
   template: `
     <main class="container stack">
       <div class="row spread">
@@ -41,6 +45,9 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
                 @if (r.expiresAt) { <span class="small muted">{{ 'req.expires' | t: { t: i18n.date(r.expiresAt) } }}</span> }
               </div>
               <div class="row">
+                @if (unread()[r.id]; as n) {
+                  <span class="badge chat" [title]="'inbox.unread' | t: { n: n }">💬 {{ n > 99 ? '99+' : n }}</span>
+                }
                 <span>{{ i18n.money(r.price) }}</span>
                 <app-status [status]="r.status" />
               </div>
@@ -60,7 +67,25 @@ export class RequestListComponent implements OnInit {
   activeOnly = signal(true);
   items = signal<RequestView[] | null>(null);
 
-  ngOnInit() { this.load(); }
+  private realtime = inject(Realtime);
+  private destroyRef = inject(DestroyRef);
+  /** Unread chat messages per request, on this side only. */
+  unread = signal<Record<number, number>>({});
+
+  ngOnInit() {
+    this.load();
+    this.loadChats();
+    merge(this.realtime.chat$, this.realtime.chatRead$, this.realtime.readLocally$, this.realtime.reconnected$, interval(30_000))
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadChats());
+  }
+
+  private loadChats() {
+    this.api.chats(this.isReferrer ? 'REFERRER' : 'CANDIDATE').subscribe({
+      next: l => this.unread.set(Object.fromEntries(l.filter(c => c.unread > 0).map(c => [c.request.id, c.unread]))),
+      error: () => {},
+    });
+  }
 
   setFilter(active: boolean) { this.activeOnly.set(active); this.load(); }
 

@@ -18,6 +18,8 @@ public enum NotificationType {
     COMMISSION_DUE,
     COMMISSION_OVERDUE,
     COMMISSION_CONFIRMED,
+    COMMISSION_PROOF_REJECTED,
+    INTERVIEW_CONFIRM_NEEDED,
     NEW_PROOF,
     VERIFICATION_APPROVED,
     /** The LinkedIn step of sign-up (on its own, not the referrer's work check). */

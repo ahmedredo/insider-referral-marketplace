@@ -2,7 +2,7 @@ import { Component, ElementRef, OnInit, ViewChild, computed, inject, input, sign
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { Interest, OfferCard, Opportunity, PayoutPreview, ReferrerProfile } from '../../core/api.models';
+import { ChatSummary, Interest, OfferCard, Opportunity, PayoutPreview, ReferrerProfile } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { CvLinksComponent } from '../candidate/cv-links.component';
@@ -10,13 +10,15 @@ import { AvatarComponent } from '../../shared/avatar.component';
 import { ReferrerNamePipe, Toast, TrackRecordComponent, SkeletonComponent } from '../../shared/shared';
 
 import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.component';
+import { PostingHoldComponent } from '../../shared/posting-hold.component';
+import { JobChatsComponent } from '../requests/job-chats.component';
 
 import { Observable, of, switchMap } from 'rxjs';
 import { LinkedinState } from '../../core/api.models';
 @Component({
   selector: 'app-opportunity-detail',
   standalone: true,
-  imports: [CapacityModeComponent, FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent, CvLinksComponent, AvatarComponent],
+  imports: [CapacityModeComponent, FormsModule, RouterLink, TranslatePipe, TrackRecordComponent, ReferrerNamePipe, SkeletonComponent, CvLinksComponent, AvatarComponent, PostingHoldComponent, JobChatsComponent],
   styles: [`
     .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
       display: grid; place-items: center; font-weight: 700; flex: none; }
@@ -62,9 +64,24 @@ import { LinkedinState } from '../../core/api.models';
           @if (o.description) { <p class="user-text" style="white-space:pre-line">{{ o.description }}</p> }
         </section>
 
+        <!-- the chats about this job, right on the job: each side's own -->
+        @if (seekerChats().length > 0) {
+          <section class="card stack" style="gap:.4rem">
+            <h3 style="margin:0">💬 {{ 'jc.yourChat' | t }}</h3>
+            <app-job-chats [chats]="seekerChats()" />
+          </section>
+        }
+        @if (referrerChats().length > 0) {
+          <section class="card stack" style="gap:.4rem">
+            <h3 style="margin:0">💬 {{ 'jc.withCandidates' | t }}</h3>
+            <app-job-chats [chats]="referrerChats()" />
+          </section>
+        }
+
         @if (canJoin()) {
           <section class="card stack" id="join">
             <h3>{{ 'post.join' | t }}</h3>
+            <app-posting-hold />
             <div class="row">
               <label>{{ 'post.price' | t }} <input type="number" min="1" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"></label>
               <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" [(ngModel)]="join.capacity" name="jc"></label>
@@ -187,6 +204,11 @@ export class OpportunityDetailComponent implements OnInit {
   followBusy = signal(false);
   private interestList: Interest[] = [];
 
+  /** My chat(s) as a job seeker about this job. */
+  seekerChats = signal<ChatSummary[]>([]);
+  /** My chats with candidates on this job, as a referrer. */
+  referrerChats = signal<ChatSummary[]>([]);
+
   ngOnInit() {
     this.init();
   }
@@ -195,6 +217,12 @@ export class OpportunityDetailComponent implements OnInit {
     const id = Number(this.id());
     this.api.opportunity(id).subscribe(o => this.opp.set(o));
     this.loadOffers();
+    if (this.auth.holds('CANDIDATE')) {
+      this.api.chats('CANDIDATE').subscribe({ next: l => this.seekerChats.set(l.filter(c => c.request.opportunity.id === id)), error: () => {} });
+    }
+    if (this.auth.holds('REFERRER')) {
+      this.api.chats('REFERRER').subscribe({ next: l => this.referrerChats.set(l.filter(c => c.request.opportunity.id === id)), error: () => {} });
+    }
     if (this.auth.holds('REFERRER')) {
       this.api.referrerProfile().subscribe(p => this.myProfile.set(p));
       this.api.myOffers().subscribe(list => {

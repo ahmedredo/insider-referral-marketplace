@@ -102,6 +102,7 @@ void main() {
     c.read(routerProvider).go('/profile');
     await tester.pumpAndSettle();
     expect(find.text(_dicts.en['m.mode.title']!), findsOneWidget);
+    await tester.ensureVisible(find.text(_dicts.en['m.mode.card.seeking']!));
     await tester.tap(find.text(_dicts.en['m.mode.card.seeking']!));
     await tester.pumpAndSettle();
     expect(c.read(appModeProvider), AppMode.seeking);
@@ -110,13 +111,15 @@ void main() {
     expect(find.text(_dicts.en['m.mode.now.seeking']!), findsOneWidget);
     expect(c.read(sharedPrefsProvider).getString(AppModeController.key), 'seeking');
     expect(c.read(meProvider)!.role, Role.candidate, reason: 'the server remembers the side too (after a reinstall)');
+    String location() => c.read(routerProvider).routerDelegate.currentConfiguration.last.matchedLocation;
+    expect(location(), '/profile', reason: 'switching keeps you on the profile');
 
-    c.read(routerProvider).go('/profile');
-    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(_dicts.en['m.mode.card.referring']!));
     await tester.tap(find.text(_dicts.en['m.mode.card.referring']!));
     await tester.pumpAndSettle();
     expect(c.read(appModeProvider), AppMode.referring);
     expect(find.text(_dicts.en['m.nav.myPosts']!), findsOneWidget);
+    expect(location(), '/profile');
   });
 
   for (final (mode, tab, notTab) in [('seeking', 'm.nav.jobs', 'm.nav.myPosts'), ('referring', 'm.nav.myPosts', 'm.nav.jobs')]) {

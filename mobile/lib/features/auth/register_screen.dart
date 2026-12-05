@@ -140,8 +140,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
           );
       ref.read(pendingSignUpProvider.notifier).state = null;
-      // referrers see their company code next; job seekers start by adding a CV link (like the website)
-      if (mounted) context.go(_referrer ? Paths.referrerVerification : Paths.candidateProfile);
+      // referrers go straight to their company code; job seekers first pick their line of work (the jobs list
+      // starts filtered to it), then add a CV link (like the website)
+      if (mounted) context.go(_referrer ? Paths.referrerVerification : Paths.welcomeCategories(Paths.candidateProfile));
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {

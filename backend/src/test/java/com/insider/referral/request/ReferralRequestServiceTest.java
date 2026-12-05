@@ -366,11 +366,13 @@ class ReferralRequestServiceTest {
         ReferralRequest r = existing(1, RequestStatus.REFERRED);
         service.markInterview(Actor.referrer(REFERRER), 1L);
         assertThat(r.getStatus()).isEqualTo(RequestStatus.INTERVIEW_SCHEDULED);
-        assertThat(r.getInterviewConfirmDeadline()).isEqualTo(NOW.plus(Duration.ofDays(3)));
+        assertThat(r.getInterviewClaimedAt()).isEqualTo(NOW);
         verify(events, never()).publishEvent(any(ReferralRequestService.PaymentDueEvent.class));
+        // the job seeker is asked to answer (no date: nothing happens on its own)
+        verify(notifications).notify(eq(CANDIDATE), eq(NotificationType.INTERVIEW_CONFIRM_NEEDED), any());
 
         service.confirmInterview(CANDIDATE, 1L);
-        assertThat(r.getInterviewConfirmDeadline()).isNull();
+        assertThat(r.getInterviewClaimedAt()).isNull();
         verify(events).publishEvent(new ReferralRequestService.PaymentDueEvent(1L));
     }
 
@@ -378,16 +380,7 @@ class ReferralRequestServiceTest {
     void candidateInterviewClaimMakesPaymentDueImmediately() {
         ReferralRequest r = existing(1, RequestStatus.REFERRED);
         service.markInterview(Actor.candidate(CANDIDATE), 1L);
-        assertThat(r.getInterviewConfirmDeadline()).isNull();
-        verify(events).publishEvent(new ReferralRequestService.PaymentDueEvent(1L));
-    }
-
-    @Test
-    void silenceConfirmsTheInterview() {
-        ReferralRequest r = existing(1, RequestStatus.INTERVIEW_SCHEDULED);
-        r.setInterviewConfirmDeadline(NOW.minusSeconds(1));
-        service.autoConfirmInterview(1L);
-        assertThat(r.getInterviewConfirmDeadline()).isNull();
+        assertThat(r.getInterviewClaimedAt()).isNull();
         verify(events).publishEvent(new ReferralRequestService.PaymentDueEvent(1L));
     }
 
@@ -423,10 +416,10 @@ class ReferralRequestServiceTest {
     @Test
     void blockingTheJobSeekerOverAReportEndsTheRequestAsDone() {
         ReferralRequest r = existing(1, RequestStatus.INTERVIEW_SCHEDULED);
-        r.setInterviewConfirmDeadline(NOW.plusSeconds(60));
+        r.setInterviewClaimedAt(NOW.plusSeconds(60));
         service.adminCloseAfterReport(50L, 1L, true, null);
         assertThat(r.getStatus()).isEqualTo(RequestStatus.COMPLETED);
-        assertThat(r.getInterviewConfirmDeadline()).isNull();
+        assertThat(r.getInterviewClaimedAt()).isNull();
     }
 
     @Test
@@ -482,16 +475,16 @@ class ReferralRequestServiceTest {
     @Test
     void paymentCannotCompleteWhileInterviewUnconfirmed() {
         ReferralRequest r = existing(1, RequestStatus.INTERVIEW_SCHEDULED);
-        r.setInterviewConfirmDeadline(NOW.plusSeconds(60));
+        r.setInterviewClaimedAt(NOW.plusSeconds(60));
         assertCode(() -> service.completePayment(1L, Actor.referrer(REFERRER)), "INTERVIEW_NOT_CONFIRMED");
     }
 
     @Test
     void disputingTheInterviewStopsAutoConfirmAndFlagsTheRequest() {
         ReferralRequest r = existing(1, RequestStatus.INTERVIEW_SCHEDULED);
-        r.setInterviewConfirmDeadline(NOW.plusSeconds(60));
+        r.setInterviewClaimedAt(NOW.plusSeconds(60));
         service.disputeInterview(CANDIDATE, 1L);
-        assertThat(r.getInterviewConfirmDeadline()).isNull();
+        assertThat(r.getInterviewClaimedAt()).isNull();
         assertThat(r.isDisputed()).isTrue();
         verify(events, never()).publishEvent(any(ReferralRequestService.PaymentDueEvent.class));
     }

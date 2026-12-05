@@ -84,7 +84,9 @@ enum ProofType { referral, interview, payment, commission }
 
 enum PaymentStatus { due, markedPaid, confirmed, payoutSent }
 
-enum CommissionStatus { pending, proofUploaded, confirmed }
+/// pending: no proof yet (posting blocked); proofUploaded: waiting for review (posting allowed);
+/// proofRejected: an admin found a problem (posting blocked until a new proof); confirmed: done.
+enum CommissionStatus { pending, proofUploaded, proofRejected, confirmed }
 
 enum ReportReason { didNotPay, didNotRefer, fakeProfile, abuse, other, interviewDispute }
 
@@ -1105,7 +1107,7 @@ class RequestView {
     this.message,
     this.rejectionReason,
     this.expiresAt,
-    this.interviewConfirmDeadline,
+    this.awaitingInterviewConfirm = false,
     this.createdAt,
     this.updatedAt,
     required this.referrer,
@@ -1122,7 +1124,10 @@ class RequestView {
   final PayoutMode? payoutMode;
   final String? message;
   final RejectionReason? rejectionReason;
-  final DateTime? expiresAt, interviewConfirmDeadline, createdAt, updatedAt;
+  final DateTime? expiresAt, createdAt, updatedAt;
+
+  /// The referrer reported an interview and the job seeker hasn't answered yet (no deadline; points on hold).
+  final bool awaitingInterviewConfirm;
   final PublicReferrer referrer;
   final CandidateSummary? candidate;
 
@@ -1149,7 +1154,7 @@ class RequestView {
     message: _str(j['message']),
     rejectionReason: _enumN(RejectionReason.values, j['rejectionReason']),
     expiresAt: _dt(j['expiresAt']),
-    interviewConfirmDeadline: _dt(j['interviewConfirmDeadline']),
+    awaitingInterviewConfirm: j['awaitingInterviewConfirm'] == true,
     createdAt: _dt(j['createdAt']),
     updatedAt: _dt(j['updatedAt']),
     referrer: PublicReferrer.fromJson(j['referrer'] as Json?),
@@ -1417,9 +1422,16 @@ class Commission {
     required this.overdue,
     this.proofFileId,
     this.createdAt,
+    this.rejectReason,
   });
 
   final int id, paymentId, requestId;
+
+  /// Why the admin rejected the last proof (only while [CommissionStatus.proofRejected]).
+  final String? rejectReason;
+
+  /// Posting and joining jobs wait for this one: no proof yet, or the proof was rejected.
+  bool get blocksPosting => status == CommissionStatus.pending || status == CommissionStatus.proofRejected;
   final double amount;
   final CommissionStatus status;
   final DateTime? dueAt, createdAt;
@@ -1438,6 +1450,7 @@ class Commission {
     overdue: j['overdue'] == true,
     proofFileId: _intN(j['proofFileId']),
     createdAt: _dt(j['createdAt']),
+    rejectReason: _str(j['rejectReason']),
   );
 }
 

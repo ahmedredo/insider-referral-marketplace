@@ -1,4 +1,6 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { AuthService } from './core/auth.service';
 import { authGuard, guestGuard, roleGuard } from './core/guards';
 
 export const routes: Routes = [
@@ -21,7 +23,10 @@ export const routes: Routes = [
   // deep links used by emails / push notifications land on the same page
   { path: 'requests/:id/chat', redirectTo: 'requests/:id' },
   { path: 'requests/:id/payment', redirectTo: 'requests/:id' },
-  { path: 'chats', canActivate: [authGuard], loadComponent: () => import('./features/requests/chat-inbox.component').then(m => m.ChatInboxComponent) },
+  // right after a job seeker signs up: their line of work
+  { path: 'welcome/fields', canActivate: [authGuard], loadComponent: () => import('./features/categories/categories').then(m => m.WelcomeCategoriesComponent) },
+  // the Messages page is gone: chats live inside each job and request; old links land on the requests
+  { path: 'chats', redirectTo: () => (inject(AuthService).holds('CANDIDATE') ? '/candidate/requests' : '/referrer/requests') },
   { path: 'notifications', canActivate: [authGuard], loadComponent: () => import('./features/common/notifications.component').then(m => m.NotificationsComponent) },
 
   {

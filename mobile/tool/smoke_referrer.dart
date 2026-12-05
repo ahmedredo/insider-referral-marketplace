@@ -101,8 +101,8 @@ Future<void> main(List<String> args) async {
   );
   final interview = await a.markInterview(r1.id);
   s.check(
-    interview.status == RequestStatus.interviewScheduled && interview.interviewConfirmDeadline != null,
-    'referrer reports the interview -> INTERVIEW_SCHEDULED, waiting for the candidate (deadline set)',
+    interview.status == RequestStatus.interviewScheduled && interview.awaitingInterviewConfirm,
+    'referrer reports the interview -> INTERVIEW_SCHEDULED, waiting for the job seeker to answer',
   );
 
   // offers
@@ -229,7 +229,7 @@ Future<void> main(List<String> args) async {
   // payment: the job seeker confirms the interview, pays, the referrer confirms
   s.check((await a.myCommissions()).isEmpty, 'no commissions yet');
   await s.expectStatus(() => c1.getPayment(r1.id), 404, 'no payment before the interview is confirmed');
-  s.check((await c1.confirmInterview(r1.id)).interviewConfirmDeadline == null, 'job seeker confirms the interview');
+  s.check(!(await c1.confirmInterview(r1.id)).awaitingInterviewConfirm, 'job seeker confirms the interview');
   final due = await c1.getPayment(r1.id);
   s.check(due.status == PaymentStatus.due && due.amount == 300, 'payment due, at the accepted price');
   s.check(due.instructions != null, 'the job seeker gets payment instructions');

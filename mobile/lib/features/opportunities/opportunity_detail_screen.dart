@@ -12,6 +12,7 @@ import '../../core/catalog.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
+import '../chat/job_chats.dart';
 import '../common/widgets.dart';
 import '../referrer/join_card.dart';
 import 'follow_company.dart';
@@ -54,6 +55,8 @@ class OpportunityDetailScreen extends ConsumerWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
             children: [
               _JobCard(o, isCandidate: isCandidate),
+              // my chat with the referrer I asked about this job, right on the job
+              if (isCandidate) ...[const SizedBox(height: 12), JobConversationsCard(opportunityId: o.id)],
               if (!isCandidate) ...[const SizedBox(height: 12), JoinOpportunityCard(opportunity: o)],
               const SizedBox(height: 24),
               Semantics(header: true, child: Text(t.t('opp.chooseReferrer'), style: Theme.of(context).textTheme.titleLarge)),

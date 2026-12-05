@@ -73,17 +73,4 @@ public class RequestJobs {
             }
         });
     }
-
-    @Scheduled(fixedDelayString = "${app.jobs.interview-confirm-delay:PT15M}")
-    public void autoConfirmInterviews() {
-        lock.runExclusive("auto-confirm-interviews", () -> {
-            for (Long id : requests.findInterviewConfirmOverdueIds(Instant.now(clock))) {
-                try {
-                    service.autoConfirmInterview(id);
-                } catch (RuntimeException e) {
-                    log.warn("Auto-confirming interview for request {} failed", id, e);
-                }
-            }
-        });
-    }
 }

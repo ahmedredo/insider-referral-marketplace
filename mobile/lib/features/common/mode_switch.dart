@@ -13,8 +13,8 @@ import 'settings_screen.dart' show AccountActionsCard;
 import 'widgets.dart';
 
 /// "I'm here to…": job hunting or referring, as two big friendly tiles at the top of the Profile tab.
-/// The chosen one is filled and ticked; tapping the other switches at once (the tabs reshape, the accent colour
-/// glides, a short note says what changed). The first switch to referring adds that side to the account and opens
+/// The chosen one is filled and ticked; tapping the other switches at once and keeps you on the Profile tab
+/// (the tabs reshape, the accent colour glides, a short note says what changed). The first switch to referring adds that side to the account and opens
 /// the company check.
 class ModeCard extends ConsumerStatefulWidget {
   const ModeCard({super.key});
@@ -37,7 +37,7 @@ class _ModeCardState extends ConsumerState<ModeCard> {
     try {
       await ref.read(appModeProvider.notifier).set(mode);
       hapticSuccess();
-      router.go(mode == AppMode.referring ? Paths.requests : Paths.opportunities);
+      // stay on the Profile tab: it reshapes itself for the new side, and the tabs below change with it
       // a brand-new referrer has one thing left to do: confirm where they work
       if (newSide && mode == AppMode.referring) router.push(Paths.referrerVerification);
       messenger

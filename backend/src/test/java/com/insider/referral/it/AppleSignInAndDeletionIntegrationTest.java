@@ -86,6 +86,8 @@ class AppleSignInAndDeletionIntegrationTest {
         String referrer = register("REFERRER", "ref_delete.test", "Ref Delete", "linkedin.com/in/ref-delete");
         post(referrer, "/api/v1/referrer/verification", Map.of("companyName", "Delete Co", "roleTitle", "Engineer"))
                 .andExpect(status().isCreated());
+        // paid through the platform: posting needs no InstaPay details of their own
+        put(referrer, "/api/v1/referrer/profile", Map.of("payoutMode", "PLATFORM")).andExpect(status().isOk());
         long opp = body(post(referrer, "/api/v1/opportunities", Map.of("title", "Backend Engineer",
                 "jobLink", "https://jobs.delete.test/1", "specialization", "backend-development", "seniority", "SENIOR",
                 "location", "Cairo", "capacity", 5)).andExpect(status().isCreated())).get("id").asLong();
@@ -154,6 +156,11 @@ class AppleSignInAndDeletionIntegrationTest {
 
     private ResultActions post(String token, String url, Object body) throws Exception {
         return mvc.perform(auth(MockMvcRequestBuilders.post(url), token).header("X-Client", "mobile")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
+    }
+
+    private ResultActions put(String token, String url, Object body) throws Exception {
+        return mvc.perform(auth(MockMvcRequestBuilders.put(url), token).header("X-Client", "mobile")
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)));
     }
 

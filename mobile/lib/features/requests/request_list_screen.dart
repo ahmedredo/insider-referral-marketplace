@@ -6,6 +6,7 @@ import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
+import '../chat/job_chats.dart';
 import '../common/widgets.dart';
 import 'request_providers.dart';
 
@@ -94,7 +95,7 @@ class _RequestList extends ConsumerWidget {
   }
 }
 
-/// One request row: title, company · other party · date, price and status.
+/// One request row: title, company · other party · date (with a chat chip when there are messages), price and status.
 class RequestCard extends ConsumerWidget {
   const RequestCard(this.r, {super.key});
 
@@ -133,9 +134,16 @@ class RequestCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                [r.opportunity.companyName, other, t.date(r.createdAt, withTime: false)].where((s) => s.isNotEmpty).join(' · '),
-                style: theme.textTheme.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      [r.opportunity.companyName, other, t.date(r.createdAt, withTime: false)].where((s) => s.isNotEmpty).join(' · '),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  RequestChatChip(requestId: r.id),
+                ],
               ),
               const SizedBox(height: 8),
               Row(

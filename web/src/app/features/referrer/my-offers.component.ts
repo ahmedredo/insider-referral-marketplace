@@ -1,8 +1,12 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime, interval, merge } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { MyOffer } from '../../core/api.models';
+import { ChatSummary, MyOffer } from '../../core/api.models';
+import { Realtime } from '../../core/realtime.service';
+import { JobChatsComponent } from '../requests/job-chats.component';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Toast, SkeletonComponent } from '../../shared/shared';
 import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.component';
@@ -10,7 +14,18 @@ import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.
 @Component({
   selector: 'app-my-offers',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent, CapacityModeComponent],
+  imports: [FormsModule, RouterLink, TranslatePipe, SkeletonComponent, CapacityModeComponent, JobChatsComponent],
+  styles: [`
+    .convs { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+    .convs[open] { background: var(--surface); }
+    .convs summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; }
+    .convs summary::-webkit-details-marker { display: none; }
+    .convs summary .chev { margin-inline-start: auto; color: var(--muted); transition: transform .15s; }
+    .convs[open] summary .chev { transform: rotate(90deg); }
+    .convs.unread { border-color: color-mix(in srgb, var(--brand) 45%, transparent); }
+    .convs .list { padding: 0 .55rem .4rem; }
+    .count { background: var(--brand); color: var(--brand-ink); border-radius: 999px; font-size: .75rem; font-weight: 700; padding: .05rem .5rem; }
+  `],
   template: `
     <main class="container stack">
       <div class="row spread">
@@ -33,6 +48,23 @@ import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.
                 <span>{{ i18n.money(o.price) }}</span>
                 <span class="muted">{{ (o.capacityMode === 'AT_A_TIME' ? 'offers.inProgress' : 'offers.accepted') | t: { n: o.acceptedCount, cap: o.capacity } }}</span>
               </div>
+              <!-- the chats with the candidates on this job live here, not on a separate page -->
+              @let convs = chatsFor(o.offerId);
+              @let unread = unreadFor(o.offerId);
+              @if (convs.length > 0) {
+                <details class="convs" [class.unread]="unread > 0" [open]="unread > 0">
+                  <summary>
+                    <span aria-hidden="true">💬</span>
+                    <strong>{{ 'jc.title' | t }}</strong>
+                    <span class="muted small">{{ (convs.length === 1 ? 'jc.countOne' : 'jc.count') | t: { n: convs.length } }}</span>
+                    @if (unread > 0) { <span class="count">{{ 'inbox.unread' | t: { n: unread } }}</span> }
+                    <span class="chev" aria-hidden="true">›</span>
+                  </summary>
+                  <div class="list"><app-job-chats [chats]="convs" /></div>
+                </details>
+              } @else {
+                <span class="muted small">💬 {{ 'jc.none' | t }}</span>
+              }
               @if (editing() === o.offerId) {
                 <div class="row">
                   <label>{{ 'post.price' | t }} <input type="number" min="1" [(ngModel)]="editPrice" name="p"></label>
@@ -88,8 +120,22 @@ export class MyOffersComponent implements OnInit {
   editCapacity = 0;
   editMode: CapacityMode = 'TOTAL';
 
-  ngOnInit() { this.load(); }
+  private realtime = inject(Realtime);
+  private destroyRef = inject(DestroyRef);
+  /** My conversations as a referrer, grouped onto their posts below. */
+  chats = signal<ChatSummary[]>([]);
+
+  ngOnInit() {
+    this.load();
+    this.loadChats();
+    merge(this.realtime.chat$, this.realtime.chatRead$, this.realtime.reconnected$, interval(30_000))
+      .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadChats());
+  }
   load() { this.api.myOffers().subscribe(l => this.offers.set(l)); }
+  private loadChats() { this.api.chats('REFERRER').subscribe({ next: l => this.chats.set(l), error: () => {} }); }
+  chatsFor(offerId: number) { return this.chats().filter(c => c.request.offerId === offerId); }
+  unreadFor(offerId: number) { return this.chatsFor(offerId).reduce((n, c) => n + c.unread, 0); }
 
   startEdit(o: MyOffer) {
     this.editing.set(o.offerId);

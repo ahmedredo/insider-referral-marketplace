@@ -90,9 +90,18 @@ class _CommissionCardState extends ConsumerState<_CommissionCard> {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
     final c = widget.c;
+    final rejected = c.status == CommissionStatus.proofRejected;
     final (label, tone) = c.overdue
         ? (t.t('comm.overdue'), Tone.bad)
-        : (t.t('comm.status.${c.status.wire}'), c.status == CommissionStatus.confirmed ? Tone.good : Tone.info);
+        : (
+            t.t('comm.status.${c.status.wire}'),
+            switch (c.status) {
+              CommissionStatus.confirmed => Tone.good,
+              CommissionStatus.proofRejected => Tone.bad,
+              _ => Tone.info,
+            },
+          );
+    final colors = context.colors;
     return Card(
       child: Padding(
         padding: const EdgeInsetsDirectional.all(16),
@@ -112,15 +121,54 @@ class _CommissionCardState extends ConsumerState<_CommissionCard> {
               onPressed: () => context.push(Paths.request(c.requestId)),
               child: Text(t.t('comm.request', {'id': c.requestId})),
             ),
-            if (c.dueAt != null) Text(t.t('comm.dueBy', {'t': t.date(c.dueAt)}), style: theme.textTheme.bodySmall),
+            if (c.dueAt != null && !rejected) Text(t.t('comm.dueBy', {'t': t.date(c.dueAt)}), style: theme.textTheme.bodySmall),
+            // the admin couldn't accept the proof: say why, and that posting waits for a new one
+            if (rejected) ...[
+              const SizedBox(height: 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsetsDirectional.all(12),
+                decoration: BoxDecoration(
+                  color: colors.bad.withValues(alpha: .08),
+                  borderRadius: AppRadius.sm,
+                  border: Border.all(color: colors.bad.withValues(alpha: .3)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.report_gmailerrorred_rounded, size: 20, color: colors.bad),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t.t('m.comm.rejectedWhy'), style: theme.textTheme.labelLarge),
+                          const SizedBox(height: 2),
+                          Text(c.rejectReason ?? '', style: theme.textTheme.bodyMedium),
+                          const SizedBox(height: 6),
+                          Text(t.t('m.comm.rejectedNext'), style: theme.textTheme.bodySmall?.copyWith(color: colors.muted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (_busy) ...[const SizedBox(height: 8), LinearProgressIndicator(value: _progress, semanticsLabel: t.t('m.common.uploading'))],
             if (c.status != CommissionStatus.confirmed) ...[
               const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _upload,
-                icon: const Icon(Icons.upload_file_rounded),
-                label: Text(t.t(c.status == CommissionStatus.proofUploaded ? 'comm.replaceProof' : 'comm.uploadProof')),
-              ),
+              if (rejected)
+                FilledButton.icon(
+                  onPressed: _busy ? null : _upload,
+                  icon: const Icon(Icons.upload_file_rounded),
+                  label: Text(t.t('m.comm.uploadNew')),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _upload,
+                  icon: const Icon(Icons.upload_file_rounded),
+                  label: Text(t.t(c.status == CommissionStatus.proofUploaded ? 'comm.replaceProof' : 'comm.uploadProof')),
+                ),
             ],
           ],
         ),

@@ -14,6 +14,7 @@ import '../common/settings_screen.dart' show AccountActionsCard;
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
+import '../opportunities/opportunity_providers.dart' show candidateProfileProvider;
 import '../common/brand.dart';
 
 class ReferrerProfileScreen extends ConsumerWidget {
@@ -80,7 +81,10 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       final f = await uploadPhoto(api, file);
       await api.updateReferrerProfile(UpdateReferrerProfile(photoFileId: f.id));
       hapticSuccess();
-      ref.invalidate(referrerProfileProvider);
+      // one photo for both sides: the job-seeker profile shows it too
+      ref
+        ..invalidate(referrerProfileProvider)
+        ..invalidate(candidateProfileProvider);
       if (mounted) showToast(context, t.t('ref.photoSaved'));
     } catch (e) {
       if (mounted) showToast(context, t.error(e));
@@ -116,9 +120,13 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           .updateReferrerProfile(
             UpdateReferrerProfile(
               fullName: _name.text.trim().isEmpty ? null : _name.text.trim(),
-              payoutMode: _payout,
-              instapayNumber: _instapay.text.trim().isEmpty ? null : _instapay.text.trim(),
-              instapayName: _cleanInstapayName.isEmpty ? null : _cleanInstapayName,
+              // payout details go along only when they changed, so a name-only save never trips the payout check
+              payoutMode: _payout == widget.p.payoutMode ? null : _payout,
+              // a cleared number is sent as '' so the server can say direct payout needs one
+              instapayNumber: _instapay.text.trim() == (widget.p.instapayNumber ?? '') ? null : _instapay.text.trim(),
+              instapayName: _cleanInstapayName.isEmpty || _cleanInstapayName == (widget.p.instapayName ?? '')
+                  ? null
+                  : _cleanInstapayName,
             ),
           );
       hapticSuccess();
@@ -147,8 +155,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         child: ListView(
           padding: const EdgeInsetsDirectional.all(16),
           children: [
-            if (widget.inTab) ...[const ModeCard(), const SizedBox(height: 16)],
-            // who you are: photo (tap to change), name, company check
+            // who you are first: photo (tap to change), name, company check; then which side of the app you're on
             Row(
               children: [
                 _PhotoButton(
@@ -186,6 +193,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               controller: _name,
               decoration: InputDecoration(labelText: t.t('auth.fullName'), helperText: t.t('ref.realNameHint')),
             ),
+            if (widget.inTab) ...[const SizedBox(height: 16), const ModeCard()],
             const SizedBox(height: 20),
             // track record at a glance
             Row(
@@ -320,7 +328,10 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       bottom: BusyButton(
         label: t.t('common.save'),
         busy: _busy,
-        onPressed: _name.text.trim().isEmpty || (_payout == PayoutMode.direct && !_instapayNameOk) ? null : _save,
+        // a half-typed InstaPay name blocks saving; an empty one doesn't (the photo and name save without payout details)
+        onPressed: _name.text.trim().isEmpty || (_payout == PayoutMode.direct && _cleanInstapayName.isNotEmpty && !_instapayNameOk)
+            ? null
+            : _save,
       ),
     );
   }

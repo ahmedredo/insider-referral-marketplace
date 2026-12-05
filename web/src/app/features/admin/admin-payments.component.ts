@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
@@ -39,7 +39,13 @@ import { Toast } from '../../shared/shared';
               <td class="small muted">{{ 'comm.dueBy' | t: { t: i18n.date(c.dueAt) } }}
                 @if (c.overdue) { <span class="badge" data-tone="bad">{{ 'comm.overdue' | t }}</span> }</td>
               <td>@if (c.proofFileId) { <button class="link" (click)="open(c.proofFileId)">{{ 'admin.proof' | t }} ↗</button> }</td>
-              <td>@if (c.status !== 'CONFIRMED') { <button (click)="confirmCommission(c)">{{ 'admin.confirmReceived' | t }}</button> }</td>
+              <td>
+                @if (c.status === 'PROOF_REJECTED' && c.rejectReason) { <div class="small muted" style="max-width:260px">{{ 'admin.rejectedBecause' | t: { reason: c.rejectReason } }}</div> }
+                <div class="row" style="gap:.4rem">
+                  @if (c.status !== 'CONFIRMED') { <button (click)="confirmCommission(c)">{{ 'admin.confirmReceived' | t }}</button> }
+                  @if (c.status === 'PROOF_UPLOADED') { <button class="secondary" style="color:var(--bad)" (click)="askReject(c)">{{ 'admin.rejectProof' | t }}</button> }
+                </div>
+              </td>
             </tr>
           }
         </tbody></table></div>
@@ -66,6 +72,23 @@ import { Toast } from '../../shared/shared';
           }
         </tbody></table></div>
       }
+
+      <dialog #rejectDlg>
+        <form class="stack" (ngSubmit)="rejectCommission()">
+          <div>
+            <h2>{{ 'admin.rejectProofTitle' | t }}</h2>
+            @if (rejecting(); as c) { <p class="muted small" style="margin:0">{{ 'admin.rejectProofIntro' | t: { amount: i18n.money(c.amount) } }}</p> }
+          </div>
+          <label>{{ 'admin.rejectReason' | t }}
+            <textarea name="reason" [(ngModel)]="rejectReason" maxlength="500" rows="3" required [placeholder]="'admin.rejectProofPlaceholder' | t"></textarea>
+            <span class="muted small" style="font-weight:400">{{ 'admin.rejectProofHint' | t }}</span>
+          </label>
+          <div class="row">
+            <button type="submit" class="danger" [disabled]="!rejectReason.trim()">{{ 'admin.rejectProof' | t }}</button>
+            <button type="button" class="secondary" (click)="rejectDlg.close()">{{ 'common.cancel' | t }}</button>
+          </div>
+        </form>
+      </dialog>
     </main>`,
 })
 export class AdminPaymentsComponent implements OnInit {
@@ -82,7 +105,10 @@ export class AdminPaymentsComponent implements OnInit {
   tab = signal<'toConfirm' | 'payouts' | 'commissions' | 'all'>('toConfirm');
   payments = signal<Payment[]>([]);
   commissions = signal<Commission[]>([]);
-  commissionStatuses: CommissionStatus[] = ['PROOF_UPLOADED', 'PENDING', 'CONFIRMED'];
+  commissionStatuses: CommissionStatus[] = ['PROOF_UPLOADED', 'PENDING', 'PROOF_REJECTED', 'CONFIRMED'];
+  @ViewChild('rejectDlg') rejectDlg!: ElementRef<HTMLDialogElement>;
+  rejecting = signal<Commission | null>(null);
+  rejectReason = '';
   commissionStatus: CommissionStatus = 'PROOF_UPLOADED';
   refs: Record<number, string> = {};
 
@@ -110,6 +136,23 @@ export class AdminPaymentsComponent implements OnInit {
   confirmCommission(c: Commission) {
     if (!confirm(this.i18n.t('admin.confirmPaymentQ', { amount: c.amount }))) return;
     this.api.adminConfirmCommission(c.id).subscribe({ next: () => { this.toast.ok('✓'); this.load(); }, error: e => this.toast.err(this.i18n.error(e)) });
+  }
+
+  askReject(c: Commission) {
+    this.rejecting.set(c);
+    this.rejectReason = '';
+    this.rejectDlg.nativeElement.showModal();
+  }
+
+  /** The referrer is told why and can't post new jobs until they upload a new proof. */
+  rejectCommission() {
+    const c = this.rejecting();
+    const reason = this.rejectReason.trim();
+    if (!c || !reason) return;
+    this.api.adminRejectCommission(c.id, reason).subscribe({
+      next: () => { this.rejectDlg.nativeElement.close(); this.toast.ok(this.i18n.t('admin.proofRejected')); this.load(); },
+      error: e => this.toast.err(this.i18n.error(e)),
+    });
   }
 
   open(fileId: number) {

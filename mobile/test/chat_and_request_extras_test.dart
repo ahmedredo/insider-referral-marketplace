@@ -4,7 +4,8 @@ import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/files.dart';
 import 'package:insider_referral/core/realtime.dart';
-import 'package:insider_referral/features/chat/chat_inbox_screen.dart';
+import 'package:insider_referral/features/chat/chat_screen.dart';
+import 'package:insider_referral/features/chat/job_chats.dart';
 import 'package:insider_referral/features/opportunities/opportunity_providers.dart';
 
 import 'support/app_harness.dart';
@@ -53,6 +54,10 @@ class _Backend {
   final calls = <String>[];
   final bodies = <String, Object?>{};
   final uploads = <String?>[];
+  final chatSides = <String?>[];
+
+  /// The request opens as one where I'm the referrer (the other mode).
+  bool otherSide = false;
   late List<Map<String, Object?>> chat = [_msg(1, mine: false, body: 'Hi, send me your CV'), _msg(2, mine: true, body: 'Sent!')];
   final proofs = <Map<String, Object?>>[
     {'id': 1, 'type': 'REFERRAL', 'uploadedByRole': 'REFERRER', 'mine': false, 'fileId': 40, 'createdAt': '2026-11-02T10:00:00Z'},
@@ -62,6 +67,7 @@ class _Backend {
     withRefresh((o) async {
       final p = o.path.replaceFirst('/api/v1', '');
       calls.add('${o.method} $p');
+      if (p.startsWith('/chats')) chatSides.add(o.queryParameters['as'] as String?);
       bodies['${o.method} $p'] = o.data;
       if (p == '/chats') {
         return (
@@ -80,7 +86,7 @@ class _Backend {
         final action = m[2] ?? '';
         switch ((o.method, action)) {
           case ('GET', ''):
-            return (200, _req(id, statuses[id]!));
+            return (200, {..._req(id, statuses[id]!), if (otherSide) 'viewerSide': 'REFERRER'});
           case ('GET', '/history'):
             return (200, [{'toStatus': statuses[id], 'actorType': 'REFERRER', 'createdAt': '2026-11-01T10:00:00Z'}]);
           case ('GET', '/chat'):
@@ -159,23 +165,33 @@ void main() {
     expect(parseStompFrame('\n'), isNull, reason: 'heart-beats are skipped');
   });
 
-  testWidgets('inbox: unread count on Requests, conversation list, opens the chat', (tester) async {
+  testWidgets("chats live in the jobs: only this mode's chats, unread on the request card, no Messages page", (tester) async {
     final b = _Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     await tester.tap(find.text(en.t('m.nav.requests')));
     await tester.pumpAndSettle();
 
-    expect(find.descendant(of: find.byType(ChatInboxButton), matching: find.text('2')), findsOneWidget);
-    await tester.tap(find.byType(ChatInboxButton));
-    await tester.pumpAndSettle();
-    expect(_top(c), '/chats');
-    expect(find.text('Quiet Owl'), findsOneWidget, reason: 'the other person first');
-    expect(find.textContaining('Backend 5'), findsOneWidget);
-    expect(find.text('${en.t('chat.you')}: Sent!'), findsOneWidget, reason: 'last message preview');
+    expect(b.chatSides, isNotEmpty);
+    expect(b.chatSides.toSet(), {'CANDIDATE'}, reason: 'job-hunting mode loads only the job seeker chats');
+    expect(find.byIcon(Icons.forum_outlined), findsNothing, reason: 'no Messages button any more');
+    final chip = find.byType(RequestChatChip);
+    expect(find.descendant(of: chip, matching: find.text('2')), findsOneWidget, reason: 'unread count on the request card');
 
-    await tester.tap(find.textContaining('Backend 5'));
+    // old links to the inbox land on the Requests tab
+    c.read(routerProvider).go('/chats');
     await tester.pumpAndSettle();
-    expect(_top(c), '/requests/5/chat');
+    expect(_top(c), '/requests');
+  });
+
+  testWidgets('a chat from the other mode asks to switch instead of opening', (tester) async {
+    final b = _Backend();
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
+    b.otherSide = true;
+    c.read(routerProvider).push('/requests/5/chat');
+    await tester.pumpAndSettle();
+    expect(find.byType(OtherSideChat), findsOneWidget);
+    expect(find.text(en.t('m.mode.switchTo.referring')), findsOneWidget);
+    expect(find.byTooltip(en.t('chat.send')), findsNothing);
   });
 
   testWidgets('chat: the job seeker can only read until the referrer writes first; their message unlocks the box', (tester) async {

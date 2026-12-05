@@ -150,8 +150,12 @@ export class Api {
   markChatRead(requestId: number, lastMessageId?: number) {
     return this.http.post<ReadReceipt>(`${B}/requests/${requestId}/chat/read`, { lastMessageId });
   }
-  chats() { return this.http.get<ChatSummary[]>(`${B}/chats`); }
-  chatUnread() { return this.http.get<{ count: number }>(`${B}/chats/unread-count`); }
+  /** Conversations on one side only (`as`): a referrer's chats never mix with the ones they have as a job seeker. */
+  /** The main job fields I work in (codes); the jobs list starts filtered to them. */
+  myCategories() { return this.http.get<{ categories: string[] }>(`${B}/me/categories`); }
+  saveMyCategories(categories: string[]) { return this.http.put<{ categories: string[] }>(`${B}/me/categories`, { categories }); }
+  chats(as?: Role) { return this.http.get<ChatSummary[]>(`${B}/chats`, { params: params({ as }) }); }
+  chatUnread(as?: Role) { return this.http.get<{ count: number }>(`${B}/chats/unread-count`, { params: params({ as }) }); }
   sendChat(requestId: number, body?: string, attachmentFileId?: number) {
     return this.http.post<ChatMessage>(`${B}/requests/${requestId}/chat`, { body, attachmentFileId });
   }
@@ -181,6 +185,7 @@ export class Api {
   adminPayout(id: number, reference: string) { return this.http.post<Payment>(`${B}/admin/payments/${id}/payout`, { reference }); }
   adminCommissions(status: CommissionStatus) { return this.http.get<Commission[]>(`${B}/admin/commissions`, { params: params({ status }) }); }
   adminConfirmCommission(id: number) { return this.http.post<Commission>(`${B}/admin/commissions/${id}/confirm`, {}); }
+  adminRejectCommission(id: number, reason: string) { return this.http.post<Commission>(`${B}/admin/commissions/${id}/reject`, { reason }); }
   adminReports(status: ReportStatus) { return this.http.get<Report[]>(`${B}/admin/reports`, { params: params({ status }) }); }
   adminReportCase(id: number) { return this.http.get<ReportCase>(`${B}/admin/reports/${id}`); }
   adminResolveReport(id: number, action: ReportAction, resolution?: string) {

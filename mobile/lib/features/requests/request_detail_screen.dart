@@ -221,7 +221,7 @@ class _DetailState extends ConsumerState<_Detail> {
   /// The step that is open now: whose turn it is, one friendly line, and the buttons for it.
   _Now _now(I18n t, Payment? pay, String other) {
     final side = _isReferrer ? 'r' : 'c';
-    final args = <String, Object?>{'name': other, 'amount': t.money(r.price), 't': t.date(r.interviewConfirmDeadline)};
+    final args = <String, Object?>{'name': other, 'amount': t.money(r.price)};
     String say(String key) => t.t('m.j.now.$side.$key', args);
     final mine = _isReferrer ? Turn.me : Turn.them;
     final theirs = _isReferrer ? Turn.them : Turn.me;
@@ -267,7 +267,7 @@ class _DetailState extends ConsumerState<_Detail> {
         return _Now(Turn.me, say('REFERRED'), [
           BusyButton(label: t.t('m.j.btn.gotInterview'), busy: _busy, onPressed: () => _interviewThen(t, args, (api) => api.markInterview(r.id))),
         ]);
-      case RequestStatus.interviewScheduled when r.interviewConfirmDeadline != null:
+      case RequestStatus.interviewScheduled when r.awaitingInterviewConfirm:
         // the referrer reported it: the job seeker says yes (and pays) or that it didn't happen
         return _Now(theirs, say('CONFIRM'), [
           if (!_isReferrer) ...[
@@ -327,7 +327,7 @@ class _DetailState extends ConsumerState<_Detail> {
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     final history = ref.watch(historyProvider(r.id)).valueOrNull ?? const <HistoryEntry>[];
-    final pay = paymentStage.contains(r.status) && r.interviewConfirmDeadline == null
+    final pay = paymentStage.contains(r.status) && !r.awaitingInterviewConfirm
         ? ref.watch(paymentProvider(r.id)).valueOrNull
         : null;
     final other = _isReferrer
@@ -433,7 +433,7 @@ Journey journeyOf(RequestView r, List<HistoryEntry> history) {
   final s = r.status;
   if (s.isActive || s == RequestStatus.completed) {
     // an interview the job seeker still has to confirm (or that is disputed) keeps the interview step open
-    final waiting = s == RequestStatus.interviewScheduled && (r.interviewConfirmDeadline != null || r.disputed);
+    final waiting = s == RequestStatus.interviewScheduled && (r.awaitingInterviewConfirm || r.disputed);
     return Journey(waiting ? 4 : stepsDone(s));
   }
   // ended early: as far as it got, then the end in place of the next step

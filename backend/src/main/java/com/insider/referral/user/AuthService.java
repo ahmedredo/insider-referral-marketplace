@@ -272,11 +272,14 @@ public class AuthService {
             p.setFullName(fullName.trim());
             p.setPointsBalance(settings.getInt(SettingKey.DAILY_POINTS));
             p.setPointsResetAt(now);
+            // one real photo per person: a side added later starts with the photo the other side already has
+            referrers.findById(userId).ifPresent(r -> p.setPhotoFileId(r.getPhotoFileId()));
             candidates.save(p);
         } else {
             ReferrerProfile p = new ReferrerProfile();
             p.setUserId(userId);
             p.setFullName(fullName.trim());
+            candidates.findById(userId).ifPresent(c -> p.setPhotoFileId(c.getPhotoFileId()));
             referrers.save(p);
         }
     }

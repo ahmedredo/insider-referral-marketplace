@@ -134,7 +134,8 @@ public class AdminController {
         }
         var paidStatuses = EnumSet.of(Payment.Status.CONFIRMED, Payment.Status.PAYOUT_SENT);
         BigDecimal revenue = payments.sumPlatformCommission(paidStatuses).add(commissions.sumAmount(CommissionDue.Status.CONFIRMED));
-        BigDecimal outstanding = commissions.sumAmount(CommissionDue.Status.PENDING).add(commissions.sumAmount(CommissionDue.Status.PROOF_UPLOADED));
+        BigDecimal outstanding = commissions.sumAmount(CommissionDue.Status.PENDING).add(commissions.sumAmount(CommissionDue.Status.PROOF_UPLOADED))
+                .add(commissions.sumAmount(CommissionDue.Status.PROOF_REJECTED));
         return new Stats(byRole, toMap(opportunities.countByStatus()), toMap(requests.countByStatus()),
                 payments.sumAmount(paidStatuses), revenue, outstanding, reports.countByStatus(Report.Status.OPEN),
                 verifications.countByStatus(VerificationRequest.Status.PENDING));

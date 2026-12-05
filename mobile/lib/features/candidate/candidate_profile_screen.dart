@@ -12,8 +12,8 @@ import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/categories.dart';
 import '../common/mode_switch.dart';
-import '../common/referring_card.dart';
 import '../common/settings_screen.dart' show AccountActionsCard;
 import '../common/sheets.dart';
 import '../common/taxonomy_pickers.dart';
@@ -21,6 +21,7 @@ import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
 import '../common/brand.dart';
 import 'cv_links.dart';
+import '../referrer/referrer_providers.dart';
 
 /// Interests (saved on every change, optimistically).
 class InterestsController extends AutoDisposeAsyncNotifier<List<Interest>> {
@@ -72,11 +73,12 @@ class CandidateProfileScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsetsDirectional.all(16),
             children: [
-              const ModeCard(),
-              const SizedBox(height: 12),
+              // who you are first, then which side of the app you're on
               _NameCard(p),
               const SizedBox(height: 12),
-              const ReferringCard(),
+              const ModeCard(),
+              const SizedBox(height: 12),
+              const MyCategoriesCard(),
               const SizedBox(height: 12),
               CvLinksCard(p.cvs),
               const SizedBox(height: 12),
@@ -130,7 +132,10 @@ class _NameCardState extends ConsumerState<_NameCard> {
       final f = await uploadPhoto(api, file);
       await api.updateCandidateProfile(photoFileId: f.id);
       hapticSuccess();
-      ref.invalidate(candidateProfileProvider);
+      // one photo for both sides: the referrer profile shows it too
+      ref
+        ..invalidate(candidateProfileProvider)
+        ..invalidate(referrerProfileProvider);
       if (mounted) showToast(context, t.t('ref.photoSaved'));
     } catch (e) {
       if (mounted) showToast(context, t.error(e));

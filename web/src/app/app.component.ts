@@ -49,6 +49,10 @@ import { Realtime } from './core/realtime.service';
       background: var(--bad); color: #fff; font-size: .68rem; font-weight: 700; display: grid; place-items: center;
       box-shadow: 0 0 0 2px var(--surface);
     }
+    .pill {
+      display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: .35rem;
+      border-radius: 999px; background: var(--brand); color: var(--brand-ink); font-size: .68rem; font-weight: 700; vertical-align: 1px;
+    }
     .account { position: relative; }
     .me {
       width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; margin-inline-start: .25rem;
@@ -105,12 +109,6 @@ import { Realtime } from './core/realtime.service';
         </nav>
 
         <div class="tools">
-          @if (auth.loggedIn() && auth.role() !== 'ADMIN') {
-            <a class="iconbtn" routerLink="/chats" routerLinkActive="active" [attr.aria-label]="'nav.chats' | t" [title]="'nav.chats' | t">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>
-              @if (chatUnread() > 0) { <span class="count">{{ chatUnread() > 99 ? '99+' : chatUnread() }}</span> }
-            </a>
-          }
           @if (auth.loggedIn()) {
             <!-- everyone, admins too: they hear about accounts, checks, reports and payments waiting -->
             <a class="iconbtn" routerLink="/notifications" routerLinkActive="active" [attr.aria-label]="'nav.notifications' | t" [title]="'nav.notifications' | t">
@@ -187,10 +185,14 @@ import { Realtime } from './core/realtime.service';
         <!-- every role the account holds, side by side: nothing to switch -->
         <a routerLink="/opportunities" routerLinkActive="active">{{ 'nav.opportunities' | t }}</a>
         @if (auth.holds('CANDIDATE')) {
-          <a routerLink="/candidate/requests" routerLinkActive="active">{{ 'nav.myRequests' | t }}</a>
+          <!-- chats live in each request: unread messages as a job seeker show here -->
+          <a routerLink="/candidate/requests" routerLinkActive="active">{{ 'nav.myRequests' | t }}
+            @if (candidateChats() > 0) { <span class="pill" [title]="'inbox.unread' | t: { n: candidateChats() }">{{ candidateChats() > 99 ? '99+' : candidateChats() }}</span> }</a>
         }
         @if (auth.holds('REFERRER')) {
-          <a routerLink="/referrer/requests" routerLinkActive="active">{{ 'nav.incoming' | t }}</a>
+          <!-- …and unread messages as a referrer here -->
+          <a routerLink="/referrer/requests" routerLinkActive="active">{{ 'nav.incoming' | t }}
+            @if (referrerChats() > 0) { <span class="pill" [title]="'inbox.unread' | t: { n: referrerChats() }">{{ referrerChats() > 99 ? '99+' : referrerChats() }}</span> }</a>
           <a routerLink="/referrer/offers" routerLinkActive="active">{{ 'nav.myOffers' | t }}</a>
           <a routerLink="/referrer/post" routerLinkActive="active">{{ 'nav.post' | t }}</a>
           <a routerLink="/referrer/commissions" routerLinkActive="active">{{ 'nav.commissions' | t }}</a>
@@ -217,8 +219,9 @@ export class AppComponent {
   private realtime = inject(Realtime);
   private destroyRef = inject(DestroyRef);
   unread = signal(0);
-  /** Unread chat messages across the user's sides. */
-  chatUnread = signal(0);
+  /** Unread chat messages, per side: each side keeps its own chats. */
+  candidateChats = signal(0);
+  referrerChats = signal(0);
   menuOpen = signal(false);
   accountOpen = signal(false);
 
@@ -247,9 +250,11 @@ export class AppComponent {
     );
     refresh$.pipe(switchMap(() => this.api.unreadCount())).subscribe({ next: r => this.unread.set(r.count), error: () => {} });
     // admins have no chats of their own
-    refresh$.pipe(filter(() => this.auth.user()?.role !== 'ADMIN'), switchMap(() => this.api.chatUnread()))
-      .subscribe({ next: r => this.chatUnread.set(r.count), error: () => {} });
-    effect(() => { if (!this.auth.loggedIn()) { this.unread.set(0); this.chatUnread.set(0); } });
+    refresh$.pipe(filter(() => this.auth.holds('CANDIDATE')), switchMap(() => this.api.chatUnread('CANDIDATE')))
+      .subscribe({ next: r => this.candidateChats.set(r.count), error: () => {} });
+    refresh$.pipe(filter(() => this.auth.holds('REFERRER')), switchMap(() => this.api.chatUnread('REFERRER')))
+      .subscribe({ next: r => this.referrerChats.set(r.count), error: () => {} });
+    effect(() => { if (!this.auth.loggedIn()) { this.unread.set(0); this.candidateChats.set(0); this.referrerChats.set(0); } });
     // menus close when you go somewhere
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => { this.menuOpen.set(false); this.accountOpen.set(false); });

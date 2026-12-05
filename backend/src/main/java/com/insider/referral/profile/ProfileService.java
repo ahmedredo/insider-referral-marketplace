@@ -73,6 +73,8 @@ public class ProfileService {
         if (body.photoFileId() != null) {
             files.requireOwned(body.photoFileId(), userId, StoredFile.Purpose.PHOTO);
             p.setPhotoFileId(body.photoFileId());
+            // one real photo per person: it is also the photo shown when they refer (unless they appear anonymously)
+            referrers.findById(userId).ifPresent(r -> r.setPhotoFileId(body.photoFileId()));
         }
         return candidate(userId);
     }
@@ -206,6 +208,8 @@ public class ProfileService {
         if (body.photoFileId() != null) {
             files.requireOwned(body.photoFileId(), userId, StoredFile.Purpose.PHOTO);
             p.setPhotoFileId(body.photoFileId());
+            // the same real photo on the job-seeker side
+            candidates.findById(userId).ifPresent(c -> c.setPhotoFileId(body.photoFileId()));
         }
         if (body.nickname() != null) p.setNickname(cleanNickname(body.nickname(), userId));
         if (body.nickPhotoFileId() != null) {
@@ -217,10 +221,15 @@ public class ProfileService {
         if (p.getDisplayMode() == ReferrerProfile.DisplayMode.ANONYMOUS && p.getNickname() == null) {
             throw ApiException.badRequest("NICKNAME_REQUIRED", "Pick a nickname to appear anonymously");
         }
+        // Payout details are checked only when this save is about payout: a new photo, name or privacy choice must
+        // not fail because the InstaPay details aren't filled in yet.
+        boolean payoutTouched = (body.payoutMode() != null && body.payoutMode() != p.getPayoutMode())
+                || body.instapayNumber() != null || body.instapayName() != null;
         if (body.instapayNumber() != null) p.setInstapayNumber(body.instapayNumber());
         if (body.instapayName() != null) p.setInstapayName(InstapayName.normalize(body.instapayName()));
         // Payout mode change applies to future requests only: it is locked per request at ACCEPTED.
         if (body.payoutMode() != null) p.setPayoutMode(body.payoutMode());
+        if (!payoutTouched) return referrer(userId);
         if (p.getPayoutMode() == ReferrerProfile.PayoutMode.DIRECT && (p.getInstapayNumber() == null || p.getInstapayNumber().isBlank())) {
             throw ApiException.badRequest("INSTAPAY_REQUIRED", "Direct payout needs an InstaPay number");
         }
