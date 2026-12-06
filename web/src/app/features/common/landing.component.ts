@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { SITE_LINKS } from '../../core/site-links';
 import { LogoComponent } from '../../shared/logo.component';
@@ -14,7 +15,7 @@ type Store = 'play' | 'apple';
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [TranslatePipe, NgTemplateOutlet, LogoComponent],
+  imports: [TranslatePipe, NgTemplateOutlet, LogoComponent, RouterLink],
   styles: [`
     :host { display: block; }
     .wrap { max-width: 1120px; margin-inline: auto; padding: 1.25rem 1rem 0; }
@@ -156,6 +157,8 @@ type Store = 'play' | 'apple';
           <a [href]="links.googlePlay" target="_blank" rel="noopener">Google Play</a>
           <a [href]="links.appStore" target="_blank" rel="noopener">App Store</a>
           @if (links.linkedin) { <a [href]="links.linkedin" target="_blank" rel="noopener">LinkedIn</a> }
+          <a routerLink="/privacy">{{ 'legal.privacy' | t }}</a>
+          <a routerLink="/terms">{{ 'legal.terms' | t }}</a>
         </nav>
       </div>
     </footer>
