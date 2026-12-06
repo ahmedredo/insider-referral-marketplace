@@ -332,5 +332,11 @@
  "m.chats.seekerText": "Your chats with referrers about your applications.",
  "m.chats.none": "No chats yet. They start when a referrer writes to you about a request.",
  "m.chats.noneReferrer": "No chats yet. Open a request on one of your posts to write to the job seeker.",
- "m.chats.active": "{n} active chats"
+ "m.req.chatNew": "{n} new",
+ "m.req.chat": "Chat",
+ "m.req.message": "Message",
+ "m.req.step.sent": "Sent",
+ "m.req.step.accepted": "Accepted",
+ "m.req.step.referred": "Referred",
+ "m.req.step.interview": "Interview"
 }

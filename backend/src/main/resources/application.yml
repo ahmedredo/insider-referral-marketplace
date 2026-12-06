@@ -47,6 +47,9 @@ app:
     password: ${ADMIN_PASSWORD:}
     # Google emails that sign in as admins (comma-separated); more can be added from the admin panel
     emails: ${ADMIN_EMAILS:}
+    # The key in the private admin sign-in address (/{key} on the website). When set, admins can sign in only
+    # there; the public sign-in page treats them like unknown accounts. Keep it long and secret.
+    entry-key: ${ADMIN_ENTRY_KEY:}
   cors:
     origins: ${CORS_ORIGINS:http://localhost:4200}
   s3:

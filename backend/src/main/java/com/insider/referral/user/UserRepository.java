@@ -44,6 +44,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
            """)
     Page<User> search(String q, Role role, boolean both, User.Status status, User.Approval approval, Pageable page);
 
+    /** New job seeker / referrer accounts waiting for an admin's review. */
+    long countByApprovalStatusAndRoleNot(User.Approval approvalStatus, Role role);
+
     /** Rows of (role, status, count); a user holding both roles is counted under each. */
     @Query("""
            select 'CANDIDATE', u.status, count(u) from User u

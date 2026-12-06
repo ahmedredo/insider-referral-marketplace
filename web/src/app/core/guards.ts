@@ -5,7 +5,7 @@ import { AuthService } from './auth.service';
 
 export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return auth.loggedIn() ? true : inject(Router).parseUrl('/login');
+  return auth.loggedIn() ? true : inject(Router).parseUrl('/');
 };
 
 export const guestGuard: CanActivateFn = () => {
@@ -19,7 +19,7 @@ export function roleGuard(role: Role): CanActivateFn {
     const auth = inject(AuthService);
     const router = inject(Router);
     const me = auth.user();
-    if (!me) return router.parseUrl('/login');
+    if (!me) return router.parseUrl('/');
     return auth.holds(role, me) ? true : router.parseUrl(auth.homeFor(me));
   };
 }

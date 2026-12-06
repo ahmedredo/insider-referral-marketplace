@@ -28,6 +28,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByStatus(Payment.Status status);
 
+    long countByStatusAndMode(Payment.Status status, PayoutMode mode);
+
     @Query("""
            select p from Payment p
            where (:status is null or p.status = :status) and (:mode is null or p.mode = :mode)

@@ -209,6 +209,8 @@ export interface AdminUser {
 export interface AdminStats {
   users: Record<string, Record<string, number>>; opportunities: Record<string, number>; requests: Record<string, number>;
   gmv: number; revenueCollected: number; commissionOutstanding: number; openReports: number; pendingVerifications: number;
+  /** the to-do list: each is a queue on one admin page */
+  accountsToReview: number; paymentsToConfirm: number; payoutsToSend: number; proofsToCheck: number;
 }
 
 /** A pending "add admin": the email becomes an admin on its next Google sign-in. */

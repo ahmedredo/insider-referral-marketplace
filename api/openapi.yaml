@@ -80,6 +80,44 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/admin/entry:
+    post:
+      tags: [auth]
+      operationId: adminEntry
+      security: []
+      description: >
+        The private admin sign-in page checks its key (from the page address) before showing anything. 204 when
+        the key matches the server's ADMIN_ENTRY_KEY; otherwise 404, like a page that doesn't exist. Rate limited.
+        When ADMIN_ENTRY_KEY is set, admins sign in only through /auth/admin/google and /auth/admin/login, and the
+        public /auth/login and /auth/google answer admin accounts with 401 BAD_CREDENTIALS.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [key], properties: { key: { type: string } } } } } }
+      responses:
+        '204': { description: The key is right }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/admin/google:
+    post:
+      tags: [auth]
+      operationId: adminGoogleSignIn
+      security: []
+      description: Admin sign-in with Google on the private admin page. Only admin accounts / admin emails get in (401 otherwise).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [key, idToken], properties: { key: { type: string }, idToken: { type: string } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/auth/admin/login:
+    post:
+      tags: [auth]
+      operationId: adminLogin
+      security: []
+      description: The emergency username + password admin, on the private admin page. Only admin accounts get in (401 otherwise).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [key, username, password], properties: { key: { type: string }, username: { type: string }, password: { type: string } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /api/v1/auth/google/config:
     get:
       tags: [auth]
@@ -1640,3 +1678,7 @@ components:
         commissionOutstanding: { type: number }
         openReports: { type: integer, format: int64 }
         pendingVerifications: { type: integer, format: int64 }
+        accountsToReview: { type: integer, format: int64, description: New job seeker / referrer accounts waiting for review }
+        paymentsToConfirm: { type: integer, format: int64, description: Via-platform payments the job seeker marked as sent }
+        payoutsToSend: { type: integer, format: int64, description: Confirmed via-platform payments whose referrer share isn't sent yet }
+        proofsToCheck: { type: integer, format: int64, description: Commission proofs waiting for a check }

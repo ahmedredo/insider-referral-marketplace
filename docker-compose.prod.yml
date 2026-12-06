@@ -30,6 +30,7 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:?set ADMIN_USERNAME}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_ENTRY_KEY: ${ADMIN_ENTRY_KEY:?set ADMIN_ENTRY_KEY (the private admin sign-in address)}
       CORS_ORIGINS: https://${DOMAIN}
       WEB_BASE_URL: https://${DOMAIN}
       COOKIE_SECURE: "true"

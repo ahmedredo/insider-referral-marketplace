@@ -14,7 +14,7 @@ const sameAsPassword = (g: AbstractControl): ValidationErrors | null =>
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [ReactiveFormsModule, TranslatePipe],
   template: `
     <main class="container narrow">
       <form class="card stack" [formGroup]="form" (ngSubmit)="submit()">
@@ -28,7 +28,6 @@ const sameAsPassword = (g: AbstractControl): ValidationErrors | null =>
           <label>{{ 'auth.email' | t }} <input type="email" formControlName="email" autocomplete="email" dir="ltr"></label>
           <button type="submit" [disabled]="busy()">{{ 'pw.sendLink' | t }}</button>
         }
-        <p class="muted small"><a routerLink="/login">← {{ 'pw.backToLogin' | t }}</a></p>
       </form>
     </main>`,
 })
@@ -105,7 +104,7 @@ export class ResetPasswordComponent {
         // every session was ended on the server: sign this browser out too and log in fresh
         if (this.auth.loggedIn()) this.auth.logout(false);
         this.toast.ok(this.i18n.t('pw.resetDone'));
-        this.router.navigateByUrl('/login');
+        this.router.navigateByUrl('/');
       },
       error: e => {
         this.busy.set(false);
@@ -130,13 +129,13 @@ export class ResetPasswordComponent {
             <span style="font-size:2rem" aria-hidden="true">✅</span>
             <h1>{{ 'verifyEmail.doneTitle' | t }}</h1>
             <p class="muted">{{ 'verifyEmail.doneText' | t }}</p>
-            <a class="btn" [routerLink]="auth.loggedIn() ? auth.homeFor() : '/login'">{{ 'verifyEmail.continue' | t }}</a>
+            <a class="btn" [routerLink]="auth.homeFor()">{{ 'verifyEmail.continue' | t }}</a>
           }
           @case ('failed') {
             <span style="font-size:2rem" aria-hidden="true">⚠️</span>
             <h1>{{ 'verifyEmail.failedTitle' | t }}</h1>
             <p class="muted">{{ 'verifyEmail.failedText' | t }}</p>
-            <a class="btn secondary" [routerLink]="auth.loggedIn() ? auth.homeFor() : '/login'">{{ 'verifyEmail.continue' | t }}</a>
+            <a class="btn secondary" [routerLink]="auth.homeFor()">{{ 'verifyEmail.continue' | t }}</a>
           }
         }
       </div>
