@@ -13,6 +13,7 @@ import '../../core/config.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../referrer/referrer_providers.dart';
+import 'legal_links.dart';
 import 'sheets.dart' show showToast, showToastIn;
 
 /// Settings as a few calm groups: who you are, how job seekers see you (referrers), your account and
@@ -114,6 +115,11 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          ]),
+          // the stores require the privacy policy to be reachable inside the app
+          group(null, [
+            row(Icons.privacy_tip_outlined, t.t('legal.privacy'), onTap: () => openLegal(LegalPage.privacy)),
+            row(Icons.description_outlined, t.t('legal.terms'), onTap: () => openLegal(LegalPage.terms)),
           ]),
           // our LinkedIn page, once it exists (AppConfig.linkedinPageUrl)
           if (AppConfig.linkedinPageUrl.isNotEmpty)

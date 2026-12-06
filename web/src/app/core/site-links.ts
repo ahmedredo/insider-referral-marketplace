@@ -9,4 +9,10 @@ export const SITE_LINKS = {
   appStore: 'https://apps.apple.com/us/search?term=ProLink',
   /** The company page on LinkedIn, e.g. https://www.linkedin.com/company/your-page */
   linkedin: '',
+  /**
+   * Who runs ProLink and how to reach them, shown in the privacy policy and terms. TODO before release: the
+   * registered company name and a real support email (a blank email shows a visible placeholder).
+   */
+  operator: 'ProLink',
+  supportEmail: '',
 };

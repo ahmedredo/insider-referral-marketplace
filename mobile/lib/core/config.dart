@@ -15,6 +15,14 @@ class AppConfig {
 
   static String get wsUrl => wsUrlFor(apiBase);
 
+  /// The website (privacy policy and terms pages). In production it shares the API's address; for local tests pass
+  /// `--dart-define=WEBSITE_BASE=http://<LAN_IP>:4200`.
+  static const _websiteOverride = String.fromEnvironment('WEBSITE_BASE');
+  static String get websiteBase {
+    final base = _websiteOverride.isNotEmpty ? _websiteOverride : apiBase;
+    return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+  }
+
   /// iOS only: the iOS OAuth client id from Google Cloud Console (`--dart-define=GOOGLE_IOS_CLIENT_ID=...`).
   /// Its reversed form must also be set as GOOGLE_REVERSED_CLIENT_ID in ios/Flutter/Google.xcconfig (the sign-in
   /// callback URL). Empty = real Google sign-in is off on iOS (the dev server's simulated Google still works).

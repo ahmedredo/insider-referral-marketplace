@@ -13,6 +13,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/brand.dart';
+import '../common/legal_links.dart';
 import '../common/forms.dart';
 import '../common/widgets.dart';
 import '../common/company_picker.dart';
@@ -236,6 +237,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             selected: _as == Role.referrer,
             onTap: () => setState(() => _as = Role.referrer),
           ),
+          // in the scrolling part: the sticky bar must stay short on small phones and large text
+          const SizedBox(height: 20),
+          const LegalAgreeNote(),
         ],
       ),
       bottom: Column(

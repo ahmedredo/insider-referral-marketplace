@@ -1,5 +1,5 @@
 import { Component, DestroyRef, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet, ViewportScroller } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { debounceTime, filter, interval, merge, startWith, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -174,6 +174,8 @@ export class AppComponent {
   themeLabel = computed(() => 'theme.' + this.theme.mode());
 
   constructor() {
+    // links to a section (/privacy#delete-account) stop below the sticky header
+    inject(ViewportScroller).setOffset([0, 72]);
     // Job seekers and referrers use the app; the website only signs in admins. Anyone else still signed in
     // here (from before the website became the download page) is signed out and lands on the download page.
     effect(() => { if (this.auth.loggedIn() && !this.admin()) untracked(() => this.auth.logout()); });

@@ -10,6 +10,7 @@ import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/brand.dart';
+import '../common/legal_links.dart';
 import '../common/widgets.dart';
 import 'auth_fields.dart';
 
@@ -85,7 +86,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
             if (apple) ...[AppleButton(busy: _busy, onPressed: _apple), const SizedBox(height: 12)],
             GoogleButton(busy: _busy, onPressed: _google),
-            const SizedBox(height: 32),
+            const SizedBox(height: 14),
+            const LegalAgreeNote(),
+            const SizedBox(height: 24),
             TextButton(onPressed: () => context.go(Paths.register), child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}')),
           ],
         ),
