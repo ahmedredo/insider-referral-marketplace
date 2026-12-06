@@ -175,7 +175,7 @@ void main() {
     expect(b.chatSides.toSet(), {'CANDIDATE'}, reason: 'job-hunting mode loads only the job seeker chats');
     expect(find.byIcon(Icons.forum_outlined), findsNothing, reason: 'no Messages button any more');
     final chip = find.byType(RequestChatChip);
-    expect(find.descendant(of: chip, matching: find.text('2')), findsOneWidget, reason: 'unread count on the request card');
+    expect(find.descendant(of: chip, matching: find.text(en.t('m.req.chatNew', {'n': '2'}))), findsOneWidget, reason: 'unread count on the request card');
 
     // old links to the inbox land on the Requests tab
     c.read(routerProvider).go('/chats');

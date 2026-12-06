@@ -67,18 +67,23 @@ final chatForRequestProvider = Provider.autoDispose.family<ChatSummary?, int>((r
 /// The conversations on one of my posts (referring mode).
 final chatsForOfferProvider = Provider.autoDispose.family<List<ChatSummary>, int>((ref, offerId) {
   final list = ref.watch(chatsProvider).valueOrNull ?? const <ChatSummary>[];
-  return [for (final c in list) if (c.request.offerId == offerId) c];
+  return [
+    for (final c in list)
+      if (c.request.offerId == offerId) c,
+  ];
 });
 
 /// My conversations about one job (job-hunting mode): usually one, with the referrer I asked.
 final chatsForJobProvider = Provider.autoDispose.family<List<ChatSummary>, int>((ref, opportunityId) {
   final list = ref.watch(chatsProvider).valueOrNull ?? const <ChatSummary>[];
-  return [for (final c in list) if (c.request.opportunity.id == opportunityId) c];
+  return [
+    for (final c in list)
+      if (c.request.opportunity.id == opportunityId) c,
+  ];
 });
 
-String _otherName(ChatSummary c, I18n t) => c.side == ActorType.referrer
-    ? (c.request.candidate?.fullName ?? t.t('actor.CANDIDATE'))
-    : referrerLabel(c.request.referrer, t);
+String _otherName(ChatSummary c, I18n t) =>
+    c.side == ActorType.referrer ? (c.request.candidate?.fullName ?? t.t('actor.CANDIDATE')) : referrerLabel(c.request.referrer, t);
 
 int? _otherPhoto(ChatSummary c) => c.side == ActorType.referrer ? c.request.candidate?.photoFileId : c.request.referrer.photoFileId;
 
@@ -88,8 +93,27 @@ Widget _avatar(ChatSummary c, I18n t, double size) {
     fileId: _otherPhoto(c),
     size: size,
     label: name,
-    fallback: Text(name.isEmpty ? '?' : name.characters.first, style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * .36)),
+    fallback: Text(
+      name.isEmpty ? '?' : name.characters.first,
+      style: TextStyle(fontWeight: FontWeight.w700, fontSize: size * .36),
+    ),
   );
+}
+
+/// The last-message line of a chat: the text, and whether the job seeker is waiting for the referrer's first message.
+({String text, bool waiting}) _previewOf(ChatSummary c, I18n t) {
+  final asReferrer = c.side == ActorType.referrer;
+  final m = c.lastMessage;
+  final waiting = m == null && !asReferrer && !c.writable && chatWritable.contains(c.request.status);
+  final text = waiting
+      ? t.t('m.chat.waitingShort')
+      : m == null
+      ? t.t(asReferrer ? 'm.chat.sayHi' : 'inbox.noMessages')
+      : [
+          if (m.mine) '${t.t('chat.you')}:',
+          if (m.deleted) t.t('chat.deleted') else if (m.body != null) m.body! else '📎 ${t.t('chat.attachment')}',
+        ].join(' ');
+  return (text: text, waiting: waiting);
 }
 
 /// A round brand pill with an unread count.
@@ -132,24 +156,10 @@ class ConversationTile extends ConsumerWidget {
     final colors = context.colors;
     final r = c.request;
     final unread = c.unread > 0;
-    final asReferrer = c.side == ActorType.referrer;
     final other = _otherName(c, t);
     final m = c.lastMessage;
-    // the job seeker waits for the referrer's first message
-    final waiting = m == null && !asReferrer && !c.writable && chatWritable.contains(r.status);
-    final preview = waiting
-        ? t.t('m.chat.waitingShort')
-        : m == null
-        ? t.t(asReferrer ? 'm.chat.sayHi' : 'inbox.noMessages')
-        : [
-            if (m.mine) '${t.t('chat.you')}:',
-            if (m.deleted)
-              t.t('chat.deleted')
-            else if (m.body != null)
-              m.body!
-            else
-              '📎 ${t.t('chat.attachment')}',
-          ].join(' ');
+    final (:text, :waiting) = _previewOf(c, t);
+    final preview = text;
     final sub = showJob
         ? [r.opportunity.title, r.opportunity.companyName].where((s) => s.isNotEmpty).join(' · ')
         : t.t('status.${r.status.wire}');
@@ -191,7 +201,12 @@ class ConversationTile extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 1),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall?.copyWith(color: colors.muted)),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(color: colors.muted),
+                  ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
@@ -254,7 +269,10 @@ class _Faces extends ConsumerWidget {
             PositionedDirectional(
               start: i * step,
               child: Container(
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: context.colors.surface, width: 2)),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: context.colors.surface, width: 2),
+                ),
                 child: _avatar(shown[i], t, size - 4),
               ),
             ),
@@ -284,7 +302,9 @@ class OfferConversationsRow extends ConsumerWidget {
         children: [
           Icon(Icons.forum_outlined, size: 18, color: colors.muted),
           const SizedBox(width: 8),
-          Expanded(child: Text(t.t('m.jc.none'), style: theme.textTheme.bodySmall?.copyWith(color: colors.muted))),
+          Expanded(
+            child: Text(t.t('m.jc.none'), style: theme.textTheme.bodySmall?.copyWith(color: colors.muted)),
+          ),
         ],
       );
     }
@@ -367,7 +387,10 @@ class _OfferConversationsSheet extends ConsumerWidget {
             children: [
               Text(t.t('m.jc.title'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              Text([title, company].where((s) => s.isNotEmpty).join(' · '), style: theme.textTheme.bodySmall?.copyWith(color: colors.muted)),
+              Text(
+                [title, company].where((s) => s.isNotEmpty).join(' · '),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+              ),
             ],
           ),
         ),
@@ -376,7 +399,10 @@ class _OfferConversationsSheet extends ConsumerWidget {
           child: list.isEmpty
               ? ListView(
                   controller: scroll,
-                  children: [const SizedBox(height: 32), MessageView(icon: Icons.forum_outlined, text: t.t('m.jc.none'))],
+                  children: [
+                    const SizedBox(height: 32),
+                    MessageView(icon: Icons.forum_outlined, text: t.t('m.jc.none')),
+                  ],
                 )
               : ListView.separated(
                   controller: scroll,
@@ -425,7 +451,8 @@ class JobConversationsCard extends ConsumerWidget {
   }
 }
 
-/// A small chat chip for a request card: an unread count, or a quiet bubble when the chat is open.
+/// The chat button on a request card: filled with "N new" when there are unread messages, "Chat" once someone
+/// wrote, "Message" when the chat is open and empty and I may write first; nothing otherwise. Opens the chat.
 class RequestChatChip extends ConsumerWidget {
   const RequestChatChip({super.key, required this.requestId});
 
@@ -435,39 +462,48 @@ class RequestChatChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final c = ref.watch(chatForRequestProvider(requestId));
-    if (c == null || (c.lastMessage == null && c.unread == 0)) return const SizedBox.shrink();
+    if (c == null) return const SizedBox.shrink();
     final colors = context.colors;
     final unread = c.unread > 0;
-    return Semantics(
-      label: unread ? t.t('inbox.unread', {'n': c.unread}) : t.t('chat.title'),
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: unread ? colors.brand : colors.mutedSoft,
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.chat_bubble_rounded, size: 13, color: unread ? colors.brandInk : colors.muted),
-            if (unread) ...[
-              const SizedBox(width: 4),
+    final String label;
+    if (unread) {
+      label = t.t('m.req.chatNew', {'n': c.unread > 99 ? '99+' : t.number(c.unread)});
+    } else if (c.lastMessage != null) {
+      label = t.t('m.req.chat');
+    } else if (c.writable) {
+      label = t.t('m.req.message');
+    } else {
+      return const SizedBox.shrink();
+    }
+    final fg = unread ? colors.brandInk : colors.text;
+    return Material(
+      color: unread ? colors.brand : Colors.transparent,
+      shape: StadiumBorder(side: BorderSide(color: unread ? colors.brand : colors.lineStrong)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => context.push(Paths.requestChat(requestId)),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(unread ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded, size: 15, color: fg),
+              const SizedBox(width: 6),
               Text(
-                c.unread > 99 ? '99+' : '${c.unread}',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.brandInk, fontWeight: FontWeight.w700),
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: fg, fontWeight: unread ? FontWeight.w700 : FontWeight.w600),
               ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The chat icon in the top bar of "My posts" (referring) and "My applications" (job hunting): a badge with how
-/// many chats are going on, coloured when one has unread messages. Opens all of this mode's chats; each says who
-/// it's with and which job it's about, and opens the chat.
+/// The chat icon in the top bar of "My posts" (referring) and "My applications" (job hunting): a red badge with
+/// how many messages I haven't read yet, across all of this mode's chats. Opens all of them; each says who it's
+/// with and which job it's about, and opens the chat.
 class ChatsAction extends ConsumerWidget {
   const ChatsAction({super.key});
 
@@ -476,20 +512,20 @@ class ChatsAction extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final colors = context.colors;
     final list = ref.watch(chatsProvider).valueOrNull ?? const <ChatSummary>[];
-    final active = list.where((c) => chatWritable.contains(c.request.status)).length;
     final unread = list.fold<int>(0, (s, c) => s + c.unread);
     return IconButton(
       tooltip: t.t('m.chats.tooltip'),
       onPressed: () => showAllConversations(context),
       icon: Badge(
-        isLabelVisible: active > 0,
-        backgroundColor: unread > 0 ? colors.brand : colors.muted,
-        textColor: unread > 0 ? colors.brandInk : colors.surface,
-        label: Text(active > 99 ? '99+' : '$active'),
+        isLabelVisible: unread > 0,
+        backgroundColor: colors.bad,
+        textColor: Colors.white,
+        label: Text(unread > 99 ? '99+' : '$unread'),
         child: Icon(
           unread > 0 ? Icons.forum_rounded : Icons.forum_outlined,
+          color: unread > 0 ? colors.brand : null,
           semanticLabel: [
-            t.t('m.chats.active', {'n': t.number(active)}),
+            t.t('m.chats.tooltip'),
             if (unread > 0) t.t('inbox.unread', {'n': t.number(unread)}),
           ].join(', '),
         ),
@@ -530,23 +566,35 @@ class _AllConversationsSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
+          child: Row(
             children: [
-              Text(
-                t.t(referring ? 'm.chats.referrer' : 'm.chats.seeker'),
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: colors.brandSoft, borderRadius: AppRadius.md),
+                child: Icon(Icons.forum_outlined, color: colors.brand),
               ),
-              const SizedBox(height: 2),
-              Text(
-                t.t(referring ? 'm.chats.referrerText' : 'm.chats.seekerText'),
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.t(referring ? 'm.chats.referrer' : 'm.chats.seeker'),
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      t.t(referring ? 'm.chats.referrerText' : 'm.chats.seekerText'),
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        Divider(height: 1, color: colors.line),
         Expanded(
           child: async.isLoading && list.isEmpty
               ? const SkeletonList(count: 3, cardHeight: 64)
@@ -560,14 +608,134 @@ class _AllConversationsSheet extends ConsumerWidget {
                 )
               : ListView.separated(
                   controller: scroll,
-                  padding: const EdgeInsetsDirectional.only(bottom: 24),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 24),
                   itemCount: list.length,
-                  separatorBuilder: (_, _) => Divider(height: 1, indent: 76, color: colors.line),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   // the sheet closes so the chat opens on the page underneath
-                  itemBuilder: (_, i) => ConversationTile(list[i], onOpen: () => Navigator.of(context).pop()),
+                  itemBuilder: (_, i) => ChatCard(list[i], onOpen: () => Navigator.of(context).pop()),
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// One chat as a card in the "Your chats" list: the other person, the job, the last message and when, and an
+/// unread count. Unread chats get a brand stripe on the leading edge.
+class ChatCard extends ConsumerWidget {
+  const ChatCard(this.c, {super.key, this.onOpen});
+
+  final ChatSummary c;
+
+  /// Runs before the chat opens (e.g. closing the sheet the card is in).
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final colors = context.colors;
+    final unread = c.unread > 0;
+    final m = c.lastMessage;
+    final (:text, :waiting) = _previewOf(c, t);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          final router = GoRouter.of(context);
+          onOpen?.call();
+          router.push(Paths.requestChat(c.request.id));
+        },
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 4, color: unread ? colors.brand : Colors.transparent),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 14, 8, 14),
+                  child: Row(
+                    children: [
+                      _avatar(c, t, 52),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _otherName(c, t),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: unread ? FontWeight.w800 : FontWeight.w700),
+                                  ),
+                                ),
+                                if (m != null)
+                                  Text(
+                                    chatWhen(t, m.createdAt),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: unread ? colors.brand : colors.muted,
+                                      fontWeight: unread ? FontWeight.w700 : null,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Icon(Icons.work_outline_rounded, size: 15, color: colors.muted),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    c.request.opportunity.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium?.copyWith(color: colors.muted),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                if (waiting) ...[Icon(Icons.lock_clock_outlined, size: 15, color: colors.muted), const SizedBox(width: 4)],
+                                if (m != null && m.mine && !m.deleted) ...[
+                                  Icon(
+                                    m.seen ? Icons.done_all_rounded : Icons.done_rounded,
+                                    size: 15,
+                                    color: m.seen ? colors.brand : colors.muted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    text,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: unread ? colors.text : colors.muted,
+                                      fontWeight: unread ? FontWeight.w600 : null,
+                                      fontStyle: m == null ? FontStyle.italic : null,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (unread) ...[const SizedBox(width: 8), UnreadPill(c.unread)],
+                      Icon(Icons.chevron_right_rounded, color: colors.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

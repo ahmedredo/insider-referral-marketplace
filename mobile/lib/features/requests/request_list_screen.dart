@@ -6,6 +6,7 @@ import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
+import '../../core/theme/app_theme.dart';
 import '../chat/job_chats.dart';
 import '../common/widgets.dart';
 import 'request_providers.dart';
@@ -24,24 +25,56 @@ class _MyRequestsBodyState extends ConsumerState<MyRequestsBody> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final colors = context.colors;
+    final all = ref.watch(myRequestsProvider).valueOrNull;
+    String label(bool active, String key) {
+      if (all == null) return t.t(key);
+      final n = active ? all.where((r) => r.status.isActive).length : all.length;
+      return '${t.t(key)} · ${t.number(n)}';
+    }
+
     return Column(
       children: [
-        SizedBox(
-          height: 56,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
-            children: [
-              for (final (active, key) in [(true, 'req.filterActive'), (false, 'req.filterAll')])
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: ChoiceChip(
-                    label: Text(t.t(key)),
-                    selected: _activeOnly == active,
-                    onSelected: (_) => setState(() => _activeOnly = active),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
+          child: Container(
+            padding: const EdgeInsetsDirectional.all(4),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: colors.line),
+            ),
+            child: Row(
+              children: [
+                for (final (active, key) in [(true, 'req.filterActive'), (false, 'req.filterAll')])
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: _activeOnly == active,
+                      child: Material(
+                        color: _activeOnly == active ? colors.brandSoft : Colors.transparent,
+                        shape: const StadiumBorder(),
+                        child: InkWell(
+                          customBorder: const StadiumBorder(),
+                          onTap: () => setState(() => _activeOnly = active),
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.symmetric(vertical: 9),
+                            child: Text(
+                              label(active, key),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: _activeOnly == active ? colors.brand : colors.muted,
+                                fontWeight: _activeOnly == active ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         Expanded(child: _RequestList(activeOnly: _activeOnly)),
@@ -95,7 +128,27 @@ class _RequestList extends ConsumerWidget {
   }
 }
 
-/// One request row: title, company · other party · date (with a chat chip when there are messages), price and status.
+/// Where a request is on the way to an interview (1 sent … 4 interview), or null once it ended without one.
+int? requestStep(RequestStatus s) => switch (s) {
+  RequestStatus.requested || RequestStatus.underReview => 1,
+  RequestStatus.accepted => 2,
+  RequestStatus.referred => 3,
+  RequestStatus.interviewScheduled || RequestStatus.paid || RequestStatus.completed => 4,
+  _ => null,
+};
+
+const _stepKeys = ['m.req.step.sent', 'm.req.step.accepted', 'm.req.step.referred', 'm.req.step.interview'];
+
+/// Two letters for a company's badge: "Asset Technology Group" -> "AT", "E&" -> "E&".
+String companyInitials(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return '?';
+  if (words.length == 1) return words.first.characters.take(2).toString().toUpperCase();
+  return (words[0].characters.first + words[1].characters.first).toUpperCase();
+}
+
+/// One request: company badge, job title and company, status; a four-step progress bar; when it expires;
+/// then who it's with, the date and the price, and a chat button. A brand border when the chat has unread messages.
 class RequestCard extends ConsumerWidget {
   const RequestCard(this.r, {super.key});
 
@@ -105,11 +158,22 @@ class RequestCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
+    final colors = context.colors;
     final isReferrer = r.viewedAsReferrer;
     final other = isReferrer ? (r.candidate?.fullName ?? '') : referrerLabel(r.referrer, t);
+    final chat = ref.watch(chatForRequestProvider(r.id));
+    final unread = (chat?.unread ?? 0) > 0;
+    final step = requestStep(r.status);
+    final company = r.opportunity.companyName;
 
     return Card(
       clipBehavior: Clip.antiAlias,
+      shape: unread
+          ? RoundedRectangleBorder(
+              borderRadius: AppRadius.md,
+              side: BorderSide(color: colors.brand, width: 1.5),
+            )
+          : null,
       child: InkWell(
         onTap: () => context.push(Paths.request(r.id)),
         child: Padding(
@@ -117,45 +181,105 @@ class RequestCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // the status never takes more than half the card (very large phone fonts shrink it to fit)
+              // the status never takes more than a third of the card (very large phone fonts shrink it to fit)
               LayoutBuilder(
                 builder: (context, size) => Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: colors.brandSoft, borderRadius: AppRadius.md),
+                      child: Text(
+                        companyInitials(company),
+                        style: theme.textTheme.labelLarge?.copyWith(color: colors.brandSoftInk, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(r.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(r.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                          if (company.isNotEmpty) Text(company, style: theme.textTheme.bodySmall?.copyWith(color: colors.muted)),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 8),
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: size.maxWidth / 2),
+                      constraints: BoxConstraints(maxWidth: size.maxWidth / 3),
                       child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.topEnd, child: StatusChip(r.status)),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
+              if (step != null) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    for (var i = 1; i <= 4; i++) ...[
+                      if (i > 1) const SizedBox(width: 5),
+                      Expanded(
+                        child: Container(
+                          height: 5,
+                          decoration: BoxDecoration(color: i <= step ? colors.brand : colors.line, borderRadius: BorderRadius.circular(3)),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    for (var i = 1; i <= 4; i++)
+                      Expanded(
+                        child: Text(
+                          t.t(_stepKeys[i - 1]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: i == 1 ? TextAlign.start : (i == 4 ? TextAlign.end : TextAlign.center),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: i == step ? colors.brand : colors.muted,
+                            fontWeight: i == step ? FontWeight.w700 : null,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if (r.expiresAt != null && r.status.isActive) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(Icons.schedule_rounded, size: 15, color: colors.warn),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        t.t('req.expires', {'t': t.date(r.expiresAt)}),
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.warn),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              Divider(height: 1, color: colors.line),
+              const SizedBox(height: 10),
               Row(
                 children: [
+                  Icon(Icons.person_outline_rounded, size: 16, color: colors.muted),
+                  const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      [r.opportunity.companyName, other, t.date(r.createdAt, withTime: false)].where((s) => s.isNotEmpty).join(' · '),
-                      style: theme.textTheme.bodySmall,
+                      [other, t.date(r.createdAt, withTime: false), t.money(r.price)].where((s) => s.isNotEmpty).join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   RequestChatChip(requestId: r.id),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(t.money(r.price), style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: r.expiresAt != null && r.status.isActive
-                        ? Text(t.t('req.expires', {'t': t.date(r.expiresAt)}), style: theme.textTheme.bodySmall, textAlign: TextAlign.end)
-                        : const SizedBox.shrink(),
-                  ),
                 ],
               ),
             ],
