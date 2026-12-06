@@ -329,9 +329,10 @@ void main() {
 
     expect(find.byType(RequestCard), findsNWidgets(2));
     expect(find.text(en.t('status.REJECTED')), findsNothing);
-    expect(find.text('Acme · Anonymous · QA Lead · ${en.date(DateTime.parse('2026-11-01T10:00:00Z'), withTime: false)}'), findsWidgets);
+    expect(find.text('Acme'), findsWidgets);
+    expect(find.textContaining('Anonymous · QA Lead · ${en.date(DateTime.parse('2026-11-01T10:00:00Z'), withTime: false)}'), findsWidgets);
 
-    await tester.tap(find.text(en.t('req.filterAll')));
+    await tester.tap(find.textContaining(en.t('req.filterAll')));
     await tester.pumpAndSettle();
     expect(find.text(en.t('status.REJECTED')), findsOneWidget);
 
