@@ -6,7 +6,7 @@ export const SITE_LINKS = {
    * The iPhone app on the App Store. TODO: put the app's own page here (https://apps.apple.com/app/id…); until
    * then the button opens the App Store search for the app.
    */
-  appStore: 'https://apps.apple.com/us/search?term=Insider%20Referral',
+  appStore: 'https://apps.apple.com/us/search?term=ProLink',
   /** The company page on LinkedIn, e.g. https://www.linkedin.com/company/your-page */
   linkedin: '',
 };

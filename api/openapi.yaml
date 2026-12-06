@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Insider Referral Marketplace API
+  title: ProLink API
   version: 0.1.0
   description: |
     "Get reviewed by an insider. Get referred if you're a match."

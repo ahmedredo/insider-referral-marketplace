@@ -8,12 +8,13 @@ import { AuthService } from './core/auth.service';
 import { I18n, TranslatePipe } from './core/i18n/i18n.service';
 import { ThemeService } from './core/theme.service';
 import { ToastsComponent } from './shared/shared';
+import { LogoComponent } from './shared/logo.component';
 import { Realtime } from './core/realtime.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, ToastsComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TranslatePipe, ToastsComponent, LogoComponent],
   styles: [`
     header {
       position: sticky; top: 0; z-index: 30;
@@ -23,10 +24,8 @@ import { Realtime } from './core/realtime.service';
     .bar { max-width: 1180px; margin-inline: auto; padding: .55rem 1rem; display: flex; align-items: center; gap: .75rem; min-height: 60px; }
     .logo { display: inline-flex; align-items: center; gap: .55rem; font-weight: 700; font-size: 1.02rem; color: var(--text); white-space: nowrap; }
     .logo:hover { text-decoration: none; }
-    .mark {
-      width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
-      background: linear-gradient(135deg, var(--brand), var(--brand-hover)); color: var(--brand-ink); font-size: .85rem; font-weight: 800;
-    }
+    /* a hairline keeps the navy tile visible on the dark header */
+    .logo app-logo { border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
     nav.main { display: flex; gap: .15rem; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
     nav.main::-webkit-scrollbar { display: none; }
     nav a {
@@ -95,7 +94,7 @@ import { Realtime } from './core/realtime.service';
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </button>
         }
-        <a class="logo" routerLink="/" [attr.aria-label]="'app.name' | t"><span class="mark">IR</span><span class="name">{{ 'app.name' | t }}</span></a>
+        <a class="logo" routerLink="/" [attr.aria-label]="'app.name' | t"><app-logo [size]="30" /><span class="name">{{ 'app.name' | t }}</span></a>
 
         <!-- the website is the app download page plus the admin area: only admins get links -->
         @if (admin()) {

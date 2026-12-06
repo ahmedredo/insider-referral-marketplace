@@ -1,7 +1,7 @@
 export const EN: Record<string, string> = {
-  'app.name': 'Insider Referral',
-  'app.slogan': "Get reviewed by an insider. Get referred if you're a match.",
-  'app.sloganSub': "You're not buying a referral — you're buying an insider's honest opinion.",
+  'app.name': 'ProLink',
+  'app.slogan': 'Career Consultation',
+  'app.sloganSub': 'Professional career advice.',
 
   'nav.opportunities': 'Opportunities',
   'nav.myRequests': 'My requests',

@@ -29,7 +29,7 @@ final class EmailTemplates {
                 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
                 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;
                 border:1px solid #e3e6eb;border-radius:12px"><tr><td style="padding:28px;text-align:left">
-                <div style="font-weight:700;color:#0f6b5c;margin-bottom:16px">Insider Referral</div>
+                <div style="font-weight:700;color:#0f6b5c;margin-bottom:16px">ProLink</div>
                 <h1 style="font-size:20px;margin:0 0 10px">%s</h1>
                 <p style="font-size:15px;line-height:1.6;margin:0">%s</p>%s
                 </td></tr></table>

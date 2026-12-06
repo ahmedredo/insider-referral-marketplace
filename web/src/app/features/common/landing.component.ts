@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { SITE_LINKS } from '../../core/site-links';
+import { LogoComponent } from '../../shared/logo.component';
 
 type Store = 'play' | 'apple';
 
@@ -13,7 +14,7 @@ type Store = 'play' | 'apple';
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [TranslatePipe, NgTemplateOutlet],
+  imports: [TranslatePipe, NgTemplateOutlet, LogoComponent],
   styles: [`
     :host { display: block; }
     .wrap { max-width: 1120px; margin-inline: auto; padding: 1.25rem 1rem 0; }
@@ -23,8 +24,7 @@ type Store = 'play' | 'apple';
       background: radial-gradient(900px 380px at 100% -20%, var(--brand-soft), transparent 70%),
                   radial-gradient(700px 320px at -10% 120%, var(--info-soft), transparent 70%), var(--surface); }
     .app-id { display: flex; align-items: center; gap: .8rem; }
-    .app-icon { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-weight: 800; font-size: 1.2rem;
-      background: linear-gradient(135deg, var(--brand), var(--brand-hover)); color: var(--brand-ink); box-shadow: 0 8px 20px -8px var(--brand); }
+    .app-id app-logo { border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 10px 24px -10px var(--brand); }
     .app-id strong { display: block; font-size: 1.05rem; }
     .app-id div span { color: var(--muted); font-size: .85rem; }
     .hero h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.08; letter-spacing: -.03em; margin: 1.3rem 0 .9rem; }
@@ -93,8 +93,8 @@ type Store = 'play' | 'apple';
       <section class="hero">
         <div>
           <div class="app-id">
-            <span class="app-icon" aria-hidden="true">IR</span>
-            <div><strong>{{ 'app.name' | t }}</strong><span>{{ 'dl.platforms' | t }}</span></div>
+            <app-logo [size]="56" />
+            <div><strong>{{ 'app.name' | t }}</strong><span>{{ 'app.slogan' | t }} · {{ 'app.sloganSub' | t }}</span></div>
           </div>
           <h1>{{ 'dl.title' | t }}</h1>
           <p class="lead">{{ 'dl.lead' | t }}</p>

@@ -300,7 +300,6 @@ export const EN_5_7: Record<string, string> = {
   'adm.kpi.openJobs': "Open jobs",
   'adm.kpi.activeRequests': "Requests in progress",
   'adm.allNumbers': "See all numbers",
-  'dl.platforms': "Free on Android and iPhone",
   'dl.title': "Get referred by people who work there.",
   'dl.lead': "Ask a verified employee to review your CV and refer you, or refer great people to your own company. All in the app.",
   'dl.free': "Free to download. Sign in with Google in seconds.",
