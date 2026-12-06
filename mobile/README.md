@@ -1,4 +1,4 @@
-# Insider Referral — mobile (Flutter, Android + iOS)
+# ProLink — mobile (Flutter, Android + iOS)
 
 Candidates and referrers only; admin stays on the web. The Angular app in `/web` is the reference for
 behaviour and wording.

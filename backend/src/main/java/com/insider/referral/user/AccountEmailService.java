@@ -94,7 +94,7 @@ public class AccountEmailService {
         users.findByEmailIgnoreCase(email).filter(u -> u.getStatus() == User.Status.ACTIVE && u.getRole() == Role.ADMIN).ifPresent(u -> {
             String token = issue(u.getId(), AccountToken.Purpose.RESET_PASSWORD, RESET_TTL);
             mail(u.getEmail(), "Reset your password",
-                    "Someone asked to reset the password of your Insider Referral account. If it was you, choose a new "
+                    "Someone asked to reset the password of your ProLink account. If it was you, choose a new "
                             + "password with the button below; the link works for 1 hour. If it wasn't you, ignore this email.",
                     "Choose a new password", webBaseUrl + "/reset-password?token=" + token);
         });
@@ -161,7 +161,7 @@ public class AccountEmailService {
 
     private void passwordChangedEmail(User u) {
         mail(u.getEmail(), "Your password was changed",
-                "The password of your Insider Referral account was just changed. If it wasn't you, reset it now and contact us.",
+                "The password of your ProLink account was just changed. If it wasn't you, reset it now and contact us.",
                 "Reset password", webBaseUrl + "/forgot-password");
     }
 

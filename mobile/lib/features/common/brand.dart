@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +8,8 @@ import '../../app/paths.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 
-/// The website's logo mark: "IR" on a brand gradient, rounded square (app.component.ts `.mark`).
+/// The ProLink logo: two chain links on a navy tile (same drawing as branding/prolink-logo.svg and the
+/// website's header logo).
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 30});
 
@@ -14,26 +17,53 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * .3),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.brand, c.brandHover]),
-        ),
-        child: Text(
-          'IR',
-          style: TextStyle(color: c.brandInk, fontSize: size * .4, fontWeight: FontWeight.w800, height: 1),
-        ),
-      ),
+      child: CustomPaint(size: Size.square(size), painter: _LogoPainter(edge: context.colors.line)),
     );
   }
 }
 
-/// Mark + "Insider Referral", like the website's header logo.
+class _LogoPainter extends CustomPainter {
+  _LogoPainter({required this.edge});
+
+  /// A hairline round the tile, so the navy stays visible on the dark theme.
+  final Color edge;
+
+  static const _navy = Color(0xFF0B1220);
+  static const _teal = Color(0xFF2CC5B2);
+  static const _light = Color(0xFFE8FFF9);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // drawn on the logo's 110 x 110 grid
+    final u = size.width / 110;
+    canvas.scale(u);
+    final tile = RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 110, 110), const Radius.circular(26));
+    canvas.drawRRect(tile, Paint()..color = _navy);
+    canvas.drawRRect(tile.deflate(.5 / u), Paint()
+      ..color = edge
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1 / u);
+    for (final (centre, colour) in [(const Offset(43, 67), _teal), (const Offset(67, 43), _light)]) {
+      canvas.save();
+      canvas.translate(centre.dx, centre.dy);
+      canvas.rotate(-math.pi / 4);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 50, height: 24), const Radius.circular(12)),
+        Paint()
+          ..color = colour
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 9,
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LogoPainter old) => old.edge != edge;
+}
+
+/// Logo + "ProLink", like the website's header logo.
 class BrandLogo extends ConsumerWidget {
   const BrandLogo({super.key, this.size = 30});
 

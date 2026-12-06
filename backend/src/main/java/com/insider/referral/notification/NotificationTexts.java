@@ -16,7 +16,7 @@ public final class NotificationTexts {
     private static final Map<NotificationType, Text> TEXTS = Map.ofEntries(
             Map.entry(NotificationType.ACCOUNT_APPROVED, new Text("Your account is approved",
                     "Welcome aboard! Your account was reviewed and approved. {nextStep}")),
-            Map.entry(NotificationType.ACCOUNT_UNBLOCKED, new Text("Your account is active again", "You can log in and use Insider Referral again.")),
+            Map.entry(NotificationType.ACCOUNT_UNBLOCKED, new Text("Your account is active again", "You can log in and use ProLink again.")),
             Map.entry(NotificationType.REPORT_OPENED, new Text("A report was opened", "A report was opened on request #{requestId}. Our team will review it and may contact you.")),
             Map.entry(NotificationType.ADMIN_ACCOUNT_TO_REVIEW, new Text("Accounts to review", "Accounts waiting for review: {count}. Latest: {name}.")),
             Map.entry(NotificationType.ADMIN_VERIFICATION_TO_REVIEW, new Text("LinkedIn checks to review", "LinkedIn checks waiting: {count}. Latest: {name} ({company}).")),
