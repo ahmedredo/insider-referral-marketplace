@@ -1,4 +1,4 @@
-# ProLink — Career Consultation (formerly Insider Referral Marketplace)
+# ProLink — Career Consultation That Opens Doors (formerly Insider Referral Marketplace)
 
 > *Get reviewed by an insider. Get referred if you're a match.*
 

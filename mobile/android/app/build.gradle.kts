@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -5,8 +7,20 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing: the upload key. android/key.properties (git-ignored) holds the keystore path and passwords;
+// without it the release build falls back to the debug key (fine for local runs, rejected by Google Play).
+val keystoreProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+// Local testing of a release build only: -PlocalTestHttp=10.0.2.2,192.168.1.20 lets the app reach a plain-HTTP
+// backend on those hosts. Never pass it for a build that goes to the store (those stay HTTPS-only).
+val localTestHttp = (project.findProperty("localTestHttp") as String?)
+    ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+
 android {
-    namespace = "com.insider.insider_referral"
+    namespace = "com.prolink.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -20,8 +34,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.insider.insider_referral"
+        applicationId = "com.prolink.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
@@ -36,12 +49,39 @@ android {
             (project.findProperty("appLinkHost") as String?) ?: System.getenv("APP_LINK_HOST") ?: "app-links.invalid"
     }
 
+    signingConfigs {
+        if (keystoreProperties.containsKey("storeFile")) {
+            create("upload") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
+    }
+
+    if (localTestHttp.isNotEmpty()) {
+        val resDir = layout.buildDirectory.dir("generated/local-test-http/res").get().asFile
+        val xml = listOf(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+            "<!-- Generated for a local test build (-PlocalTestHttp). Not for the store. -->",
+            "<network-security-config>",
+            "    <base-config cleartextTrafficPermitted=\"false\" />",
+            "    <domain-config cleartextTrafficPermitted=\"true\">",
+        ) + localTestHttp.map { "        <domain includeSubdomains=\"false\">$it</domain>" } + listOf(
+            "    </domain-config>",
+            "</network-security-config>",
+        )
+        File(resDir, "xml").mkdirs()
+        File(resDir, "xml/network_security_config.xml").writeText(xml.joinToString("\n", postfix = "\n"))
+        sourceSets.getByName("release").res.srcDir(resDir)
+        logger.warn("WARNING: release build allows plain HTTP to $localTestHttp (local testing only, not for the store)")
     }
 }
 

@@ -24,8 +24,9 @@ export const PRIVACY: LegalDoc = {
   updated: UPDATED,
   intro:
     'This policy explains what personal data ProLink collects, why, who can see it, and the choices you have. ' +
-    'ProLink is a career consultation service: job seekers get their CV reviewed and advised by verified employees ' +
-    '("referrers"), who can refer them to their own company when they are a good match.',
+    'ProLink is a career consultation and professional networking platform: it connects job seekers with verified ' +
+    'professionals ("referrers") who review their CV, give professional guidance, and refer them to their own company ' +
+    'when they are a strong match.',
   sections: [
     {
       id: 'who-we-are',
@@ -42,7 +43,7 @@ export const PRIVACY: LegalDoc = {
         [
           'Account: your name and email address from Google or Apple when you sign in, your username, and the nickname you choose.',
           'Job seekers: your CV (files or links), the fields and job categories you are interested in, your skills, the companies and roles you follow, and your professional photo.',
-          'Referrers: your company and role, your LinkedIn profile link and the verification message you send us, an optional anonymous photo and nickname, your offers and prices, and your payout details (InstaPay number and account name).',
+          'Referrers: your company and role, your LinkedIn profile link and the verification message you send us, an optional anonymous photo and nickname, your offers and consultation fees, and your payout details (InstaPay number and account name).',
           'What you send through ProLink: referral requests, chat messages and attachments, payment proofs and references, reports, and interview confirmations or disputes.',
         ],
         'What we collect automatically:',
@@ -59,10 +60,10 @@ export const PRIVACY: LegalDoc = {
       heading: '3. How we use your data',
       blocks: [
         [
-          'To run the service: show offers, send and manage referral requests, chats, interviews and payments.',
+          'To run the service: show offers, send and manage consultation and referral requests, chats, interview updates and consultation fee payments.',
           'To verify referrers: our admins check that a referrer really works at the company they list, using their LinkedIn profile.',
           'To protect privacy: we keep referrers anonymous when they choose, and we automatically hide phone numbers, emails and other contact details in chat.',
-          'To keep records of payments and commissions, and to settle disputes.',
+          'To keep records of consultation fees and commissions, and to settle disputes.',
           'To keep ProLink safe: review reports, block abusive accounts, prevent fraud, and limit repeated attempts.',
           'To send you emails and notifications about your account and your requests.',
           'To meet our legal obligations.',
@@ -88,7 +89,7 @@ export const PRIVACY: LegalDoc = {
       id: 'payments',
       heading: '5. Payments',
       blocks: [
-        'Payments are made by bank transfer (InstaPay), either directly from the job seeker to the referrer or through ProLink, as shown in the app. ProLink does not process card payments. We keep the amount, the reference and the proof you upload, and the InstaPay details referrers give us so they can be paid.',
+        'Consultation fees are paid by bank transfer (InstaPay), either directly from the job seeker to the referrer or through ProLink, as shown in the app. ProLink does not process card payments. We keep the amount, the reference and the proof you upload, and the InstaPay details referrers give us so they can be paid.',
       ],
     },
     {
@@ -159,7 +160,7 @@ export const TERMS: LegalDoc = {
       id: 'what-prolink-is',
       heading: '1. What ProLink is',
       blocks: [
-        'ProLink connects job seekers with verified employees ("referrers") who offer one-to-one career consultation: they review the job seeker\'s CV, advise them in chat and, when they judge the job seeker a good match, refer them to their own company.',
+        'ProLink is a career consultation and professional networking platform. It connects job seekers with verified professionals ("referrers") who provide a career consultation and referral service for open roles at their own company: they review the job seeker\'s CV, give professional guidance in chat and, when they judge the job seeker a strong match, refer them to their company\'s HR team (professional referral assistance).',
         'ProLink is not an employer and not a recruitment agency. We do not make hiring decisions, and we do not promise that anyone will get an interview or a job. Hiring decisions belong only to employers.',
       ],
     },
@@ -184,7 +185,7 @@ export const TERMS: LegalDoc = {
           'You are responsible for following your employer\'s rules, including any policies on referrals, outside work, conflicts of interest and receiving payments. Where your employer requires it, tell them or get their approval. If your employer does not allow paid consultation or referrals, do not offer them on ProLink.',
           'Give honest advice, and refer only job seekers you genuinely believe are a good match. Never offer or pay anything to anyone at your company to influence a hiring decision.',
           'Use what job seekers share with you (their CV and messages) only for the consultation, and keep it confidential.',
-          'You set your own price, which is shown to job seekers before they send a request.',
+          'You set your own consultation fee, which is shown to job seekers before they send a request.',
         ],
       ],
     },
@@ -196,21 +197,21 @@ export const TERMS: LegalDoc = {
           'Your CV and profile must be truthful and your own.',
           'You send requests using points. Points are free, refill daily and cannot be bought, sold or exchanged for money.',
           'Tell the truth when you confirm whether you got an interview.',
-          'When a payment becomes due, pay the agreed amount on time and upload the proof. Until you do, your points stay on hold.',
+          'When your consultation fee becomes due, pay the agreed amount on time and upload the proof. Until you do, your points stay on hold.',
         ],
       ],
     },
     {
       id: 'payments',
-      heading: '5. Prices, payments and commission',
+      heading: '5. Consultation fees, payments and commission',
       blocks: [
-        'The price is what the job seeker pays for the referrer\'s consultation. It becomes due only after the job seeker gets an interview with the company, as confirmed in the app, so job seekers pay only when the consultation has led to a result.',
+        'The consultation fee is what the job seeker pays for the referrer\'s professional service: the CV review, guidance and referral to their company. It becomes due only if the job seeker is selected for an interview with that company, as confirmed in the app, so job seekers pay only when the service has led to an interview invitation. The fee pays for the professional service; it does not buy an interview, a job or a hiring decision.',
         [
           'Payments are made by bank transfer (InstaPay), either directly to the referrer or through ProLink, as shown in the app. ProLink does not process card payments.',
-          'ProLink charges referrers a commission on each paid consultation. The percentage is shown in the app before a referrer publishes an offer.',
+          'ProLink charges referrers a commission on each paid consultation fee. The percentage is shown in the app before a referrer publishes an offer.',
           'Commission must be paid within the period shown in the app. While a commission is overdue, the referrer cannot accept new requests.',
           'Amounts are in Egyptian pounds unless the app shows otherwise. Each user is responsible for their own taxes.',
-          'If there is a disagreement about whether an interview happened or a payment was made, either side can open a dispute, and our admins decide based on the evidence both sides give.',
+          'If there is a disagreement about whether an interview happened or a consultation fee was paid, either side can open a dispute, and our admins decide based on the evidence both sides give.',
         ],
       ],
     },

@@ -62,6 +62,26 @@ flutter build ipa --dart-define=API_BASE=https://api.example.com --dart-define=G
 - Optional, recommended by Apple: set `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (a Sign in with Apple
   key) on the server so deleting an account also revokes its Apple sign-in.
 
+## Android release (Google Play)
+
+App id `com.prolink.app`. Release builds are signed with the **upload key**: `android/key.properties` (git-ignored)
+points to the keystore and holds its passwords. Without that file the release build is signed with the debug key,
+which Google Play rejects. Keep a backup of the keystore and its password: losing them means asking Google for an
+upload-key reset.
+
+```bash
+# The store bundle: the production server must be HTTPS (release builds refuse plain HTTP)
+flutter build appbundle --release --dart-define=API_BASE=https://<api-domain> --dart-define=WEBSITE_BASE=https://<site-domain> -PappLinkHost=<site-domain>
+
+# A release APK for testing on the emulator against the local docker stack (never upload this one)
+flutter build apk --release --dart-define=API_BASE=http://10.0.2.2:8080 --dart-define=WEBSITE_BASE=http://10.0.2.2:4200 -PlocalTestHttp=10.0.2.2
+```
+
+`-PlocalTestHttp=<hosts>` allows plain HTTP only to the listed hosts, for local testing. Backups are off
+(`allowBackup="false"`, `res/xml/data_extraction_rules.xml`): the sign-in tokens are encrypted with a key that stays on
+the phone. With Play App Signing, put Play's **app signing** SHA-256 (Play Console → App integrity) in
+`app_links/assetlinks.json` and in the Google Cloud Android OAuth client, as well as the upload key's.
+
 ## Checks
 
 ```bash

@@ -95,7 +95,7 @@ type Store = 'play' | 'apple';
         <div>
           <div class="app-id">
             <app-logo [size]="56" />
-            <div><strong>{{ 'app.name' | t }}</strong><span>{{ 'app.slogan' | t }} · {{ 'app.sloganSub' | t }}</span></div>
+            <div><strong>{{ 'app.name' | t }}</strong><span>{{ 'app.sloganSub' | t }}</span></div>
           </div>
           <h1>{{ 'dl.title' | t }}</h1>
           <p class="lead">{{ 'dl.lead' | t }}</p>

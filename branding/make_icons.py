@@ -100,8 +100,9 @@ def feature_graphic() -> Image.Image:
     d.text((x, 128 * SS), 'Pro', font=font('segoeuib.ttf', 110 * SS), fill=LIGHT)
     pro_w = d.textlength('Pro', font=font('segoeuib.ttf', 110 * SS))
     d.text((x + pro_w, 128 * SS), 'Link', font=font('segoeuib.ttf', 110 * SS), fill=TEAL)
-    d.text((x, 285 * SS), 'Career Consultation', font=font('seguisb.ttf', 44 * SS), fill=LIGHT)
-    d.text((x, 345 * SS), 'Professional career advice.', font=font('segoeui.ttf', 34 * SS), fill=(160, 174, 192, 255))
+    d.text((x, 280 * SS), 'Career Consultation', font=font('seguisb.ttf', 42 * SS), fill=LIGHT)
+    d.text((x, 332 * SS), 'That Opens Doors.', font=font('seguisb.ttf', 42 * SS), fill=TEAL)
+    d.text((x, 396 * SS), 'CV reviews · Guidance · Referrals', font=font('segoeui.ttf', 28 * SS), fill=(160, 174, 192, 255))
     return img.resize((w, h), Image.LANCZOS)
 
 

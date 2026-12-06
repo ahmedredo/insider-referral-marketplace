@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { roleGuard } from './core/guards';
 
 export const routes: Routes = [
-  { path: '', title: 'ProLink — Career Consultation', loadComponent: () => import('./features/common/landing.component').then(m => m.LandingComponent) },
+  { path: '', title: 'ProLink — Career Consultation That Opens Doors', loadComponent: () => import('./features/common/landing.component').then(m => m.LandingComponent) },
   // links from emails: open whether signed in or not
   { path: 'forgot-password', loadComponent: () => import('./features/auth/account-email.components').then(m => m.ForgotPasswordComponent) },
   { path: 'reset-password', loadComponent: () => import('./features/auth/account-email.components').then(m => m.ResetPasswordComponent) },
