@@ -1,4 +1,4 @@
-package com.insider.insider_referral
+package com.prolink.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -74,7 +74,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              '${t.t('app.slogan')} · ${t.t('app.sloganSub')}',
+              t.t('app.slogan'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted),
             ),
