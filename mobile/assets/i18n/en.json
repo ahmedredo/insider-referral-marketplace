@@ -1188,7 +1188,7 @@
  "m.ios.noMailApp": "No Mail app on this iPhone. Open the email in the app you use for mail.",
  "m.ios.relayEmail": "This is a Hide My Email address: Apple forwards our emails to your real inbox.",
  "m.ios.share": "Share",
- "m.ios.shareText": "{title} at {company}: insiders can refer you on Insider Referral.",
+ "m.ios.shareText": "{title} at {company}: insiders can refer you on ProLink.",
  "m.info": "About this",
  "m.gotIt": "Got it",
  "m.privacy.seenAs": "Job seekers see",
