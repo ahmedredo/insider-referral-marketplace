@@ -31,7 +31,7 @@ Build with the domain: `flutter build appbundle -PappLinkHost=<domain>` (or `app
 Try it on a device or emulator without the website files (the app opens because the link is sent to it directly):
 
 ```bash
-adb shell am start -a android.intent.action.VIEW -d "https://<domain>/reset-password?token=test" com.prolink.app
+adb shell am start -a android.intent.action.VIEW -d "https://<domain>/reset-password?token=test" com.prolinkcareers.app
 ```
 
 ## 3. iOS
