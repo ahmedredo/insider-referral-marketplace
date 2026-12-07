@@ -61,6 +61,9 @@ final dioProvider = Provider<Dio>((ref) {
 
 final apiProvider = Provider<Api>((ref) => Api(ref.watch(dioProvider)));
 
+/// This phone's push token while it is registered with the server (see push.dart); signing out removes it there.
+final pushTokenProvider = StateProvider<String?>((ref) => null);
+
 final sessionProvider = NotifierProvider<SessionController, SessionState>(SessionController.new);
 
 /// Signed-in user, or null.
@@ -192,6 +195,16 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
 
   /// Logs out on the server (all sessions) when [callServer], then forgets everything locally.
   Future<void> signOut({bool callServer = true}) async {
+    final pushToken = ref.read(pushTokenProvider);
+    if (pushToken != null) {
+      ref.read(pushTokenProvider.notifier).state = null;
+      // this phone stops getting the account's notifications (the server also drops it when someone else signs in)
+      if (callServer && _access != null) {
+        try {
+          await _api.unregisterDevice(pushToken);
+        } catch (_) {}
+      }
+    }
     if (callServer && _access != null) {
       try {
         await _api.logout();

@@ -162,8 +162,12 @@ Everything a job seeker or referrer can do on the website is in the app (admin s
 typing, edit within 15 minutes, delete), proofs, payment, "Report a problem", ratings, notifications, profiles
 with photos, verification, posts, offers and commissions.
 
-Only in the app: `POST /devices` / `DELETE /devices/{token}` (push-notification tokens). The `Api` class has them,
-but push isn't wired yet (no Firebase / APNs setup), so nothing calls them.
+Only in the app: `POST /devices` / `DELETE /devices/{token}` (push-notification tokens). `lib/core/push.dart`
+registers the phone after sign-in (asking for notification permission first), removes it on sign-out, and opens the
+`data.link` page when a notification is tapped. Firebase project `prolink-fe85f` (its app config is in push.dart, so no
+google-services.json / GoogleService-Info.plist). For push to reach phones the server needs `PUSH_PROVIDER=fcm` and a
+service-account key from that project (Firebase console → Project settings → Service accounts) at `secrets/fcm.json`;
+iPhones also need an APNs key (.p8) from the paid Apple account, uploaded under Project settings → Cloud Messaging.
 
 ## API gaps found while building the app
 
