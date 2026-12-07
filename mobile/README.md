@@ -44,7 +44,7 @@ flutter build ios --simulator --debug     # or just build: build/ios/iphonesimul
 
 ## Android release (Google Play)
 
-App id `com.prolink.app`. Release builds are signed with the **upload key**: `android/key.properties` (git-ignored)
+App id `com.prolinkcareers.app` (`com.prolink.app` is taken on Google Play). Release builds are signed with the **upload key**: `android/key.properties` (git-ignored)
 points to the keystore and holds its passwords. Without that file the release build is signed with the debug key,
 which Google Play rejects. Keep a backup of the keystore and its password: losing them means asking Google for an
 upload-key reset.

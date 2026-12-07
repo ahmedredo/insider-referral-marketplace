@@ -20,7 +20,7 @@ val localTestHttp = (project.findProperty("localTestHttp") as String?)
     ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
 android {
-    namespace = "com.prolink.app"
+    namespace = "com.prolinkcareers.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -34,7 +34,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.prolink.app"
+        applicationId = "com.prolinkcareers.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
