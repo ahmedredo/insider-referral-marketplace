@@ -1,4 +1,4 @@
 // Sign in with Google on iOS: the REVERSED id of the "ProLink iPhone" OAuth client (Google Cloud Console, project
-// prolink-517014, bundle id com.prolink.app), registered as the app's URL scheme for the sign-in callback.
+// prolink-517014, bundle id com.prolinkcareers.app), registered as the app's URL scheme for the sign-in callback.
 // It must match AppConfig.googleIosClientId in lib/core/config.dart.
 GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.579697960684-jg773g9l79ntosvhoaaa9cgu7t61pfqn

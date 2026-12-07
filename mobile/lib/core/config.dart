@@ -23,7 +23,7 @@ class AppConfig {
     return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
   }
 
-  /// iOS only: the "ProLink iPhone" OAuth client in Google Cloud Console (bundle id com.prolink.app). Its reversed
+  /// iOS only: the "ProLink iPhone" OAuth client in Google Cloud Console (bundle id com.prolinkcareers.app). Its reversed
   /// form is GOOGLE_REVERSED_CLIENT_ID in ios/Flutter/Google.xcconfig (the sign-in callback URL): change both
   /// together. Override per build with `--dart-define=GOOGLE_IOS_CLIENT_ID=...`; empty = Google sign-in off on iOS.
   static const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID',

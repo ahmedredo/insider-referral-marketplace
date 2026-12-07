@@ -36,7 +36,7 @@ adb shell am start -a android.intent.action.VIEW -d "https://<domain>/reset-pass
 
 ## 3. iOS
 
-1. On developer.apple.com, turn on **Associated Domains** for the App ID `com.prolink.app`
+1. On developer.apple.com, turn on **Associated Domains** for the App ID `com.prolinkcareers.app`
    (and refresh the provisioning profiles).
 2. In `ios/Flutter/AppLinks.xcconfig`, set `APP_LINK_HOST = <domain>` and switch
    `RUNNER_ENTITLEMENTS` to `Runner/RunnerAppLinks.entitlements` (Sign in with Apple + associated domains).

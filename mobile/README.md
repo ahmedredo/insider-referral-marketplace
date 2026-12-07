@@ -37,10 +37,10 @@ flutter build ios --simulator --debug     # or just build: build/ios/iphonesimul
   real iPhone on the same Wi-Fi works with `--dart-define=API_BASE=http://<LAN_IP>:8080` (see `docker-compose.phone.yml`);
   everything on the internet stays HTTPS-only. iOS asks once for local-network access.
 - Sign in with Google uses the **ProLink iPhone** OAuth client (Google Cloud project `prolink-517014`, bundle id
-  `com.prolink.app`): its id is the default of `AppConfig.googleIosClientId` and its reversed form is in
+  `com.prolinkcareers.app`): its id is the default of `AppConfig.googleIosClientId` and its reversed form is in
   `ios/Flutter/Google.xcconfig`; change both together. The server keeps verifying tokens for the web client id.
 - **Sign in with Apple** (App Store rule 4.8: required because Google sign-in is offered) shows on iPhone when the
-  server has `APPLE_CLIENT_IDS` (the bundle id `com.prolink.app`). It uses Apple's own sheet through a small
+  server has `APPLE_CLIENT_IDS` (the bundle id `com.prolinkcareers.app`). It uses Apple's own sheet through a small
   native bridge in `ios/Runner/AppDelegate.swift` (no extra package). The dev server simulates it like Google (any
   email). Turn on the "Sign in with Apple" capability for the App ID; `ios/Runner/Runner.entitlements` already asks for it.
 - Universal links (reset-password / confirm-email): `ios/Flutter/AppLinks.xcconfig`.
@@ -48,7 +48,7 @@ flutter build ios --simulator --debug     # or just build: build/ios/iphonesimul
 ### Build ProLink for an iPhone (live server prolinkcareers.com)
 
 iPhone apps are built on a **Mac** with Xcode (Mac App Store), Flutter and CocoaPods (`brew install cocoapods`).
-Work on the `iphone` branch. The app id is `com.prolink.app`.
+Work on the `iphone` branch. The iPhone app id is `com.prolinkcareers.app` (`com.prolink.app` is taken on Apple's side; Android keeps `com.prolink.app`).
 
 **A. Try it on your own iPhone (free Apple ID, no developer account)**
 
@@ -66,13 +66,13 @@ Work on the `iphone` branch. The app id is `com.prolink.app`.
 **B. TestFlight / App Store (Apple Developer Program, $99 a year)**
 
 1. Keep `RUNNER_ENTITLEMENTS = Runner/Runner.entitlements`. In Xcode pick the paid team; automatic signing creates
-   the App ID `com.prolink.app` with Sign in with Apple.
+   the App ID `com.prolinkcareers.app` with Sign in with Apple.
 2. Create the app in App Store Connect with the same bundle id, then:
    ```bash
    flutter build ipa --dart-define=API_BASE=https://prolinkcareers.com --dart-define=WEBSITE_BASE=https://prolinkcareers.com
    ```
    and upload `build/ios/ipa/*.ipa` with Apple's Transporter app (or Xcode → Organizer).
-3. On the server set `APPLE_CLIENT_IDS=com.prolink.app` (in `prolink.env`, then redeploy: `deploy/README.md`) so the
+3. On the server set `APPLE_CLIENT_IDS=com.prolinkcareers.app` (in `prolink.env`, then redeploy: `deploy/README.md`) so the
    "Continue with Apple" button shows. App Store rule 4.8 requires it because Google sign-in is offered.
 4. Optional: universal links (reset-password / confirm-email links open the app) need the team id: see
    [app_links/README.md](app_links/README.md).
