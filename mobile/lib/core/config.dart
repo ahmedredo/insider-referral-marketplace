@@ -29,8 +29,8 @@ class AppConfig {
   static const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
 
   /// Our company page on LinkedIn ("Follow us on LinkedIn" in Settings). Empty = the link is hidden.
-  /// Set it here once the page exists, or per build with `--dart-define=LINKEDIN_PAGE_URL=https://www.linkedin.com/company/…`.
-  static const linkedinPageUrl = String.fromEnvironment('LINKEDIN_PAGE_URL', defaultValue: '');
+  /// Override per build with `--dart-define=LINKEDIN_PAGE_URL=https://www.linkedin.com/company/…`.
+  static const linkedinPageUrl = String.fromEnvironment('LINKEDIN_PAGE_URL', defaultValue: 'https://www.linkedin.com/company/prolink-eg/');
 
   /// Signed file URLs are absolute in production (S3); the dev server returns a path (/dev-files?key=…)
   /// on the API host, which the web app resolves against its own origin.
