@@ -1,0 +1,9 @@
+# AWS server: run the images built on a developer machine and loaded with `docker load` (see deploy/README.md)
+# instead of building on the small server. Use with: -f docker-compose.prod.yml -f docker-compose.aws.yml
+services:
+  web:
+    image: prolink-web:${RELEASE:?set RELEASE}
+    pull_policy: never
+  app:
+    image: prolink-app:${RELEASE:?set RELEASE}
+    pull_policy: never
