@@ -23,10 +23,11 @@ class AppConfig {
     return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
   }
 
-  /// iOS only: the iOS OAuth client id from Google Cloud Console (`--dart-define=GOOGLE_IOS_CLIENT_ID=...`).
-  /// Its reversed form must also be set as GOOGLE_REVERSED_CLIENT_ID in ios/Flutter/Google.xcconfig (the sign-in
-  /// callback URL). Empty = real Google sign-in is off on iOS (the dev server's simulated Google still works).
-  static const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+  /// iOS only: the "ProLink iPhone" OAuth client in Google Cloud Console (bundle id com.prolink.app). Its reversed
+  /// form is GOOGLE_REVERSED_CLIENT_ID in ios/Flutter/Google.xcconfig (the sign-in callback URL): change both
+  /// together. Override per build with `--dart-define=GOOGLE_IOS_CLIENT_ID=...`; empty = Google sign-in off on iOS.
+  static const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID',
+      defaultValue: '579697960684-jg773g9l79ntosvhoaaa9cgu7t61pfqn.apps.googleusercontent.com');
 
   /// Our company page on LinkedIn ("Follow us on LinkedIn" in Settings). Empty = the link is hidden.
   /// Override per build with `--dart-define=LINKEDIN_PAGE_URL=https://www.linkedin.com/company/…`.

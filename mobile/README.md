@@ -36,29 +36,55 @@ flutter build ios --simulator --debug     # or just build: build/ios/iphonesimul
 - Plain HTTP is allowed only to local addresses (`NSAllowsLocalNetworking`: localhost, `192.168.x.x`, `*.local`), so a
   real iPhone on the same Wi-Fi works with `--dart-define=API_BASE=http://<LAN_IP>:8080` (see `docker-compose.phone.yml`);
   everything on the internet stays HTTPS-only. iOS asks once for local-network access.
-- Sign in with Google needs an **iOS** OAuth client id (Google Cloud Console → Credentials → iOS, bundle id
-  `com.insider.insiderReferral`): build with `--dart-define=GOOGLE_IOS_CLIENT_ID=<id>.apps.googleusercontent.com` and
-  set its reversed form in `ios/Flutter/Google.xcconfig`. Without it the Google button is hidden on iOS (the dev
-  server's simulated Google still shows). The server keeps verifying tokens for the web client id.
+- Sign in with Google uses the **ProLink iPhone** OAuth client (Google Cloud project `prolink-517014`, bundle id
+  `com.prolink.app`): its id is the default of `AppConfig.googleIosClientId` and its reversed form is in
+  `ios/Flutter/Google.xcconfig`; change both together. The server keeps verifying tokens for the web client id.
 - **Sign in with Apple** (App Store rule 4.8: required because Google sign-in is offered) shows on iPhone when the
-  server has `APPLE_CLIENT_IDS` (the bundle id `com.insider.insiderReferral`). It uses Apple's own sheet through a small
+  server has `APPLE_CLIENT_IDS` (the bundle id `com.prolink.app`). It uses Apple's own sheet through a small
   native bridge in `ios/Runner/AppDelegate.swift` (no extra package). The dev server simulates it like Google (any
   email). Turn on the "Sign in with Apple" capability for the App ID; `ios/Runner/Runner.entitlements` already asks for it.
 - Universal links (reset-password / confirm-email): `ios/Flutter/AppLinks.xcconfig`.
 
-### App Store release
+### Build ProLink for an iPhone (live server prolinkcareers.com)
 
-```bash
-flutter build ipa --dart-define=API_BASE=https://api.example.com --dart-define=GOOGLE_IOS_CLIENT_ID=<id>.apps.googleusercontent.com
-```
+iPhone apps are built on a **Mac** with Xcode (Mac App Store), Flutter and CocoaPods (`brew install cocoapods`).
+Work on the `iphone` branch. The app id is `com.prolink.app`.
+
+**A. Try it on your own iPhone (free Apple ID, no developer account)**
+
+1. In `ios/Flutter/AppLinks.xcconfig` switch to `RUNNER_ENTITLEMENTS = Runner/RunnerFreeTeam.entitlements` (free
+   Apple IDs can't sign Sign in with Apple). Don't commit that line.
+2. `flutter pub get && cd ios && pod install && cd ..`, then open `ios/Runner.xcworkspace` in Xcode →
+   Runner → Signing & Capabilities → Team: add your Apple ID and pick it (Personal Team).
+3. Plug in the iPhone (turn on Settings → Privacy & Security → Developer Mode) and run:
+   ```bash
+   flutter run --release --dart-define=API_BASE=https://prolinkcareers.com --dart-define=WEBSITE_BASE=https://prolinkcareers.com
+   ```
+4. On the iPhone: Settings → General → VPN & Device Management → trust your Apple ID. A free-account install stops
+   opening after 7 days; run it again to renew.
+
+**B. TestFlight / App Store (Apple Developer Program, $99 a year)**
+
+1. Keep `RUNNER_ENTITLEMENTS = Runner/Runner.entitlements`. In Xcode pick the paid team; automatic signing creates
+   the App ID `com.prolink.app` with Sign in with Apple.
+2. Create the app in App Store Connect with the same bundle id, then:
+   ```bash
+   flutter build ipa --dart-define=API_BASE=https://prolinkcareers.com --dart-define=WEBSITE_BASE=https://prolinkcareers.com
+   ```
+   and upload `build/ios/ipa/*.ipa` with Apple's Transporter app (or Xcode → Organizer).
+3. On the server set `APPLE_CLIENT_IDS=com.prolink.app` (in `prolink.env`, then redeploy: `deploy/README.md`) so the
+   "Continue with Apple" button shows. App Store rule 4.8 requires it because Google sign-in is offered.
+4. Optional: universal links (reset-password / confirm-email links open the app) need the team id: see
+   [app_links/README.md](app_links/README.md).
 
 - A Release build stops unless `API_BASE` is HTTPS (`ios/scripts/check_release_config.sh`): the default points at the
   local dev backend.
 - Already in the project: Sign in with Apple, account deletion (Settings → Delete account, `DELETE /me`), the privacy
   manifest (`ios/Runner/PrivacyInfo.xcprivacy`: keep it matching the App Privacy answers in App Store Connect),
   `ITSAppUsesNonExemptEncryption = NO` (HTTPS only), the app icon, iPhone only (iPads run the iPhone app).
-- Still yours to do in App Store Connect: signing team, privacy policy URL, screenshots, and a **demo account for the
-  reviewer** (sign-in is Google / Apple only, so give them an approved test account, or note how to sign up).
+- Still to do in App Store Connect: privacy policy URL (https://prolinkcareers.com/privacy), screenshots, and a
+  **demo account for the reviewer** (sign-in is Google / Apple only, so give them an approved test account, or note
+  how to sign up).
 - Optional, recommended by Apple: set `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (a Sign in with Apple
   key) on the server so deleting an account also revokes its Apple sign-in.
 

@@ -9,4 +9,7 @@
 // Runner/RunnerAppLinks.entitlements (Sign in with Apple + associated domains).
 APP_LINK_HOST = app-links.invalid
 RUNNER_ENTITLEMENTS = Runner/Runner.entitlements
+// Free Apple ID (personal team, testing on your own iPhone): personal teams can't sign Sign in with Apple, so use
+// this line instead of the one above. Don't commit it: App Store builds need Sign in with Apple.
+// RUNNER_ENTITLEMENTS = Runner/RunnerFreeTeam.entitlements
 // RUNNER_ENTITLEMENTS = Runner/RunnerAppLinks.entitlements
