@@ -48,7 +48,7 @@ flutter build ios --simulator --debug     # or just build: build/ios/iphonesimul
 ### Build ProLink for an iPhone (live server prolinkcareers.com)
 
 iPhone apps are built on a **Mac** with Xcode (Mac App Store), Flutter and CocoaPods (`brew install cocoapods`).
-Work on the `iphone` branch. The iPhone app id is `com.prolinkcareers.app` (`com.prolink.app` is taken on Apple's side; Android keeps `com.prolink.app`).
+Work on the `iphone` branch. The app id is `com.prolinkcareers.app`, the same as Android (`com.prolink.app` is taken at Apple and on Google Play).
 
 **A. Try it on your own iPhone (free Apple ID, no developer account)**
 
