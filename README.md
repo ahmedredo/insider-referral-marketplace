@@ -74,7 +74,8 @@ docker compose up --build
   link (1 hour; same answer for unknown emails); a reset signs out every session. Change or set a password from the
   account menu. With mail off (`MAIL_ENABLED=false`) these emails are not sent; the dev server keeps them at
   `http://localhost:8090/dev-mail?to=…`.
-- Notifications (in the app, live, by email, and push on phones): admins hear about new work (accounts to
+- Notifications (in the app, live, and push on phones; email only when an account is approved, rejected, blocked or
+  unblocked; a chat or job alerts updated again within 30 minutes stay quiet): admins hear about new work (accounts to
   review, LinkedIn checks, reports, payments and commissions to confirm), grouped while unread ("3 accounts
   waiting"). Job seekers set job alerts by role, company and/or technology (e.g. "Kubernetes", matched as a whole
   word in the title and description); everything set in one alert must match. An approved user is told what to do

@@ -101,7 +101,9 @@ class NotificationQuietTest {
         assertThat(NotificationChannels.emails(NotificationType.NEW_CHAT_MESSAGE)).isFalse();
         assertThat(NotificationChannels.emails(NotificationType.REQUEST_STATUS_CHANGED)).isFalse();
         assertThat(NotificationChannels.emails(NotificationType.NEW_OPPORTUNITY_MATCH)).isFalse();
-        assertThat(NotificationChannels.emails(NotificationType.ACCOUNT_APPROVED)).isTrue();
-        assertThat(NotificationChannels.emails(NotificationType.PAYMENT_DUE)).isTrue();
+        assertThat(NotificationChannels.emails(NotificationType.PAYMENT_DUE)).isFalse();
+        assertThat(NotificationChannels.emails(NotificationType.VERIFICATION_APPROVED)).isFalse();
+        assertThat(NotificationChannels.EMAIL).containsExactlyInAnyOrder(NotificationType.ACCOUNT_APPROVED,
+                NotificationType.ACCOUNT_REJECTED, NotificationType.ACCOUNT_BLOCKED, NotificationType.ACCOUNT_UNBLOCKED);
     }
 }
