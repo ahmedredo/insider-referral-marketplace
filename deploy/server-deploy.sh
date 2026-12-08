@@ -11,6 +11,11 @@ aws s3 cp "s3://$BUCKET/config/prolink.env" .env --only-show-errors
 sed -i "s/^RELEASE=.*/RELEASE=$RELEASE/" .env
 chmod 600 .env
 mkdir -p secrets
+# push notifications (PUSH_PROVIDER=fcm in prolink.env): the Firebase service-account key, when it's in the bucket
+if aws s3 ls "s3://$BUCKET/config/fcm.json" >/dev/null 2>&1; then
+  aws s3 cp "s3://$BUCKET/config/fcm.json" secrets/fcm.json --only-show-errors
+  chown 10001 secrets/fcm.json && chmod 600 secrets/fcm.json # only the app container's user (uid 10001, backend/Dockerfile)
+fi
 aws s3 cp "s3://$BUCKET/releases/images-$RELEASE.tar.gz" - | gunzip | docker load
 docker compose -f docker-compose.prod.yml -f docker-compose.aws.yml up -d --no-build --remove-orphans
 docker image prune -f >/dev/null
