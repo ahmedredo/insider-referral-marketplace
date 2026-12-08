@@ -30,4 +30,8 @@ aws ssm send-command --instance-ids i-0f1d9b2773292fb07 --document-name AWS-RunS
 To change a setting: edit `prolink.env`, upload it to `config/prolink.env`, and run `server-deploy.sh` with the current
 release. The backend needs about 2 minutes to start on this server.
 
+Push notifications: upload the Firebase service-account key (Firebase project `prolink-fe85f` → Project settings →
+Service accounts) to `config/fcm.json`, set `PUSH_PROVIDER=fcm` in `prolink.env`, and run `server-deploy.sh` with the
+current release; it copies the key to `secrets/fcm.json`.
+
 Shell on the server: `aws ssm start-session --target i-0f1d9b2773292fb07` (needs the Session Manager plugin).
