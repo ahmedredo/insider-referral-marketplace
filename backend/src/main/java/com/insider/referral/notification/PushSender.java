@@ -72,12 +72,16 @@ public interface PushSender {
                 try {
                     credentials.refreshIfExpired();
                     String accessToken = credentials.getAccessToken().getTokenValue();
+                    // one entry per notification in the phone's tray: a later push for the same chat or request
+                    // replaces the earlier one instead of stacking up
+                    String collapse = "n" + data.getOrDefault("notificationId", "");
                     Map<String, Object> message = Map.of("message", Map.of(
                             "token", token,
                             "notification", Map.of("title", title, "body", body),
                             "data", data,
-                            "android", Map.of("priority", "high"),
-                            "apns", Map.of("payload", Map.of("aps", Map.of("sound", "default")))));
+                            "android", Map.of("priority", "high", "notification", Map.of("tag", collapse)),
+                            "apns", Map.of("headers", Map.of("apns-collapse-id", collapse),
+                                    "payload", Map.of("aps", Map.of("sound", "default")))));
                     HttpResponse<String> res = http.send(HttpRequest.newBuilder(uri)
                             .header("Authorization", "Bearer " + accessToken)
                             .header("Content-Type", "application/json; charset=UTF-8")

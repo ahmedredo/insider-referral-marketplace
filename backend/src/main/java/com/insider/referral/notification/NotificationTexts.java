@@ -51,6 +51,18 @@ public final class NotificationTexts {
             Map.entry(NotificationType.REPORT_OUTCOME, new Text("Report resolved", "A report on request #{requestId} was resolved.")),
             Map.entry(NotificationType.ACCOUNT_BLOCKED, new Text("Account blocked", "Your account was blocked. Reason: {reason}")));
 
+    /** Grouped job alerts that cover several jobs (payload variant MANY). */
+    private static final Map<NotificationType, Text> MANY = Map.of(
+            NotificationType.NEW_OPPORTUNITY_MATCH, new Text("New opportunities for you",
+                    "{count} new opportunities match what you're looking for. Latest: {title} at {company}."),
+            NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunities at your company",
+                    "{count} new opportunities at {company}. Latest: {title}. Set your consultation fee to offer referrals."));
+
+    private static Text text(NotificationType type, Map<String, Object> payload) {
+        if (payload != null && "MANY".equals(payload.get("variant")) && MANY.containsKey(type)) return MANY.get(type);
+        return TEXTS.get(type);
+    }
+
     private static final Map<String, String> STATUS = Map.ofEntries(
             Map.entry("REQUESTED", "Requested"),
             Map.entry("UNDER_REVIEW", "Under review"),
@@ -85,13 +97,15 @@ public final class NotificationTexts {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");
 
-    public static String title(NotificationType type) {
-        Text t = TEXTS.get(type);
+    public static String title(NotificationType type) { return title(type, null); }
+
+    public static String title(NotificationType type, Map<String, Object> payload) {
+        Text t = text(type, payload);
         return t == null ? "Update" : t.title();
     }
 
     public static String body(NotificationType type, Map<String, Object> payload) {
-        Text t = TEXTS.get(type);
+        Text t = text(type, payload);
         if (t == null) return "";
         Matcher m = PLACEHOLDER.matcher(t.body());
         StringBuilder sb = new StringBuilder();

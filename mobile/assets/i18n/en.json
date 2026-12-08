@@ -232,6 +232,8 @@
  "notif.markAll": "Mark all as read",
  "notif.NEW_OPPORTUNITY_MATCH": "New opportunity for you: {title} at {company}",
  "notif.NEW_OPPORTUNITY_IN_COMPANY": "New opportunity at {company}: {title}. Want to offer consultation and referrals for it? Set your consultation fee.",
+ "notif.NEW_OPPORTUNITY_MATCH.MANY": "{count} new opportunities match what you're looking for. Latest: {title} at {company}",
+ "notif.NEW_OPPORTUNITY_IN_COMPANY.MANY": "{count} new opportunities at {company}. Latest: {title}. Set your consultation fee to offer referrals.",
  "notif.NEW_REQUEST": "New referral request for {opportunityTitle}",
  "notif.REQUEST_STATUS_CHANGED": "Request #{requestId} is now: {toLabel}",
  "notif.REQUEST_EXPIRING_SOON": "Request #{requestId} expires in 24 hours",

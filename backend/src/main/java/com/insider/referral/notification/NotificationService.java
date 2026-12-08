@@ -19,8 +19,23 @@ import com.insider.referral.user.UserRepository;
 
 @Service
 public class NotificationService {
-    /** Published inside the transaction; delivered (WebSocket / email / push) only after commit. */
-    public record NotificationCreated(Long notificationId, Long userId, NotificationType type, Map<String, Object> payload) {}
+    /**
+     * Published inside the transaction; delivered (WebSocket / email / push) only after commit. {@code repeat}: this
+     * only added to a notification the user hasn't read yet and was updated a moment ago (a chat that keeps going,
+     * more jobs for you), so the app updates its list quietly and the phone doesn't buzz again.
+     */
+    public record NotificationCreated(Long notificationId, Long userId, NotificationType type, Map<String, Object> payload,
+                                      boolean repeat) {
+        public NotificationCreated(Long notificationId, Long userId, NotificationType type, Map<String, Object> payload) {
+            this(notificationId, userId, type, payload, false);
+        }
+    }
+
+    /** A grouped notification updated again within this time stays quiet (no new push, banner or email). */
+    static final java.time.Duration QUIET_FOR = java.time.Duration.ofMinutes(30);
+
+    /** Payload key for the page a grouped notification opens once it covers more than one thing. */
+    static final String LINK_WHEN_MANY = "linkWhenMany";
 
     private final NotificationRepository repo;
     private final ApplicationEventPublisher events;
@@ -85,6 +100,8 @@ public class NotificationService {
     @Transactional
     public void notifyGrouped(Long userId, NotificationType type, String groupKey, Map<String, Object> payload) {
         Notification n = repo.findFirstByUserIdAndGroupKeyAndReadAtIsNullOrderByIdDesc(userId, groupKey).orElse(null);
+        Instant now = Instant.now(clock);
+        boolean repeat = n != null && n.getCreatedAt() != null && n.getCreatedAt().isAfter(now.minus(QUIET_FOR));
         int count = 1;
         if (n != null) {
             try {
@@ -100,14 +117,19 @@ public class NotificationService {
         }
         Map<String, Object> full = new HashMap<>(payload);
         full.put("count", count);
+        Object many = full.remove(LINK_WHEN_MANY);
+        if (many != null && count > 1) {
+            full.put("link", many);
+            full.put("variant", "MANY"); // "New opportunities for you (3)" instead of only the latest
+        }
         try {
             n.setPayloadJson(mapper.writeValueAsString(full));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
-        n.setCreatedAt(Instant.now(clock));
+        n.setCreatedAt(now);
         repo.save(n);
-        events.publishEvent(new NotificationCreated(n.getId(), userId, type, full));
+        events.publishEvent(new NotificationCreated(n.getId(), userId, type, full, repeat));
     }
 
     @Transactional
@@ -127,6 +149,17 @@ public class NotificationService {
     @Transactional
     public void notifyAll(Collection<Long> userIds, NotificationType type, Map<String, Object> payload) {
         userIds.forEach(id -> notify(id, type, payload));
+    }
+
+    /**
+     * New jobs for many people at once: one notification per person and kind while unread ("New opportunities
+     * for you (3)"), opening the newest job, or the job list ([linkWhenMany]) once there are several.
+     */
+    @Transactional
+    public void notifyAllGrouped(Collection<Long> userIds, NotificationType type, Map<String, Object> payload, String linkWhenMany) {
+        Map<String, Object> p = new HashMap<>(payload);
+        p.put(LINK_WHEN_MANY, linkWhenMany);
+        userIds.forEach(id -> notifyGrouped(id, type, "jobs:" + type.name(), p));
     }
 
     public List<Notification> list(Long userId, int page, int size) { return list(userId, page, size, false); }

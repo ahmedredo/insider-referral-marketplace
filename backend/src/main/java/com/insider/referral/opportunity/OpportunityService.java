@@ -134,8 +134,8 @@ public class OpportunityService {
     private void notifyNewOpportunity(Opportunity o, Long posterId) {
         String company = companyName(o.getCompanyId());
         List<Long> colleagues = referrers.findVerifiedColleagues(o.getCompanyId(), posterId);
-        notifications.notifyAll(colleagues, NotificationType.NEW_OPPORTUNITY_IN_COMPANY, Map.of("opportunityId", o.getId(),
-                "title", o.getTitle(), "company", company, "link", "/opportunities/" + o.getId() + "?join=1"));
+        notifications.notifyAllGrouped(colleagues, NotificationType.NEW_OPPORTUNITY_IN_COMPANY, Map.of("opportunityId", o.getId(),
+                "title", o.getTitle(), "company", company, "link", "/opportunities/" + o.getId() + "?join=1"), "/opportunities");
 
         java.util.Set<Long> skip = new java.util.HashSet<>(colleagues);
         skip.add(posterId);
@@ -148,8 +148,8 @@ public class OpportunityService {
                         o.getCompanyId(), o.getSeniority(), o.getLocation())
                 .stream().filter(i -> i.getKeyword() == null || keywordMatches(i.getKeyword(), text, jobSkills))
                 .map(i -> i.getUserId()).distinct().filter(id -> !skip.contains(id)).toList();
-        notifications.notifyAll(candidates, NotificationType.NEW_OPPORTUNITY_MATCH, Map.of("opportunityId", o.getId(),
-                "title", o.getTitle(), "company", company, "link", "/opportunities/" + o.getId()));
+        notifications.notifyAllGrouped(candidates, NotificationType.NEW_OPPORTUNITY_MATCH, Map.of("opportunityId", o.getId(),
+                "title", o.getTitle(), "company", company, "link", "/opportunities/" + o.getId()), "/opportunities");
     }
 
     private boolean keywordMatches(String keyword, String text, java.util.Set<Long> jobSkills) {
