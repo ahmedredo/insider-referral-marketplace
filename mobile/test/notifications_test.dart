@@ -145,4 +145,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NotificationBanner), findsNothing);
   });
+
+  testWidgets('pop-up: a quiet repeat (more messages a moment later) shows no banner', (tester) async {
+    final adapter = FakeAdapter(
+      withRefresh((o) async {
+        final p = o.path.replaceFirst('/api/v1', '');
+        if (p == '/notifications') return (200, <Object>[]);
+        if (p == '/notifications/unread-count') return (200, {'count': 0});
+        if (p == '/opportunities') return (200, {'content': [], 'totalElements': 0, 'totalPages': 0, 'number': 0, 'size': 20});
+        return (404, {'code': 'NOT_FOUND', 'message': p});
+      }),
+    );
+    final c = await pumpApp(tester, adapter: adapter, store: signedInStore());
+    c.read(realtimeProvider).debugEmit(
+      notification: {'id': 3, 'type': 'NEW_CHAT_MESSAGE', 'count': 2, 'requestId': '4', 'link': '/requests/4/chat', 'repeat': true},
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationBanner), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
 }

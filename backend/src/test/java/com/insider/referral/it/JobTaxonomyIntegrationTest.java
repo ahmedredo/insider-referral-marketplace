@@ -103,7 +103,11 @@ class JobTaxonomyIntegrationTest {
         assertThat(body(get(null, "/api/v1/skills?q=solid")).toString()).contains("SolidWorks");
 
         // ---- who was told
-        assertThat(matches(engAuto)).contains("HVAC Design Engineer", "Site Engineer");
+        // two jobs for the same person: one alert ("2 new opportunities…, latest: Site Engineer") that opens the job list
+        assertThat(matches(engAuto)).containsExactly("Site Engineer");
+        JsonNode engAlert = json.readTree(body(get(engAuto, "/api/v1/notifications")).get(0).get("payloadJson").asText());
+        assertThat(engAlert.get("count").asInt()).isEqualTo(2);
+        assertThat(engAlert.get("link").asText()).isEqualTo("/opportunities");
         assertThat(matches(civilOnly)).containsExactly("Site Engineer");
         assertThat(matches(cad)).containsExactly("HVAC Design Engineer");
 

@@ -57,6 +57,8 @@ class _NotificationPopupHostState extends ConsumerState<NotificationPopupHost> {
   void _onLive(Json j) {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    // more of the same a moment later (the chat goes on, more job alerts): the lists update, no second banner
+    if (j['repeat'] == true) return;
     final n = AppNotification(
       id: j['id'] is num ? (j['id'] as num).toInt() : int.tryParse('${j['id']}') ?? 0,
       type: '${j['type'] ?? ''}',

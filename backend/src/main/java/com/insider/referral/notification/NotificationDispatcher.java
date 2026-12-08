@@ -56,6 +56,8 @@ public class NotificationDispatcher {
         Map<String, Object> msg = new HashMap<>(e.payload());
         msg.put("id", e.notificationId());
         msg.put("type", e.type().name());
+        // the app and website refresh their lists either way; a repeat shows no banner
+        if (e.repeat()) msg.put("repeat", true);
         try {
             ws.convertAndSendToUser(String.valueOf(e.userId()), "/queue/notifications", msg);
         } catch (RuntimeException ex) {
@@ -66,12 +68,14 @@ public class NotificationDispatcher {
         if (user == null) return;
         Object link = e.payload().get("link");
 
-        String title = NotificationTexts.title(e.type());
+        String title = NotificationTexts.title(e.type(), e.payload());
         String body = NotificationTexts.body(e.type(), e.payload());
         Map<String, String> data = new HashMap<>();
         data.put("type", e.type().name());
         data.put("notificationId", String.valueOf(e.notificationId()));
         if (link != null) data.put("link", link.toString());
+        // one buzz per thing until it's read: more chat messages or job alerts a moment later only update it
+        if (e.repeat()) return;
         devices.findByUserId(e.userId()).forEach(d -> {
             try {
                 push.send(d.getToken(), title, body, data);
@@ -82,11 +86,11 @@ public class NotificationDispatcher {
             }
         });
 
-        // Chat messages are too chatty for email; the in-app badge and push cover them.
-        // Only confirmed addresses (Google ones are): a typo must not send someone else our emails.
-        // Username accounts have no email and get in-app + push only.
-        if (mailEnabled && user.isEmailVerified() && user.getEmail() != null && !user.getEmail().isBlank()
-                && e.type() != NotificationType.NEW_CHAT_MESSAGE) {
+        // Email only for what matters even when you're away (NotificationChannels.EMAIL); everything else stays in
+        // the app and on the phone. Only confirmed addresses (Google ones are): a typo must not send someone else
+        // our emails. Username accounts have no email and get in-app + push only.
+        if (mailEnabled && NotificationChannels.emails(e.type()) && user.isEmailVerified() && user.getEmail() != null
+                && !user.getEmail().isBlank()) {
             JavaMailSender sender = mail.getIfAvailable();
             if (sender == null) return;
             String url = link == null ? null : webBaseUrl + link;
