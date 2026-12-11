@@ -1,0 +1,14 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.prolinkcareers.app",
+      "sha256_cert_fingerprints": [
+        "6A:A0:60:D3:F6:8F:EF:0D:E1:64:3C:72:96:7D:D7:CC:16:F0:75:D6:AF:7E:13:81:39:15:74:AF:17:C1:1B:1A",
+        "14:BF:48:56:DD:6E:AA:34:A9:B0:08:C1:07:83:93:21:04:88:02:24:99:68:17:05:63:0C:68:81:F6:0F:70:AC",
+        "53:3F:1E:78:5C:31:FF:42:0C:7C:B5:5C:3F:EB:F2:4A:88:1C:4A:E2:69:1B:7F:6A:8E:FE:B6:BA:0A:9F:95:AF"
+      ]
+    }
+  }
+]
