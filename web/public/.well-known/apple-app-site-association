@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["WNX4WW53N7.com.prolinkcareers.app"],
+        "components": [
+          { "/": "/reset-password", "comment": "Choose a new password" },
+          { "/": "/verify-email", "comment": "Confirm the email address" }
+        ]
+      }
+    ]
+  }
+}
