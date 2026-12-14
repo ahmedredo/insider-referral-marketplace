@@ -7,8 +7,8 @@
 // confirm-email links in our emails open the app. See mobile/app_links/README.md. To turn them on: set
 // APP_LINK_HOST, enable "Associated Domains" for the App ID, and switch RUNNER_ENTITLEMENTS to
 // Runner/RunnerAppLinks.entitlements (Sign in with Apple + associated domains).
-APP_LINK_HOST = app-links.invalid
-RUNNER_ENTITLEMENTS = Runner/Runner.entitlements
+APP_LINK_HOST = prolinkcareers.com
+RUNNER_ENTITLEMENTS = Runner/RunnerAppLinks.entitlements
 // Free Apple ID (personal team, testing on your own iPhone): personal teams can't sign Sign in with Apple, so use
 // this line instead of the one above. Don't commit it: App Store builds need Sign in with Apple.
 // RUNNER_ENTITLEMENTS = Runner/RunnerFreeTeam.entitlements
