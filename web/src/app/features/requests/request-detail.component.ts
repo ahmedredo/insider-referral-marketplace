@@ -56,7 +56,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
             <div class="notice warn stack" role="alert" style="gap:.6rem">
               <div>
                 <strong style="display:block">{{ 'req.confirmInterviewTitle' | t }}</strong>
-                <span class="small">{{ 'req.confirmInterviewText' | t }}</span>
+                <span class="small">{{ (r.price === 0 ? 'req.confirmInterviewTextFree' : 'req.confirmInterviewText') | t }}</span>
               </div>
               <div class="row">
                 <button (click)="run(api.confirmInterview(r.id))" [disabled]="busy()">{{ 'req.confirmInterview' | t }}</button>
@@ -88,7 +88,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
                   <a class="btn secondary" [href]="r.candidate.linkedinUrl" target="_blank" rel="noopener">{{ 'req.linkedin' | t }} ↗</a>
                 </div>
               }
-              <div class="row spread small"><span class="muted">{{ 'req.price' | t }}</span><strong>{{ i18n.money(r.price) }}</strong></div>
+              <div class="row spread small"><span class="muted">{{ 'req.price' | t }}</span><strong>{{ i18n.price(r.price) }}</strong></div>
               @if (r.payoutMode) { <span class="muted small">{{ 'req.payoutLocked' | t: { mode: ('payout.' + r.payoutMode | t) } }}</span> }
               @if (r.expiresAt) { <span class="muted small">{{ 'req.expires' | t: { t: i18n.date(r.expiresAt) } }}</span> }
               @if (r.message) {
@@ -110,7 +110,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
                 }
               }
               @if (isCandidate && r.status === 'REFERRED') {
-                <button (click)="run(api.markInterview(r.id))" [disabled]="busy()">{{ 'req.iGotInterview' | t }}</button>
+                <button (click)="run(api.markInterview(r.id))" [disabled]="busy()">{{ (r.price === 0 ? 'req.iGotInterviewFree' : 'req.iGotInterview') | t }}</button>
               }
               @if (wasAccepted() && !isAdmin) {
                 <button class="secondary" (click)="reportDlg.showModal()">⚑ {{ 'report.button' | t }}</button>
@@ -260,7 +260,8 @@ export class RequestDetailComponent implements OnInit {
   chatWritable = computed(() => CHAT_WRITABLE.includes(this.req()?.status as RequestStatus));
   showPayment = computed(() => {
     const r = this.req();
-    return !!r && PAYMENT_STAGE.includes(r.status) && !r.awaitingInterviewConfirm;
+    // a free referral (price 0) has no payment
+    return !!r && r.price !== 0 && PAYMENT_STAGE.includes(r.status) && !r.awaitingInterviewConfirm;
   });
 
   closedReason = computed(() => {

@@ -48,6 +48,8 @@ public final class RequestStateMachine {
         // cancel one, when a dispute shows the interview never happened (a false claim), and then nothing is due.
         on(INTERVIEW_SCHEDULED, CANCEL, CANCELLED, ADMIN);
         on(PAID, COMPLETE, COMPLETED, SYSTEM, ADMIN);
+        // a free referral (price 0): once the interview is confirmed there is nothing to pay, so it's done
+        on(INTERVIEW_SCHEDULED, COMPLETE, COMPLETED, SYSTEM, ADMIN);
 
         for (RequestStatus s : RequestStatus.PRE_REFERRAL) {
             on(s, EXPIRE, EXPIRED, SYSTEM);

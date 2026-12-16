@@ -289,7 +289,7 @@ public class ReferralRequestService {
             notifications.notify(r.getCandidateId(), NotificationType.INTERVIEW_CONFIRM_NEEDED,
                     Map.of("requestId", r.getId(), "link", "/requests/" + r.getId()));
         } else {
-            notifyPaymentDue(r);
+            interviewConfirmed(r);
         }
         return r;
     }
@@ -302,7 +302,7 @@ public class ReferralRequestService {
         }
         r.setInterviewClaimedAt(null);
         recordHistory(r, r.getStatus(), r.getStatus(), Actor.candidate(candidateId), "INTERVIEW_CONFIRMED", null);
-        notifyPaymentDue(r);
+        interviewConfirmed(r);
         return r;
     }
 
@@ -425,8 +425,20 @@ public class ReferralRequestService {
         if (actor.type() != ActorType.REFERRER) notifications.notify(r.getReferrerId(), NotificationType.REQUEST_STATUS_CHANGED, payload);
     }
 
-    private void notifyPaymentDue(ReferralRequest r) {
+    /**
+     * The interview is confirmed: the consultation fee is due, or, for a free referral (price 0), there is nothing to
+     * pay, no proof and no commission, so the request is completed at once.
+     */
+    private void interviewConfirmed(ReferralRequest r) {
+        if (isFree(r)) {
+            apply(r, RequestEvent.COMPLETE, Actor.SYSTEM, "FREE_REFERRAL", null);
+            return;
+        }
         events.publishEvent(new PaymentDueEvent(r.getId()));
+    }
+
+    public static boolean isFree(ReferralRequest r) {
+        return r.getPrice() == null || r.getPrice().signum() == 0;
     }
 
     // ------------------------------------------------------------------ payments / disputes / admin (phases 6-7)
@@ -463,7 +475,7 @@ public class ReferralRequestService {
         if (r.getStatus() != RequestStatus.INTERVIEW_SCHEDULED) throw ApiException.conflict("INVALID_TRANSITION", "No interview to confirm");
         r.setInterviewClaimedAt(null);
         recordHistory(r, r.getStatus(), r.getStatus(), Actor.admin(adminId), "INTERVIEW_CONFIRMED_BY_ADMIN", null);
-        notifyPaymentDue(r);
+        interviewConfirmed(r);
         return r;
     }
 

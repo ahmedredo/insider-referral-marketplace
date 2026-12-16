@@ -272,7 +272,7 @@ class RequestCard extends ConsumerWidget {
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      [other, t.date(r.createdAt, withTime: false), t.money(r.price)].where((s) => s.isNotEmpty).join(' · '),
+                      [other, t.date(r.createdAt, withTime: false), t.price(r.price)].where((s) => s.isNotEmpty).join(' · '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),

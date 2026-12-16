@@ -49,6 +49,7 @@ public final class ProfileDtos {
                                         /** Show the job title to job seekers (the company is always shown). */
                                         Boolean showRoleTitle) {}
 
+    /** {@code maxPrice}: the highest fee the admins allow; 0 (a free referral) is always allowed. */
     public record PayoutPreview(BigDecimal price, BigDecimal directCommissionPct, BigDecimal directNet,
-                                BigDecimal platformCommissionPct, BigDecimal platformNet) {}
+                                BigDecimal platformCommissionPct, BigDecimal platformNet, BigDecimal maxPrice) {}
 }

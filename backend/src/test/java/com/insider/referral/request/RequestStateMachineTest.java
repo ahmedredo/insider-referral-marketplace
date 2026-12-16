@@ -110,7 +110,15 @@ class RequestStateMachineTest {
         assertInvalid(UNDER_REVIEW, MARK_REFERRED);
         assertInvalid(ACCEPTED, MARK_INTERVIEW);
         assertInvalid(REFERRED, CONFIRM_PAYMENT);
-        assertInvalid(INTERVIEW_SCHEDULED, COMPLETE);
+        assertInvalid(REFERRED, COMPLETE);
+    }
+
+    @Test
+    void aFreeReferralCompletesFromTheInterviewOnlyThroughTheSystem() {
+        // the service does this only when the price is 0 (nothing to pay); people can't skip the payment themselves
+        assertThat(RequestStateMachine.next(INTERVIEW_SCHEDULED, COMPLETE, SYSTEM)).isEqualTo(COMPLETED);
+        assertForbidden(INTERVIEW_SCHEDULED, COMPLETE, REFERRER);
+        assertForbidden(INTERVIEW_SCHEDULED, COMPLETE, CANDIDATE);
     }
 
     @Test

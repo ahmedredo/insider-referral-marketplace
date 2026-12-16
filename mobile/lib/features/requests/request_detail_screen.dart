@@ -119,6 +119,9 @@ class _DetailState extends ConsumerState<_Detail> {
   /// Which side I am on for this request (one account can refer and look for a job).
   bool get _isReferrer => r.viewedAsReferrer;
 
+  /// A free referral (price 0): no consultation fee, no payment, no commission.
+  bool get _free => r.price == 0;
+
   Future<void> _run(Future<RequestView> Function(Api api) call, {String? okText}) async {
     final t = ref.read(i18nProvider);
     setState(() => _busy = true);
@@ -207,7 +210,7 @@ class _DetailState extends ConsumerState<_Detail> {
   Future<void> _interviewThen(I18n t, Map<String, Object?> args, Future<RequestView> Function(Api) call) => _explainThen(
     icon: Icons.celebration_rounded,
     title: t.t('m.j.sheet.c.title'),
-    lines: [t.t('m.j.sheet.c.l1', args), t.t('m.j.sheet.c.l2'), t.t('m.j.sheet.c.l3')],
+    lines: [for (final l in ['l1', 'l2', 'l3']) t.t(t.freeKey('m.j.sheet.c.$l', _free), args)],
     confirm: t.t('m.j.btn.yesGotIt'),
     call: call,
   );
@@ -218,7 +221,7 @@ class _DetailState extends ConsumerState<_Detail> {
   _Now _now(I18n t, Payment? pay, String other) {
     final side = _isReferrer ? 'r' : 'c';
     final args = <String, Object?>{'name': other, 'amount': t.money(r.price)};
-    String say(String key) => t.t('m.j.now.$side.$key', args);
+    String say(String key) => t.t(t.freeKey('m.j.now.$side.$key', _free), args);
     final mine = _isReferrer ? Turn.me : Turn.them;
     final theirs = _isReferrer ? Turn.them : Turn.me;
 
@@ -252,7 +255,7 @@ class _DetailState extends ConsumerState<_Detail> {
               onPressed: () => _explainThen(
                 icon: Icons.event_available_rounded,
                 title: t.t('m.j.sheet.r.title'),
-                lines: [t.t('m.j.sheet.r.l1', args), t.t('m.j.sheet.r.l2', args)],
+                lines: [t.t('m.j.sheet.r.l1', args), t.t(t.freeKey('m.j.sheet.r.l2', _free), args)],
                 confirm: t.t('m.j.btn.yesTheyGotOne'),
                 call: (api) => api.markInterview(r.id),
               ),
@@ -330,7 +333,8 @@ class _DetailState extends ConsumerState<_Detail> {
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     final history = ref.watch(historyProvider(r.id)).valueOrNull ?? const <HistoryEntry>[];
-    final pay = paymentStage.contains(r.status) && !r.awaitingInterviewConfirm
+    // a free referral (price 0) has no payment
+    final pay = !_free && paymentStage.contains(r.status) && !r.awaitingInterviewConfirm
         ? ref.watch(paymentProvider(r.id)).valueOrNull
         : null;
     final other = _isReferrer
@@ -561,8 +565,8 @@ class _Hero extends ConsumerWidget {
                       child: Text.rich(
                         TextSpan(
                           children: [
-                            TextSpan(text: t.money(r.price), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                            TextSpan(text: '  ${t.t('m.req.payLater')}', style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
+                            TextSpan(text: t.price(r.price), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                            TextSpan(text: '  ${t.t(r.price == 0 ? 'req.freeReferral' : 'm.req.payLater')}', style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
                           ],
                         ),
                       ),
@@ -694,12 +698,12 @@ class _JourneyCard extends ConsumerWidget {
                       : i == journey.current
                       ? _StepState.current
                       : _StepState.upcoming,
-                  title: t.t('m.j.s$i'),
+                  title: t.t(t.freeKey('m.j.s$i', r.price == 0)),
                   subtitle: i < journey.done
                       ? (reachedAt(i) == null ? null : t.date(reachedAt(i), withTime: false))
                       : i == journey.current
                       ? null
-                      : t.t('m.j.who.$side.$i', args),
+                      : t.t(t.freeKey('m.j.who.$side.$i', r.price == 0), args),
                   last: i == rows - 1,
                   child: i == journey.current ? _NowPanel(now: now) : null,
                 ),

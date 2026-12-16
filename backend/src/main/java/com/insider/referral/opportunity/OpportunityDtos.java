@@ -22,7 +22,8 @@ public final class OpportunityDtos {
             @Pattern(regexp = "INTERN|JUNIOR|MID|SENIOR|LEAD|MANAGER|DIRECTOR|EXECUTIVE") String seniority,
             @Size(max = 128) String location,
             @Size(max = 10000) String description,
-            @DecimalMin("1") @DecimalMax("100000") BigDecimal price,
+            /** 0: a free referral (no fee, no payment, no commission). At most the admins' offer.maxPrice. */
+            @DecimalMin("0") BigDecimal price,
             @NotNull @Min(1) @Max(500) Integer capacity,
             /** TOTAL (default): stop after {@code capacity} candidates; AT_A_TIME: that many in progress at once. */
             ReferrerOffer.CapacityMode capacityMode,
@@ -32,10 +33,10 @@ public final class OpportunityDtos {
             @Pattern(regexp = "ONSITE|HYBRID|REMOTE") String workMode,
             java.time.LocalDate applicationDeadline) {}
 
-    public record JoinOpportunity(@DecimalMin("1") @DecimalMax("100000") BigDecimal price,
+    public record JoinOpportunity(@DecimalMin("0") BigDecimal price,
                                   @NotNull @Min(1) @Max(500) Integer capacity, ReferrerOffer.CapacityMode capacityMode) {}
 
-    public record UpdateOffer(@DecimalMin("1") @DecimalMax("100000") BigDecimal price,
+    public record UpdateOffer(@DecimalMin("0") BigDecimal price,
                               @Min(1) @Max(500) Integer capacity, ReferrerOffer.CapacityMode capacityMode) {}
 
     public record OpportunityDto(Long id, Long companyId, String companyName, String title, String jobLink,

@@ -20,6 +20,7 @@ import { Toast } from '../../shared/shared';
               <input [name]="k" [(ngModel)]="values[k]" dir="ltr">
             }
             @if (k === 'points.daily') { <span class="muted small">{{ 'admin.settingsDailyPointsHint' | t }}</span> }
+            @if (k === 'offer.maxPrice') { <span class="muted small">{{ 'admin.settingsMaxPriceHint' | t }}</span> }
           </label>
         }
         <button type="submit">{{ 'common.save' | t }}</button>

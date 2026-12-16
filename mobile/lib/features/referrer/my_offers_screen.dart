@@ -182,7 +182,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Text(t.money(o.price), style: theme.textTheme.titleSmall),
+                Text(t.price(o.price), style: theme.textTheme.titleSmall),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(t.t(_countKey, {'n': t.number(o.acceptedCount), 'cap': t.number(o.capacity)}), textAlign: TextAlign.end),

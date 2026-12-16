@@ -77,7 +77,7 @@ public class OpportunityService {
     @Transactional
     public OpportunityDto create(Long referrerId, CreateOpportunity body) {
         ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
-        requireCanPost(me);
+        requireCanPost(me, offerPrice(body.price()));
         String jobLink = blankToNull(body.jobLink());
         boolean internal = Boolean.TRUE.equals(body.internal());
         // a public role needs its job link (it is also how duplicates are found); internal roles have none
@@ -172,7 +172,7 @@ public class OpportunityService {
     @Transactional
     public OfferCard join(Long referrerId, Long opportunityId, JoinOpportunity body) {
         ReferrerProfile me = guards.requireVerifiedReferrer(referrerId);
-        requireCanPost(me);
+        requireCanPost(me, offerPrice(body.price()));
         Opportunity o = openOpportunity(opportunityId);
         if (!o.getCompanyId().equals(me.getCompanyId())) {
             throw ApiException.forbidden("You can only refer for your own company");
@@ -190,7 +190,12 @@ public class OpportunityService {
         if (offer.getStatus() == ReferrerOffer.Status.DELETED || offer.getStatus() == ReferrerOffer.Status.CLEARED) {
             throw ApiException.conflict("OFFER_CLOSED", "Offer is closed");
         }
-        if (body.price() != null) offer.setPrice(body.price()); // existing requests keep their price
+        if (body.price() != null && body.price().compareTo(offer.getPrice()) != 0) {
+            BigDecimal price = offerPrice(body.price());
+            // a free offer turning paid needs the InstaPay details job seekers pay to
+            if (price.signum() > 0) requirePayoutDetails(referrers.findById(referrerId).orElseThrow());
+            offer.setPrice(price); // existing requests keep their price
+        }
         if (body.capacityMode() != null && body.capacityMode() != offer.getCapacityMode()) {
             // recount what counts against the limit in the new mode
             offer.setCapacityMode(body.capacityMode());
@@ -358,7 +363,7 @@ public class OpportunityService {
         ReferrerOffer offer = new ReferrerOffer();
         offer.setOpportunityId(opportunityId);
         offer.setReferrerId(referrerId);
-        offer.setPrice(price != null ? price : settings.getDecimal(SettingKey.DEFAULT_OFFER_PRICE));
+        offer.setPrice(offerPrice(price));
         offer.setCapacity(capacity);
         offer.setCapacityMode(mode == null ? ReferrerOffer.CapacityMode.TOTAL : mode);
         offer.setCreatedAt(Instant.now(clock));
@@ -393,9 +398,23 @@ public class OpportunityService {
 
     /**
      * Posting (or joining) needs: every commission sent with its payment proof (a proof waiting for review is fine,
-     * a rejected one isn't), and, for direct payouts, the InstaPay number and name job seekers pay to.
+     * a rejected one isn't), and, for a paid offer with direct payouts, the InstaPay number and name job seekers pay to.
      */
-    private void requireCanPost(ReferrerProfile me) {
+    /**
+     * The price an offer gets: the referrer's (0 = free), or the default when they gave none. Above the admins'
+     * {@link SettingKey#MAX_OFFER_PRICE} is refused; a default above it is lowered to it.
+     */
+    BigDecimal offerPrice(BigDecimal asked) {
+        BigDecimal max = settings.getDecimal(SettingKey.MAX_OFFER_PRICE);
+        if (asked == null) return settings.getDecimal(SettingKey.DEFAULT_OFFER_PRICE).min(max).max(BigDecimal.ZERO);
+        if (asked.signum() < 0) throw ApiException.badRequest("INVALID_PRICE", "The price can't be negative");
+        if (asked.compareTo(max) > 0) {
+            throw ApiException.badRequest("PRICE_ABOVE_MAX", "The highest price allowed is " + max.stripTrailingZeros().toPlainString() + " EGP");
+        }
+        return asked;
+    }
+
+    private void requireCanPost(ReferrerProfile me, BigDecimal price) {
         Long referrerId = me.getUserId();
         if (commissionGate != null && commissionGate.hasRejectedCommissionProof(referrerId)) {
             throw ApiException.conflict("COMMISSION_PROOF_REJECTED", "We couldn't accept your commission proof. Upload a new one to post jobs again");
@@ -403,6 +422,11 @@ public class OpportunityService {
         if (commissionGate != null && commissionGate.hasUnpaidCommission(referrerId)) {
             throw ApiException.conflict("COMMISSION_UNPAID", "Send our commission and upload the proof to post opportunities again");
         }
+        // a free referral has nothing to pay, so no InstaPay details are needed for it
+        if (price.signum() > 0) requirePayoutDetails(me);
+    }
+
+    private static void requirePayoutDetails(ReferrerProfile me) {
         if (me.getPayoutMode() == ReferrerProfile.PayoutMode.DIRECT
                 && (me.getInstapayNumber() == null || me.getInstapayNumber().isBlank() || me.getInstapayName() == null)) {
             throw ApiException.conflict("PAYOUT_DETAILS_REQUIRED", "Add your InstaPay number and name in your profile to post jobs");

@@ -154,8 +154,8 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(t.money(widget.offer.price), style: theme.textTheme.titleSmall?.copyWith(color: c.brand, fontWeight: FontWeight.w700)),
-                        Text(t.t('m.req.payLater'), textAlign: TextAlign.end, maxLines: 2, style: theme.textTheme.labelSmall?.copyWith(color: c.muted)),
+                        Text(t.price(widget.offer.price), style: theme.textTheme.titleSmall?.copyWith(color: c.brand, fontWeight: FontWeight.w700)),
+                        Text(t.t(widget.offer.price == 0 ? 'req.freeReferral' : 'm.req.payLater'), textAlign: TextAlign.end, maxLines: 2, style: theme.textTheme.labelSmall?.copyWith(color: c.muted)),
                       ],
                     ),
                   ),

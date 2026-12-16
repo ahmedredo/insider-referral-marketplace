@@ -83,14 +83,21 @@ import { LinkedinState } from '../../core/api.models';
             <h3>{{ 'post.join' | t }}</h3>
             <app-posting-hold />
             <div class="row">
-              <label>{{ 'post.price' | t }} <input type="number" min="1" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"></label>
+              <label>{{ 'post.price' | t }} <input type="number" min="0" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"></label>
               <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" [(ngModel)]="join.capacity" name="jc"></label>
             </div>
             <div>
               <app-capacity-mode [(value)]="join.capacityMode" [capacity]="join.capacity" name="joinMode" />
             </div>
             @if (preview(); as pv) {
-              <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
+              @if (joinFee() === 0) {
+                <p class="muted small">{{ 'post.priceFree' | t }}</p>
+              } @else if (pv.maxPrice !== undefined && (joinFee() ?? 0) > pv.maxPrice) {
+                <p class="small" style="color:var(--danger)">{{ 'post.priceTooHigh' | t: { max: pv.maxPrice } }}</p>
+              } @else {
+                <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
+              }
+              @if (pv.maxPrice !== undefined) { <p class="muted small">{{ 'post.priceMax' | t: { max: pv.maxPrice } }}</p> }
             }
             <div><button (click)="joinOpp()">{{ 'post.join' | t }}</button></div>
           </section>
@@ -116,7 +123,7 @@ import { LinkedinState } from '../../core/api.models';
                 <span class="muted small">{{ 'opp.responseTime' | t: { t: duration(c.referrer.stats.avgResponseMinutes) } }}</span>
               }
               <div class="row spread">
-                <strong>{{ i18n.money(c.price) }}</strong>
+                <strong>{{ i18n.price(c.price) }}</strong>
                 <span class="small" [class.muted]="c.status !== 'FULL'">
                   @if (c.capacityMode === 'AT_A_TIME') {
                     {{ c.status === 'FULL' ? ('opp.fullNow' | t) : ('opp.openNow' | t: { n: c.remainingCapacity, cap: c.capacity }) }}
@@ -142,7 +149,7 @@ import { LinkedinState } from '../../core/api.models';
         <form class="stack" (ngSubmit)="send()">
           <h2>{{ 'opp.requestTitle' | t }}</h2>
           @if (selected(); as s) {
-            <p class="muted">{{ s.referrer | refName }} · {{ i18n.money(s.price) }}</p>
+            <p class="muted">{{ s.referrer | refName }} · {{ i18n.price(s.price) }}</p>
           }
           <label>{{ 'opp.message' | t }} <span class="muted small">({{ 'common.optional' | t }})</span>
             <textarea name="msg" [(ngModel)]="message" maxlength="2000" rows="3" [placeholder]="'opp.messagePlaceholder' | t"></textarea>
@@ -261,7 +268,9 @@ export class OpportunityDetailComponent implements OnInit {
   }
 
   loadOffers() { this.api.offers(Number(this.id())).subscribe(o => this.offers.set(o)); }
-  loadPreview() { this.api.payoutPreview(this.join.price || undefined).subscribe(p => this.preview.set(p)); }
+  /** 0 is a free referral; empty means the default fee. */
+  joinFee() { const p = this.join.price as unknown; return p === null || p === undefined || p === '' ? undefined : Number(p); }
+  loadPreview() { this.api.payoutPreview(this.joinFee()).subscribe(p => this.preview.set(p)); }
 
   duration(min: number) {
     return min < 60 ? `${min} min` : min < 1440 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} d`;
@@ -269,7 +278,7 @@ export class OpportunityDetailComponent implements OnInit {
 
   joinOpp() {
     if (!this.join.capacity) { this.toast.err(this.i18n.t('common.fixForm')); return; }
-    this.api.joinOpportunity(Number(this.id()), { price: this.join.price || undefined, capacity: this.join.capacity!, capacityMode: this.join.capacityMode }).subscribe({
+    this.api.joinOpportunity(Number(this.id()), { price: this.joinFee(), capacity: this.join.capacity!, capacityMode: this.join.capacityMode }).subscribe({
       next: () => { this.toast.ok(this.i18n.t('post.joined')); this.myProfile.set(null); this.loadOffers(); },
       error: e => this.toast.err(this.i18n.error(e)),
     });
