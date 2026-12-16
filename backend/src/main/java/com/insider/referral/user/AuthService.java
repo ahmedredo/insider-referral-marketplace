@@ -36,6 +36,7 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwt;
     private final SettingsService settings;
+    private final com.insider.referral.request.PointsService points;
     private final RateLimiter rateLimiter;
     private final GoogleTokenVerifier google;
     private final AppleTokenVerifier apple;
@@ -65,7 +66,9 @@ public class AuthService {
                        @Value("${app.jwt.refresh-ttl}") Duration refreshTtl,
                        @Value("${app.rate-limit.register-per-ip-per-hour:20}") int registerPerIpPerHour,
                        com.insider.referral.notification.NotificationService notifications,
-                       AccountEmailService accountEmails, AdminAccessService adminAccess) {
+                       AccountEmailService accountEmails, AdminAccessService adminAccess,
+                       com.insider.referral.request.PointsService points) {
+        this.points = points;
         this.adminAccess = adminAccess;
         this.notifications = notifications;
         this.accountEmails = accountEmails;
@@ -317,7 +320,7 @@ public class AuthService {
             CandidateProfile p = new CandidateProfile();
             p.setUserId(userId);
             p.setFullName(fullName.trim());
-            p.setPointsBalance(settings.getInt(SettingKey.DAILY_POINTS));
+            p.setPointsBalance(points.dailyAllowance());
             p.setPointsResetAt(now);
             // one real photo per person: a side added later starts with the photo the other side already has
             referrers.findById(userId).ifPresent(r -> p.setPhotoFileId(r.getPhotoFileId()));

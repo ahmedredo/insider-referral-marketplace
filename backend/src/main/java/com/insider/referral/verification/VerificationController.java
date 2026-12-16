@@ -9,7 +9,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import com.insider.referral.common.AuditService;
+import com.insider.referral.request.PointsService;
 import com.insider.referral.security.AuthPrincipal;
+import com.insider.referral.settings.SettingKey;
 import com.insider.referral.settings.SettingsService;
 import com.insider.referral.verification.VerificationService.*;
 
@@ -19,8 +21,11 @@ public class VerificationController {
     private final VerificationService verifications;
     private final SettingsService settings;
     private final AuditService audit;
+    private final PointsService points;
 
-    public VerificationController(VerificationService verifications, SettingsService settings, AuditService audit) {
+    public VerificationController(VerificationService verifications, SettingsService settings, AuditService audit,
+                                  PointsService points) {
+        this.points = points;
         this.verifications = verifications;
         this.settings = settings;
         this.audit = audit;
@@ -83,6 +88,9 @@ public class VerificationController {
 
     @PutMapping("/admin/settings")
     public Map<String, String> updateSettings(@AuthenticationPrincipal AuthPrincipal me, @RequestBody Map<String, String> body) {
+        // a new number of daily points starts tomorrow; today's stays as it is for everyone
+        String daily = body.get(SettingKey.DAILY_POINTS.key());
+        if (daily != null && !daily.trim().equals(settings.get(SettingKey.DAILY_POINTS).trim())) points.keepTodaysAllowance();
         Map<String, String> result = settings.update(body);
         audit.log(me.id(), "SETTINGS_UPDATE", "settings", null, body);
         return result;

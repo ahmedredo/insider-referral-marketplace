@@ -19,6 +19,7 @@ import { Toast } from '../../shared/shared';
             } @else {
               <input [name]="k" [(ngModel)]="values[k]" dir="ltr">
             }
+            @if (k === 'points.daily') { <span class="muted small">{{ 'admin.settingsDailyPointsHint' | t }}</span> }
           </label>
         }
         <button type="submit">{{ 'common.save' | t }}</button>
