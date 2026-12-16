@@ -26,17 +26,14 @@ class SignInIdentity {
 final pendingSignUpProvider = StateProvider<SignInIdentity?>((ref) => null);
 
 /// The server's Google client id, or null when "Continue with Google" is off there (the button is hidden, like on
-/// the website). Unknown (offline) counts as off.
+/// the website). When the server can't be reached the provider holds that error instead (so `valueOrNull` is null
+/// and the button stays hidden), and [GoogleAuth.pick] asks again rather than reporting Google as off.
 final googleClientIdProvider = FutureProvider<String?>((ref) async {
-  try {
-    final id = await ref.read(apiProvider).googleConfig();
-    if (id == null || id.isEmpty) return null;
-    // iOS needs its own client id (and URL scheme); without one the Google SDK would crash, so the button stays off
-    if (Platform.isIOS && id != 'dev' && AppConfig.googleIosClientId.isEmpty) return null;
-    return id;
-  } catch (_) {
-    return null;
-  }
+  final id = await ref.read(apiProvider).googleConfig();
+  if (id == null || id.isEmpty) return null;
+  // iOS needs its own client id (and URL scheme); without one the Google SDK would crash, so the button stays off
+  if (Platform.isIOS && id != 'dev' && AppConfig.googleIosClientId.isEmpty) return null;
+  return id;
 });
 
 /// "Continue with Google": the phone's Google account picker (google_sign_in); the server verifies the ID token.
@@ -48,7 +45,15 @@ class GoogleAuth {
   Future<void>? _init;
 
   Future<SignInIdentity?> pick(BuildContext context) async {
-    final clientId = await ref.read(googleClientIdProvider.future);
+    String? clientId;
+    try {
+      clientId = await ref.read(googleClientIdProvider.future);
+    } catch (_) {
+      // The config couldn't be loaded earlier (offline at app start, a timeout): ask the server again now. If it
+      // still can't be reached, the person sees the connection error, not "Google isn't available".
+      ref.invalidate(googleClientIdProvider);
+      clientId = await ref.read(googleClientIdProvider.future);
+    }
     if (clientId == null) throw const ApiError(status: 400, code: 'GOOGLE_DISABLED');
     // "dev": the server simulates Google (local dev server, or GOOGLE_TEST_MODE): any email and name
     if (clientId == 'dev') {

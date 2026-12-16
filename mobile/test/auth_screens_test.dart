@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +29,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(loc(c), '/register');
     expect(c.read(sharedPrefsProvider).getBool('onboardingSeen'), isTrue);
+  });
+
+  testWidgets('Google: a config call that failed (offline at start) is asked again on tap, not shown as "not available"',
+      (tester) async {
+    var configCalls = 0;
+    final adapter = FakeAdapter((o) async {
+      if (o.path.endsWith('/auth/google/config')) {
+        configCalls++;
+        if (configCalls == 1) throw DioException.connectionError(requestOptions: o, reason: 'offline');
+        return (200, {'clientId': 'dev'});
+      }
+      return (404, null);
+    });
+    final c = await pumpApp(tester, adapter: adapter);
+    expect(loc(c), '/login');
+
+    await tester.tap(find.text(en.t('m.auth.google')));
+    await tester.pump(); // the sheet's text field has a blinking cursor, so it never "settles"
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(configCalls, 2, reason: 'the failed answer is not kept');
+    expect(find.text(en.t('err.GOOGLE_DISABLED')), findsNothing);
+    expect(find.text(en.t('auth.dev.note')), findsOneWidget, reason: 'the sign-in sheet opens');
+  });
+
+  testWidgets('Google: still offline on tap shows the connection error, not "not available"', (tester) async {
+    final adapter = FakeAdapter((o) async {
+      if (o.path.endsWith('/auth/google/config')) throw DioException.connectionError(requestOptions: o, reason: 'offline');
+      return (404, null);
+    });
+    await pumpApp(tester, adapter: adapter);
+    await tester.tap(find.text(en.t('m.auth.google')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('err.GOOGLE_DISABLED')), findsNothing);
   });
 
   testWidgets('login: Continue with Google signs a known account in; no username or password', (tester) async {
