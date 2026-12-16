@@ -7,6 +7,7 @@ import { Verification } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Toast } from '../../shared/shared';
+import { copyText } from '../../core/clipboard';
 
 import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-picker.component';
 
@@ -14,7 +15,9 @@ import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-pick
   selector: 'app-verification',
   standalone: true,
   imports: [FormsModule, RouterLink, TranslatePipe, CompanyPickerComponent],
-  styles: [`.code { font-size: 2.2rem; font-weight: 700; color: var(--brand); }`],
+  styles: [`.code { font-size: 2.2rem; font-weight: 700; color: var(--brand); }
+    .how { margin: 0; padding-inline-start: 1.2rem; display: flex; flex-direction: column; gap: .2rem; }
+    .msg { border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: .5rem .75rem; font-size: .9rem; }`],
   template: `
     <main class="container narrow stack">
       <h1>{{ 'verify.title' | t }}</h1>
@@ -32,8 +35,12 @@ import { CompanyChoice, CompanyPickerComponent } from '../../shared/company-pick
               <div class="notice bad">{{ 'verify.expired' | t }}</div>
             } @else {
               <div class="code mono" dir="ltr">{{ v.otp }}</div>
-              <p>{{ 'verify.instructions' | t: { linkedin: v.linkedinUrl } }}</p>
-              <a class="btn" [href]="v.platformLinkedinUrl" target="_blank" rel="noopener">{{ 'verify.openPage' | t }} ↗</a>
+              <ol class="small how">
+                <li>{{ 'verify.howTo1' | t }}</li><li>{{ 'verify.howTo2' | t }}</li><li>{{ 'verify.howTo3' | t }}</li>
+              </ol>
+              <div class="msg" dir="ltr">{{ 'verify.message' | t: { code: v.otp } }}</div>
+              <a class="btn" [href]="v.platformLinkedinUrl" target="_blank" rel="noopener" (click)="copyMessage(v.otp)">{{ 'verify.copyAndOpen' | t }} ↗</a>
+              <p class="small muted">{{ 'verify.instructions' | t: { linkedin: v.linkedinUrl } }}</p>
               <span class="muted small">{{ 'verify.expires' | t: { t: i18n.date(v.expiresAt) } }}</span>
             }
             @if (auth.holds('CANDIDATE')) {
@@ -80,6 +87,12 @@ export class VerificationComponent implements OnInit {
   i18n = inject(I18n);
   current = signal<Verification | null>(null);
   showForm = signal(false);
+
+  /** Copies "My ProLink verification code is …"; the link itself then opens our LinkedIn page. */
+  copyMessage(code?: string) {
+    copyText(this.i18n.t('verify.message', { code: code ?? '' }));
+    this.toast.ok(this.i18n.t('verify.copied'));
+  }
   busy = signal(false);
   /** The picked company (existing, with id) or a new name. */
   company: CompanyChoice | null = null;
