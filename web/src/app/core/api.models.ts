@@ -175,15 +175,20 @@ export type PaymentStatus = 'DUE' | 'MARKED_PAID' | 'CONFIRMED' | 'PAYOUT_SENT';
 export interface Payment {
   id: number; requestId: number; mode: PayoutMode; status: PaymentStatus; amount: number;
   commissionPct?: number; commissionAmount?: number; referrerNet?: number;
-  instructions?: { method: string; payTo?: string; payToName?: string; checkoutUrl?: string };
+  instructions?: PaymentInstructions;
   payoutReference?: string; dueAt: string; paidMarkedAt?: string; confirmedAt?: string; payoutAt?: string;
 }
 export type CommissionStatus = 'PENDING' | 'PROOF_UPLOADED' | 'PROOF_REJECTED' | 'CONFIRMED';
+/** Where to send money by InstaPay. No payTo: the account isn't set up yet. payLink: InstaPay's pay link (ipn.eg). */
+export interface PaymentInstructions { method: string; payTo?: string; payToName?: string; checkoutUrl?: string; payLink?: string }
+
 export interface Commission {
   id: number; paymentId: number; requestId: number; amount: number; status: CommissionStatus; dueAt: string;
   overdue: boolean; proofFileId?: number; createdAt: string;
   /** why the admin didn't accept the proof (PROOF_REJECTED only) */
   rejectReason?: string;
+  /** our InstaPay, while it is still to pay */
+  instructions?: PaymentInstructions;
 }
 
 export type ReportReason = 'DID_NOT_PAY' | 'DID_NOT_REFER' | 'FAKE_PROFILE' | 'ABUSE' | 'OTHER' | 'INTERVIEW_DISPUTE';

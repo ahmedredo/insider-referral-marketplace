@@ -21,6 +21,12 @@ import { Toast } from '../../shared/shared';
             }
             @if (k === 'points.daily') { <span class="muted small">{{ 'admin.settingsDailyPointsHint' | t }}</span> }
             @if (k === 'offer.maxPrice') { <span class="muted small">{{ 'admin.settingsMaxPriceHint' | t }}</span> }
+            @if (k === 'payment.platformInstapay') {
+              <span class="muted small">{{ 'admin.settingsInstapayHint' | t }}</span>
+              @if (!(original[k] || '').trim()) { <span class="notice bad small" style="margin:0">{{ 'admin.settingsInstapayMissing' | t }}</span> }
+            }
+            @if (k === 'payment.platformInstapayName') { <span class="muted small">{{ 'admin.settingsInstapayNameHint' | t }}</span> }
+            @if (k === 'payment.platformInstapayLink') { <span class="muted small">{{ 'admin.settingsInstapayLinkHint' | t }}</span> }
           </label>
         }
         <button type="submit">{{ 'common.save' | t }}</button>
@@ -33,7 +39,7 @@ export class AdminSettingsComponent implements OnInit {
   private toast = inject(Toast);
   keys = signal<string[]>([]);
   values: Record<string, string> = {};
-  private original: Record<string, string> = {};
+  original: Record<string, string> = {};
 
   ngOnInit() { this.api.settings().subscribe(s => this.apply(s)); }
 

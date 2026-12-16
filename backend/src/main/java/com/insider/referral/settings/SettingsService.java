@@ -66,10 +66,38 @@ public class SettingsService {
             SettingKey key = SettingKey.fromKey(k);
             if (key == null) throw ApiException.badRequest("UNKNOWN_SETTING", "Unknown setting " + k);
             validate(key, v);
-            repo.save(new Setting(key.key(), v));
-            cache.put(key, v);
+            String clean = clean(key, v);
+            repo.save(new Setting(key.key(), clean));
+            cache.put(key, clean);
         });
         return all();
+    }
+
+    /**
+     * The platform's InstaPay details reach every payer, so they get the same checks as a referrer's: the name as
+     * InstaPay shows it (upper-cased), a number or InstaPay address, and only an InstaPay link (ipn.eg).
+     */
+    private static String clean(SettingKey key, String v) {
+        String s = v == null ? "" : v.trim();
+        return switch (key) {
+            case PLATFORM_INSTAPAY_NAME -> {
+                String name = com.insider.referral.profile.InstapayName.normalize(s);
+                yield name == null ? "" : name;
+            }
+            case PLATFORM_INSTAPAY -> {
+                if (!s.isEmpty() && !s.matches("[0-9a-zA-Z@._+-]{4,64}")) {
+                    throw ApiException.badRequest("INVALID_INSTAPAY", "Write the InstaPay number or address, e.g. 01012345678 or name@instapay");
+                }
+                yield s;
+            }
+            case PLATFORM_INSTAPAY_LINK -> {
+                if (!s.isEmpty() && !s.matches("https://ipn\\.eg/[^\\s]{1,200}")) {
+                    throw ApiException.badRequest("INVALID_INSTAPAY_LINK", "Paste the InstaPay payment link, e.g. https://ipn.eg/S/name/instapay/AbC123");
+                }
+                yield s;
+            }
+            default -> v;
+        };
     }
 
     private void validate(SettingKey key, String v) {

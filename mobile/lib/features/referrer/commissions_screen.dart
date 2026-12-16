@@ -8,6 +8,7 @@ import '../../core/auth/session.dart';
 import '../../core/files.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/instapay_box.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
@@ -33,6 +34,11 @@ class CommissionsScreen extends ConsumerWidget {
             padding: const EdgeInsetsDirectional.all(16),
             children: [
               if (list.any((c) => c.overdue)) ...[NoticeBanner(t.t('comm.overdueBlock')), const SizedBox(height: 12)],
+              // our InstaPay, once above the list, while anything is still to pay
+              if (list.map((c) => c.instructions).nonNulls.firstOrNull case final how?) ...[
+                InstapayBox(how: how, introKey: 'comm.payTo', t: t),
+                const SizedBox(height: 12),
+              ],
 
               if (list.isEmpty) MessageView(icon: Icons.check_circle_outline, text: t.t('m.comm.empty')),
               for (final c in list) ...[_CommissionCard(c), const SizedBox(height: 12)],

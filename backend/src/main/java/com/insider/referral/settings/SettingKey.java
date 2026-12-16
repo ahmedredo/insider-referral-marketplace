@@ -25,7 +25,9 @@ public enum SettingKey {
     COMMISSION_OVERDUE_DAYS("payment.commissionOverdueDays", "7"),
     PLATFORM_INSTAPAY("payment.platformInstapay", ""),
     /** As InstaPay shows the platform account, e.g. INSIDER R**** */
-    PLATFORM_INSTAPAY_NAME("payment.platformInstapayName", "");
+    PLATFORM_INSTAPAY_NAME("payment.platformInstapayName", ""),
+    /** InstaPay's payment link for the platform account (https://ipn.eg/...): opens InstaPay with us as the receiver. */
+    PLATFORM_INSTAPAY_LINK("payment.platformInstapayLink", "");
 
     private final String key;
     private final String defaultValue;

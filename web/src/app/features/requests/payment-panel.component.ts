@@ -4,13 +4,13 @@ import { Api } from '../../core/api.service';
 import { Payment } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Toast } from '../../shared/shared';
+import { InstapayBoxComponent } from '../../shared/instapay-box.component';
 
 /** Spec 8 payment step, per viewer: the candidate sees where to pay, the referrer sees their net. */
 @Component({
   selector: 'app-payment-panel',
   standalone: true,
-  imports: [TranslatePipe],
-  styles: [`.payto { font-size: 1.4rem; font-weight: 700; color: var(--brand); }`],
+  imports: [TranslatePipe, InstapayBoxComponent],
   template: `
     @if (payment(); as p) {
       <section class="card stack">
@@ -25,15 +25,8 @@ import { Toast } from '../../shared/shared';
 
         @if (role() === 'CANDIDATE') {
           @if (p.status === 'DUE' && p.instructions) {
-            <div class="notice warn stack">
-              <span>{{ (p.mode === 'DIRECT' ? 'pay.payReferrer' : 'pay.payPlatform') | t }}</span>
-              <span class="payto mono" dir="ltr">{{ p.instructions.payTo || '—' }}</span>
-              @if (p.instructions.payToName) {
-                <span class="small">{{ 'pay.nameOnInstapay' | t }} <strong class="mono" dir="ltr">{{ p.instructions.payToName }}</strong></span>
-                <span class="small">{{ 'pay.checkName' | t }}</span>
-              }
-              <span class="small">{{ 'pay.afterTransfer' | t }}</span>
-            </div>
+            <app-instapay-box [how]="p.instructions" [intro]="p.mode === 'DIRECT' ? 'pay.payReferrer' : 'pay.payPlatform'" />
+            <span class="small">{{ 'pay.afterTransfer' | t }}</span>
             <label class="btn" style="cursor:pointer;align-self:flex-start">
               {{ 'pay.uploadScreenshot' | t }}
               <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden (change)="markPaid($event)" [disabled]="busy()">

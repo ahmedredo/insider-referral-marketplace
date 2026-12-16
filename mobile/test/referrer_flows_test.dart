@@ -213,6 +213,13 @@ class Backend {
               'status': commissionStatus,
               'dueAt': '2026-11-20T10:00:00Z',
               'overdue': overdue,
+              if (commissionStatus == 'PENDING' || commissionStatus == 'PROOF_REJECTED')
+                'instructions': {
+                  'method': 'INSTAPAY',
+                  'payTo': '01112223334',
+                  'payToName': 'PROLINK T***',
+                  'payLink': 'https://ipn.eg/S/prolink/instapay/Ab12Cd',
+                },
             },
           ],
         );
@@ -651,6 +658,28 @@ void main() {
     expect(find.text(en.t('ref.photoSaved')), findsOneWidget);
   });
 
+  testWidgets('payment through ProLink before our number is set: says the details aren\'t ready', (tester) async {
+    final b = Backend()
+      ..side = 'CANDIDATE'
+      ..statuses[4] = 'INTERVIEW_SCHEDULED'
+      ..payments[4] = {
+        'id': 1,
+        'requestId': 4,
+        'mode': 'PLATFORM',
+        'status': 'DUE',
+        'amount': 300,
+        'instructions': {'method': 'INSTAPAY'},
+      };
+    final c = await pumpApp(tester, adapter: FakeAdapter(withRefresh(b.adapter.handler)), store: signedInStore());
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+
+    expect(find.text(en.t('pay.payPlatform')), findsOneWidget);
+    expect(find.text(en.t('pay.detailsMissing')), findsOneWidget);
+    expect(find.text('—'), findsNothing);
+    expect(find.text(en.t('pay.openInstapay')), findsNothing);
+  });
+
   testWidgets('commissions: overdue banner; proof upload', (tester) async {
     final b = Backend()..commissionStatus = 'PENDING';
     final picker = FakePicker()..next = const PickedFile(name: 'transfer.pdf', size: 3000, bytes: [37, 80, 68, 70]);
@@ -665,6 +694,11 @@ void main() {
 
     expect(find.text(en.t('comm.overdueBlock')), findsOneWidget);
     expect(find.text(en.t('comm.overdue')), findsOneWidget);
+    // where to send it: our InstaPay, the name InstaPay shows, and a button that opens InstaPay
+    expect(find.text(en.t('comm.payTo')), findsOneWidget);
+    expect(find.text('01112223334'), findsOneWidget);
+    expect(find.textContaining('PROLINK T***'), findsOneWidget);
+    expect(find.text(en.t('pay.openInstapay')), findsOneWidget);
     b.overdue = false;
     await tester.tap(find.text(en.t('comm.uploadProof')));
     await tester.pumpAndSettle();
