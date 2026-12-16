@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import '../../app/paths.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/google_auth.dart';
+import '../../core/auth/google_web_button.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
@@ -102,6 +107,12 @@ class GoogleButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
+    // in a browser Google signs people in through its own button; a sign-in there continues like a tap here
+    if (kIsWeb && !busy) return _WebGoogleButton(onPicked: onPressed, fallback: _button(t));
+    return _button(t);
+  }
+
+  Widget _button(I18n t) {
     return OutlinedButton(
       onPressed: busy ? null : onPressed,
       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
@@ -118,6 +129,42 @@ class GoogleButton extends ConsumerWidget {
             ),
     );
   }
+}
+
+/// Web: Google's own button once Google is ready (the app's button while it loads, or when Google is simulated).
+class _WebGoogleButton extends ConsumerStatefulWidget {
+  const _WebGoogleButton({required this.onPicked, required this.fallback});
+
+  final VoidCallback onPicked;
+  final Widget fallback;
+
+  @override
+  ConsumerState<_WebGoogleButton> createState() => _WebGoogleButtonState();
+}
+
+class _WebGoogleButtonState extends ConsumerState<_WebGoogleButton> {
+  bool _ready = false;
+  StreamSubscription<void>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    final google = ref.read(googleAuthProvider);
+    _sub = google.webPicks.listen((_) => widget.onPicked());
+    google.prepareWeb().then((ok) {
+      if (mounted && ok) setState(() => _ready = true);
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _ready ? Center(child: SizedBox(height: 52, child: googleRenderedButton())) : widget.fallback;
 }
 
 /// Google's four-colour "G" drawn as text (no image asset needed).

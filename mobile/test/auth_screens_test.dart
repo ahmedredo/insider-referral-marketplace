@@ -260,4 +260,10 @@ class FakeGoogle implements GoogleAuth {
 
   @override
   Future<void> forget() async {}
+
+  @override
+  Future<bool> prepareWeb() async => false;
+
+  @override
+  Stream<void> get webPicks => const Stream.empty();
 }

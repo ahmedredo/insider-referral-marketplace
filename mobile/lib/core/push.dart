@@ -17,6 +17,8 @@ class _FirebaseConfig {
   static const senderId = '651834540645';
 
   static FirebaseOptions? get current {
+    // the web app has no push yet: notifications arrive inside the app (bell + live updates)
+    if (kIsWeb) return null;
     if (Platform.isAndroid) {
       return const FirebaseOptions(
         apiKey: 'AIzaSyCpmjNxuaA8h4IR4ggJfEoMS0qJL3wOE-w',

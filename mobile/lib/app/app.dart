@@ -8,6 +8,7 @@ import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
 import '../features/notifications/notification_popup.dart';
 import 'router.dart';
+import 'shells.dart';
 
 /// Turned off by tests (google_fonts would try to download).
 final useGoogleFontsProvider = Provider<bool>((ref) => true);
@@ -25,7 +26,8 @@ class App extends ConsumerWidget {
       onGenerateTitle: (_) => ref.read(i18nProvider).t('app.name'),
       routerConfig: ref.watch(routerProvider),
       // notifications that arrive while the app is open pop in from the top
-      builder: (context, child) => NotificationPopupHost(child: child ?? const SizedBox.shrink()),
+      // on a laptop-wide browser: side menu + a centred column (phones unchanged)
+      builder: (context, child) => NotificationPopupHost(child: WideFrame(child: child ?? const SizedBox.shrink())),
       // English only, left-to-right, like the website
       locale: Lang.en.locale,
       supportedLocales: [Lang.en.locale],

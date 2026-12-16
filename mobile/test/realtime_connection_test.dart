@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:insider_referral/core/live_socket/live_socket_io.dart';
 import 'package:insider_referral/core/realtime.dart';
 
 /// A tiny STOMP server: answers CONNECT, then sends heart-beats only while [beating] is on.
@@ -57,7 +58,7 @@ void main() {
     await server.start();
     rt = Realtime(
       token: (_) async => 'tok',
-      connect: (_) => WebSocket.connect(server.url),
+      connect: (_) async => IoLiveSocket(await WebSocket.connect(server.url)),
       staleAfter: const Duration(milliseconds: 400),
       checkEvery: const Duration(milliseconds: 50),
     );

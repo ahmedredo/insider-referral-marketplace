@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -32,7 +34,7 @@ final googleClientIdProvider = FutureProvider<String?>((ref) async {
   final id = await ref.read(apiProvider).googleConfig();
   if (id == null || id.isEmpty) return null;
   // iOS needs its own client id (and URL scheme); without one the Google SDK would crash, so the button stays off
-  if (Platform.isIOS && id != 'dev' && AppConfig.googleIosClientId.isEmpty) return null;
+  if (!kIsWeb && Platform.isIOS && id != 'dev' && AppConfig.googleIosClientId.isEmpty) return null;
   return id;
 });
 
@@ -43,6 +45,40 @@ class GoogleAuth {
 
   final Ref ref;
   Future<void>? _init;
+
+  /// Web: who signed in through Google's button, waiting for the screen to use it ([pick] takes it once).
+  SignInIdentity? _webPicked;
+  final _webPicks = StreamController<void>.broadcast();
+
+  /// Web: fires when someone signs in through Google's button; the screen then calls [pick] as if its own button
+  /// had been tapped.
+  Stream<void> get webPicks => _webPicks.stream;
+
+  /// Web: gets Google ready so its button can be shown. Returns false when Google is off or simulated ("dev": the
+  /// app's own button and sheet are used then).
+  Future<bool> prepareWeb() async {
+    final clientId = await ref.read(googleClientIdProvider.future);
+    if (clientId == null || clientId == 'dev') return false;
+    await _initialize(clientId);
+    return true;
+  }
+
+  Future<void> _initialize(String clientId) => _init ??= () async {
+    final google = GoogleSignIn.instance;
+    await google.initialize(
+      clientId: kIsWeb ? clientId : (Platform.isIOS ? AppConfig.googleIosClientId : null),
+      serverClientId: kIsWeb ? null : clientId,
+    );
+    if (kIsWeb) {
+      google.authenticationEvents.listen((e) {
+        if (e is! GoogleSignInAuthenticationEventSignIn) return;
+        final token = e.user.authentication.idToken;
+        if (token == null) return;
+        _webPicked = SignInIdentity(idToken: token, email: e.user.email, name: e.user.displayName);
+        _webPicks.add(null);
+      }, onError: (_) {});
+    }
+  }();
 
   Future<SignInIdentity?> pick(BuildContext context) async {
     String? clientId;
@@ -61,10 +97,13 @@ class GoogleAuth {
       return _devSheet(context);
     }
     final google = GoogleSignIn.instance;
-    await (_init ??= google.initialize(
-      clientId: Platform.isIOS ? AppConfig.googleIosClientId : null,
-      serverClientId: clientId,
-    ));
+    await _initialize(clientId);
+    if (kIsWeb) {
+      // the browser signed in through Google's button; null when nobody did
+      final picked = _webPicked;
+      _webPicked = null;
+      return picked;
+    }
     try {
       final account = await google.authenticate();
       final token = account.authentication.idToken;

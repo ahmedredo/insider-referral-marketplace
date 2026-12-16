@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api.dart';
@@ -38,6 +39,9 @@ class SignedIn extends SessionState {
       SignedIn(me ?? this.me, referrerStatus: referrerStatus ?? this.referrerStatus);
 }
 
+/// Web: stands for the refresh token, which only the browser's HttpOnly cookie holds.
+const webRefreshCookie = 'web-cookie';
+
 final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
 
 /// Swapped for a fake in tests.
@@ -49,8 +53,9 @@ final dioProvider = Provider<Dio>((ref) {
       baseUrl: AppConfig.apiBase,
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 30),
-      // the backend returns the refresh token in the body (not a cookie) for mobile clients
-      headers: {'X-Client': 'mobile'},
+      // phones: the backend returns the refresh token in the body (kept in the Keychain / Keystore). Browsers don't
+      // say so: there it stays in an HttpOnly cookie that page scripts can't read, like the website.
+      headers: {if (!kIsWeb) 'X-Client': 'mobile'},
     ),
   );
   final adapter = ref.watch(httpAdapterProvider);
@@ -169,7 +174,8 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
   Future<String> _doRefresh() async {
     final rt = _refresh;
     if (rt == null) throw const ApiError(status: 401, code: 'INVALID_REFRESH_TOKEN');
-    final t = await _api.refresh(rt);
+    // web: an empty body makes the server use the HttpOnly cookie
+    final t = await _api.refresh(rt == webRefreshCookie ? '' : rt);
     await _keep(t);
     if (state case final SignedIn s) state = s.copyWith(me: t.user);
     return t.accessToken;
@@ -177,7 +183,8 @@ class SessionController extends Notifier<SessionState> implements TokenHooks {
 
   /// Persist the rotated refresh token before anything else uses it.
   Future<void> _keep(TokenResponse t) async {
-    final rt = t.refreshToken;
+    // in a browser the token never reaches the app (HttpOnly cookie): remember only that there is one
+    final rt = t.refreshToken ?? (kIsWeb ? webRefreshCookie : null);
     if (rt == null) throw const ApiError(code: 'NO_REFRESH_TOKEN', message: 'Server did not return a refresh token');
     await _store.writeRefreshToken(rt);
     await _store.writeUser(t.user);

@@ -40,3 +40,6 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# the Flutter web app, built by deploy/build-web-app.sh
+/app-dist

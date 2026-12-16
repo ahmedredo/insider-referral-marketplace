@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- replaced by `flutter build web --base-href /app/` -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="ProLink: ask people who work at a company to refer you, or refer job seekers to your company.">
+  <meta name="theme-color" content="#0F766E">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ProLink">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <title>ProLink</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: #F4F6F9; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0B1220; } }
+    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+    #loading img { width: 72px; height: 72px; border-radius: 16px; animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .55; transform: scale(.96); } }
+  </style>
+</head>
+<body>
+  <!-- shown until the app draws its first frame -->
+  <div id="loading"><img src="icons/Icon-192.png" alt="ProLink is loading"></div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

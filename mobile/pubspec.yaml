@@ -43,7 +43,12 @@ dependencies:
   google_fonts: ^8.2.1
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   url_launcher: ^6.3.3
+  # the web app (prolinkcareers.com/app): the browser's WebSocket and Google's sign-in button (already locked)
+  web: ^1.1.1
+  google_sign_in_web: ^1.1.3
   file_picker: ^13.4.1
   flutter_image_compress: ^2.5.1
   google_sign_in: ^7.2.0
