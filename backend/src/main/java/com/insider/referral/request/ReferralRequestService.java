@@ -289,6 +289,10 @@ public class ReferralRequestService {
             notifications.notify(r.getCandidateId(), NotificationType.INTERVIEW_CONFIRM_NEEDED,
                     Map.of("requestId", r.getId(), "link", "/requests/" + r.getId()));
         } else {
+            // "I got an interview, get prep tips": the job seeker can message the referrer now, and the referrer is asked to help
+            openChatForPrep(r);
+            if (!isFree(r)) notifications.notify(r.getReferrerId(), NotificationType.INTERVIEW_PREP,
+                    Map.of("requestId", r.getId(), "link", "/requests/" + r.getId()));
             interviewConfirmed(r);
         }
         return r;
@@ -302,6 +306,7 @@ public class ReferralRequestService {
         }
         r.setInterviewClaimedAt(null);
         recordHistory(r, r.getStatus(), r.getStatus(), Actor.candidate(candidateId), "INTERVIEW_CONFIRMED", null);
+        openChatForPrep(r);
         interviewConfirmed(r);
         return r;
     }
@@ -435,6 +440,14 @@ public class ReferralRequestService {
             return;
         }
         events.publishEvent(new PaymentDueEvent(r.getId()));
+    }
+
+    /**
+     * Normally the job seeker can write only after the referrer's first message. Once an interview is confirmed they can
+     * write anyway, to ask the referrer how to prepare.
+     */
+    private void openChatForPrep(ReferralRequest r) {
+        if (r.getChatStartedAt() == null) r.setChatStartedAt(Instant.now(clock));
     }
 
     public static boolean isFree(ReferralRequest r) {

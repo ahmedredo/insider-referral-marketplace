@@ -346,6 +346,7 @@ void main() {
     expect(inSheet(find.text(en.t('m.j.sheet.c.title'))), findsOneWidget);
     expect(inSheet(find.textContaining(en.money(300))), findsOneWidget, reason: 'says what it costs before confirming');
     expect(inSheet(find.text(en.t('m.j.sheet.c.l2'))), findsOneWidget, reason: 'and that the points are on hold');
+    expect(inSheet(find.textContaining('now and ask how to prepare')), findsOneWidget, reason: 'the reward: the chat with the referrer');
     expect(b.calls, isNot(contains('POST /requests/4/interview')));
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('m.j.btn.yesGotIt'))));
     await tester.pumpAndSettle();
@@ -390,6 +391,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.j.btn.confirmInterview')));
     await tester.pumpAndSettle();
     expect(inSheet(find.text(en.t('m.j.sheet.c.l2.free'))), findsOneWidget, reason: 'no "points on hold" or fee');
+    expect(inSheet(find.textContaining('ask how to prepare')), findsNothing, reason: 'a free referral ends at once');
     expect(inSheet(find.text(en.t('m.j.sheet.c.l2'))), findsNothing);
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('m.j.btn.yesGotIt'))));
     await tester.pumpAndSettle();

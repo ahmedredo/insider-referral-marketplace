@@ -161,6 +161,7 @@ export const EN_5_7: Record<string, string> = {
   'notif.COMMISSION_OVERDUE': 'Your commission of {amount} EGP is overdue — you can’t accept new requests until it is paid',
   'notif.COMMISSION_CONFIRMED': 'Commission of {amount} EGP confirmed. Thank you!',
   'notif.COMMISSION_PROOF_REJECTED': "We couldn't accept your proof for the {amount} EGP commission: {reason}. Upload a new one to post jobs again.",
+  'notif.INTERVIEW_PREP': "The job seeker you referred (request #{requestId}) got an interview. They can message you now: help them prepare.",
   'notif.INTERVIEW_CONFIRM_NEEDED': 'Your referrer says you got an interview (request #{requestId}). Open it and tell us what happened. Your points are on hold until you answer.',
   'notif.NEW_PROOF': 'New proof added on request #{requestId}',
   'notif.REPORT_OUTCOME': 'A report on request #{requestId} was resolved',

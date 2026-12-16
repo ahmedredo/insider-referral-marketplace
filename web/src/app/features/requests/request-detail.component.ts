@@ -111,6 +111,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
               }
               @if (isCandidate && r.status === 'REFERRED') {
                 <button (click)="run(api.markInterview(r.id))" [disabled]="busy()">{{ (r.price === 0 ? 'req.iGotInterviewFree' : 'req.iGotInterview') | t }}</button>
+                @if (r.price !== 0) { <span class="small muted">{{ 'req.iGotInterviewHint' | t }}</span> }
               }
               @if (wasAccepted() && !isAdmin) {
                 <button class="secondary" (click)="reportDlg.showModal()">⚑ {{ 'report.button' | t }}</button>

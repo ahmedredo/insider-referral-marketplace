@@ -119,6 +119,34 @@ class FreeReferralIntegrationTest {
         }
     }
 
+    @Test
+    void iGotAnInterviewOpensTheChatAndAsksTheReferrerToHelpPrepare() throws Exception {
+        String admin = login("admin_test.local", "admin-pass-123");
+        String referrer = verifiedReferrer(admin, "prep_ref_test.local", "Prep Corp", "PLATFORM");
+        String candidate = register("CANDIDATE", "prep_cand_test.local", "Prep Seeker", "linkedin.com/in/prep-cand");
+        long cv = body(post(candidate, "/api/v1/candidate/cvs", Map.of("label", "CV", "url", "https://drive.google.com/file/d/prep-cv/view")))
+                .get("id").asLong();
+        long opp = body(post(referrer, "/api/v1/opportunities", opportunity("https://jobs.prep.test/1", 300))
+                .andExpect(status().isCreated())).get("id").asLong();
+        long offerId = body(get(null, "/api/v1/opportunities/" + opp + "/offers")).get(0).get("offerId").asLong();
+        long req = body(post(candidate, "/api/v1/requests", Map.of("offerId", offerId, "cvId", cv))).get("id").asLong();
+        post(referrer, "/api/v1/requests/" + req + "/accept", Map.of()).andExpect(status().isOk());
+        post(referrer, "/api/v1/requests/" + req + "/referred", Map.of()).andExpect(status().isOk());
+
+        // the referrer never wrote: the job seeker can't start the chat
+        post(candidate, "/api/v1/requests/" + req + "/chat", Map.of("body", "Any news from HR?"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_WAITING_FOR_REFERRER"));
+
+        // "I got an interview, get prep tips": the fee is due, the chat opens and the referrer is asked to help
+        post(candidate, "/api/v1/requests/" + req + "/interview", Map.of())
+                .andExpect(jsonPath("$.status").value("INTERVIEW_SCHEDULED"))
+                .andExpect(jsonPath("$.chatStartedAt").isNotEmpty());
+        post(candidate, "/api/v1/requests/" + req + "/chat", Map.of("body", "I have an interview, how should I prepare?"))
+                .andExpect(status().isCreated());
+        org.assertj.core.api.Assertions.assertThat(body(get(referrer, "/api/v1/notifications")).toString()).contains("INTERVIEW_PREP");
+        get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.locked").value(true));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private String verifiedReferrer(String admin, String username, String company, String payoutMode) throws Exception {

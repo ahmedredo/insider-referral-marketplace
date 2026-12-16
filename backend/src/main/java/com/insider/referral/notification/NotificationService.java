@@ -61,7 +61,7 @@ public class NotificationService {
             NotificationType.NEW_REQUEST, NotificationType.REQUEST_STATUS_CHANGED, NotificationType.REQUEST_EXPIRING_SOON,
             NotificationType.PAYMENT_DUE, NotificationType.PAYMENT_REMINDER, NotificationType.PAYMENT_MARKED_PAID,
             NotificationType.PAYMENT_CONFIRMED, NotificationType.REPORT_OPENED, NotificationType.REPORT_OUTCOME,
-            NotificationType.INTERVIEW_CONFIRM_NEEDED);
+            NotificationType.INTERVIEW_CONFIRM_NEEDED, NotificationType.INTERVIEW_PREP);
 
     static String requestGroup(Object requestId) { return "request:" + requestId; }
 
