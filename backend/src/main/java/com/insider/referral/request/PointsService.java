@@ -26,10 +26,14 @@ import com.insider.referral.settings.SettingsService;
  * so it comes back as it was (or freshly reset, on a new day).
  * Besides the midnight job, balances are lazily reset on access so a missed job run never
  * leaves a candidate stuck at zero.
+ * <p>When an admin changes the daily points, today's number stays as it was for everyone (see
+ * {@link #keepTodaysAllowance()}); the new number is given at the next reset, 00:00 Cairo.
  */
 @Service
 public class PointsService {
     private static final Logger log = LoggerFactory.getLogger(PointsService.class);
+    /** The daily points in force today, kept when an admin changes them during the day: {@code 2026-12-16=10}. */
+    static final String IN_FORCE_TODAY = "points.daily.inForceToday";
 
     /** {@code locked}: an unpaid interview holds the points; {@code lockedRequestId} is the request to pay for. */
     public record PointsBalance(int balance, int dailyAllowance, Instant nextResetAt, boolean locked, Long lockedRequestId) {
@@ -51,7 +55,8 @@ public class PointsService {
     @Transactional
     public PointsBalance balance(Long candidateId) {
         CandidateProfile p = lockedProfile(candidateId);
-        int daily = settings.getInt(SettingKey.DAILY_POINTS);
+        // never "10 of 5": a balance given before a change still reads as a whole day's points
+        int daily = Math.max(dailyAllowance(), p.getPointsBalance());
         Long unpaid = unpaidInterview(candidateId);
         if (unpaid != null) return new PointsBalance(0, daily, nextResetAt(), true, unpaid);
         return new PointsBalance(p.getPointsBalance(), daily, nextResetAt());
@@ -83,15 +88,44 @@ public class PointsService {
         if (amount <= 0) return;
         CandidateProfile p = lockedProfile(candidateId);
         // Never above the daily allowance: unused points don't accumulate.
-        p.setPointsBalance(Math.min(settings.getInt(SettingKey.DAILY_POINTS), p.getPointsBalance() + amount));
+        p.setPointsBalance(Math.min(Math.max(dailyAllowance(), p.getPointsBalance()), p.getPointsBalance() + amount));
     }
 
     /** Idempotent (sets, not adds), so a second instance running it would be harmless; still locked to run once. */
     @Scheduled(cron = "0 0 0 * * *", zone = "Africa/Cairo")
     @Transactional
     public void dailyReset() {
-        int n = profiles.resetAll(settings.getInt(SettingKey.DAILY_POINTS), Instant.now(clock));
+        int n = profiles.resetAll(dailyAllowance(), Instant.now(clock));
         log.info("Daily points reset for {} candidates", n);
+    }
+
+    /** The points a candidate gets today: the admin's setting, unless it was changed today (then the old one). */
+    public int dailyAllowance() {
+        String kept = settings.internal(IN_FORCE_TODAY);
+        if (kept != null) {
+            String[] parts = kept.split("=", 2);
+            if (parts.length == 2 && parts[0].equals(today().toString())) {
+                try {
+                    return Integer.parseInt(parts[1].trim());
+                } catch (NumberFormatException ignored) {
+                    // unreadable: fall back to the setting
+                }
+            }
+        }
+        return settings.getInt(SettingKey.DAILY_POINTS);
+    }
+
+    /**
+     * Call before changing the daily points: keeps today's number for the rest of the day, so the new one starts
+     * at the next midnight reset. A second change on the same day keeps the number the day started with.
+     */
+    @Transactional
+    public void keepTodaysAllowance() {
+        settings.putInternal(IN_FORCE_TODAY, today() + "=" + dailyAllowance());
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(TimeConfig.CAIRO));
     }
 
     private CandidateProfile lockedProfile(Long candidateId) {
@@ -99,17 +133,17 @@ public class PointsService {
                 .orElseThrow(() -> ApiException.notFound("Candidate profile"));
         Instant todayStart = startOfToday();
         if (p.getPointsResetAt() == null || p.getPointsResetAt().isBefore(todayStart)) {
-            p.setPointsBalance(settings.getInt(SettingKey.DAILY_POINTS));
+            p.setPointsBalance(dailyAllowance());
             p.setPointsResetAt(Instant.now(clock));
         }
         return p;
     }
 
     private Instant startOfToday() {
-        return LocalDate.now(clock.withZone(TimeConfig.CAIRO)).atStartOfDay(TimeConfig.CAIRO).toInstant();
+        return today().atStartOfDay(TimeConfig.CAIRO).toInstant();
     }
 
     private Instant nextResetAt() {
-        return LocalDate.now(clock.withZone(TimeConfig.CAIRO)).plusDays(1).atStartOfDay(TimeConfig.CAIRO).toInstant();
+        return today().plusDays(1).atStartOfDay(TimeConfig.CAIRO).toInstant();
     }
 }

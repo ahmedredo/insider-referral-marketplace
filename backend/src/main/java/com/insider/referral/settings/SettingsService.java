@@ -50,6 +50,16 @@ public class SettingsService {
         return out;
     }
 
+    /** A value the server keeps for itself (not one of the admin form's settings), or null. */
+    public String internal(String key) {
+        return repo.findById(key).map(Setting::getValue).orElse(null);
+    }
+
+    @Transactional
+    public void putInternal(String key, String value) {
+        repo.save(new Setting(key, value));
+    }
+
     @Transactional
     public Map<String, String> update(Map<String, String> values) {
         values.forEach((k, v) -> {

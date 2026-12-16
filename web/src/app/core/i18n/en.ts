@@ -267,6 +267,7 @@ export const EN: Record<string, string> = {
   'admin.expired': 'Code expired',
   'admin.settingsTitle': 'Platform settings',
   'admin.settingsSaved': 'Settings saved',
+  'admin.settingsDailyPointsHint': "A new number starts tomorrow at 00:00 (Cairo) for everyone. Today's points stay as they are.",
 
   'seniority.INTERN': 'Intern',
   'seniority.JUNIOR': 'Junior',
