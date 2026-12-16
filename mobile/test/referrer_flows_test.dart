@@ -23,13 +23,13 @@ class FakePicker implements FilePicking {
   Future<PickedFile?> pickPhoto() async => next;
 }
 
-Map<String, Object?> req(int id, String status, {String? deadline, String side = 'REFERRER'}) => {
+Map<String, Object?> req(int id, String status, {String? deadline, String side = 'REFERRER', num price = 300}) => {
   'id': id,
   'status': status,
   'disputed': false,
   'opportunity': {'id': 7, 'title': 'Backend $id', 'companyName': 'Acme', 'specialization': 'backend-development'},
   'offerId': 1,
-  'price': 300,
+  'price': price,
   'payoutMode': status == 'REQUESTED' || status == 'UNDER_REVIEW' ? null : 'DIRECT',
   'message': 'Hello, I have 3 years with Spring',
   'createdAt': '2026-11-01T10:00:00Z',
@@ -66,6 +66,8 @@ class Backend {
   /// Which side the signed-in user is on for the requests (one account can be both).
   String side = 'REFERRER';
   final statuses = <int, String>{1: 'REQUESTED', 2: 'UNDER_REVIEW', 3: 'ACCEPTED', 4: 'REFERRED'};
+  /// Requests whose fee isn't the usual 300 (0 = a free referral).
+  final prices = <int, num>{};
   final calls = <String>[];
   final bodies = <String, Object?>{};
   final listQueries = <Object?>[];
@@ -105,7 +107,7 @@ class Backend {
         }
         switch ((o.method, action)) {
           case ('GET', ''):
-            return (200, req(id, statuses[id]!, side: side, deadline: deadlines[id]));
+            return (200, req(id, statuses[id]!, side: side, deadline: deadlines[id], price: prices[id] ?? 300));
           case ('GET', '/history'):
             return (
               200,
@@ -125,10 +127,11 @@ class Backend {
             statuses[id] = 'INTERVIEW_SCHEDULED';
           case ('POST', '/interview/confirm'):
             deadlines.remove(id);
+            if (prices[id] == 0) statuses[id] = 'COMPLETED'; // a free referral: nothing to pay, done
           case ('POST', '/interview/dispute'):
             return (201, {'id': 3, 'reason': 'INTERVIEW_DISPUTE', 'status': 'OPEN', 'createdAt': '2026-11-02T10:00:00Z'});
         }
-        return (200, req(id, statuses[id]!, side: side, deadline: deadlines[id]));
+        return (200, req(id, statuses[id]!, side: side, deadline: deadlines[id], price: prices[id] ?? 300));
       }
       if (p == '/requests') {
         listQueries.add(o.queryParameters['status']);
@@ -361,6 +364,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /requests/4/interview/confirm'));
     expect(find.text(en.t('pay.status.DUE')), findsOneWidget, reason: 'the payment is the open step now');
+  });
+
+  testWidgets('free referral: "Free", nothing to pay when confirming the interview, then done (no payment step)', (tester) async {
+    final b = Backend()
+      ..side = 'CANDIDATE'
+      ..statuses[4] = 'INTERVIEW_SCHEDULED'
+      ..deadlines[4] = '2026-12-10T10:00:00Z'
+      ..prices[4] = 0;
+    final c = await pumpApp(tester, adapter: FakeAdapter(withRefresh(b.adapter.handler)), store: signedInStore());
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(en.t('common.free')), findsWidgets);
+    expect(find.textContaining("It's a free referral, so there's nothing to pay"), findsOneWidget);
+    expect(find.text(en.t('m.j.s5.free')), findsOneWidget, reason: 'the fee step says there is none');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, en.t('m.j.btn.confirmInterview')));
+    await tester.tap(find.widgetWithText(FilledButton, en.t('m.j.btn.confirmInterview')));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text(en.t('m.j.sheet.c.l2.free'))), findsOneWidget, reason: 'no "points on hold" or fee');
+    expect(inSheet(find.text(en.t('m.j.sheet.c.l2'))), findsNothing);
+    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('m.j.btn.yesGotIt'))));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /requests/4/interview/confirm'));
+    expect(b.calls.where((x) => x.contains('/payment')), isEmpty, reason: 'a free referral has no payment');
+    expect(find.text(en.t('pay.status.DUE')), findsNothing);
   });
 
   testWidgets('job seeker says the interview did not happen: optional details, sent to our team', (tester) async {

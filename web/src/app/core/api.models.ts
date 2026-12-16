@@ -82,6 +82,8 @@ export interface ReferrerProfile {
   stats: ReferrerStats;
 }
 export interface PayoutPreview {
+  /** The highest fee the admins allow; 0 (free) is always allowed. */
+  maxPrice?: number;
   price: number; directCommissionPct: number; directNet: number; platformCommissionPct: number; platformNet: number;
 }
 

@@ -59,7 +59,9 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
-    final preview = ref.watch(payoutPreviewProvider(_previewPrice != null && _previewPrice! > 0 ? _previewPrice : null));
+    // 0 is a free referral; empty asks for the default fee
+    final preview = ref.watch(payoutPreviewProvider(_previewPrice != null && _previewPrice! >= 0 ? _previewPrice : null));
+    final maxPrice = preview.valueOrNull?.maxPrice;
     final digits = [DigitsOnlyFormatter(max: 6)];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,7 +76,12 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
                 inputFormatters: digits,
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(labelText: t.t('post.price')),
-                validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1 ? t.t('m.val.price') : null,
+                validator: (v) {
+                  final n = int.tryParse(v ?? '');
+                  if (n == null || n < 0) return t.t('m.val.price');
+                  if (maxPrice != null && n > maxPrice) return t.t('post.priceTooHigh', {'max': t.number(maxPrice)});
+                  return null;
+                },
               ),
             ),
             const SizedBox(width: 12),
@@ -114,10 +121,25 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
         preview.when(
           loading: () => const SizedBox(height: 20),
           error: (_, _) => const SizedBox.shrink(),
-          data: (p) => Text(
-            t.t('post.net', {'direct': t.number(p.directNet), 'platform': t.number(p.platformNet)}),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          data: (p) {
+            final small = Theme.of(context).textTheme.bodySmall;
+            final free = _previewPrice == 0;
+            final tooHigh = p.maxPrice != null && (_previewPrice ?? 0) > p.maxPrice!;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  free
+                      ? t.t('post.priceFree')
+                      : tooHigh
+                      ? t.t('post.priceTooHigh', {'max': t.number(p.maxPrice)})
+                      : t.t('post.net', {'direct': t.number(p.directNet), 'platform': t.number(p.platformNet)}),
+                  style: tooHigh ? small?.copyWith(color: Theme.of(context).colorScheme.error) : small,
+                ),
+                if (p.maxPrice != null) Text(t.t('post.priceMax', {'max': t.number(p.maxPrice)}), style: small),
+              ],
+            );
+          },
         ),
       ],
     );

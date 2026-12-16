@@ -48,7 +48,7 @@ const ACTIVE: RequestStatus[] = ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFER
                 @if (unread()[r.id]; as n) {
                   <span class="badge chat" [title]="'inbox.unread' | t: { n: n }">💬 {{ n > 99 ? '99+' : n }}</span>
                 }
-                <span>{{ i18n.money(r.price) }}</span>
+                <span>{{ i18n.price(r.price) }}</span>
                 <app-status [status]="r.status" />
               </div>
             </a>

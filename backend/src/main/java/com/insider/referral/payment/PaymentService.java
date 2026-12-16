@@ -92,6 +92,7 @@ public class PaymentService {
     public void onPaymentDue(PaymentDueEvent e) {
         if (payments.findByRequestId(e.requestId()).isPresent()) return;
         ReferralRequest r = requests.getVisible(e.requestId(), Actor.SYSTEM);
+        if (ReferralRequestService.isFree(r)) return; // a free referral: nothing to pay, no commission
         PayoutMode mode = r.getPayoutMode() == null ? PayoutMode.DIRECT : r.getPayoutMode();
         BigDecimal pct = settings.getDecimal(mode == PayoutMode.DIRECT ? SettingKey.COMMISSION_DIRECT_PCT : SettingKey.COMMISSION_PLATFORM_PCT);
         Instant now = Instant.now(clock);

@@ -295,7 +295,8 @@ public class ProfileService {
         BigDecimal p = price == null ? settings.getDecimal(SettingKey.DEFAULT_OFFER_PRICE) : price;
         BigDecimal direct = settings.getDecimal(SettingKey.COMMISSION_DIRECT_PCT);
         BigDecimal platform = settings.getDecimal(SettingKey.COMMISSION_PLATFORM_PCT);
-        return new PayoutPreview(p, direct, net(p, direct), platform, net(p, platform));
+        BigDecimal max = settings.getDecimal(SettingKey.MAX_OFFER_PRICE);
+        return new PayoutPreview(p, direct, net(p, direct), platform, net(p, platform), max);
     }
 
     public static BigDecimal net(BigDecimal price, BigDecimal pct) {

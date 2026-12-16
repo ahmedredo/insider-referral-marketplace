@@ -71,7 +71,7 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
     @Query(value = """
             select r.id from referral_requests r
             left join payments p on p.request_id = r.id
-            where r.candidate_id = :candidateId and r.status = 'INTERVIEW_SCHEDULED'
+            where r.candidate_id = :candidateId and r.status = 'INTERVIEW_SCHEDULED' and r.price > 0
               and (p.id is null or p.status = 'DUE')
             order by r.id
             """, nativeQuery = true)

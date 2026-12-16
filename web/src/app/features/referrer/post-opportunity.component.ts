@@ -12,6 +12,11 @@ import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.
 import { Toast } from '../../shared/shared';
 import { PostingHoldComponent } from '../../shared/posting-hold.component';
 
+/** The fee typed in: 0 is a free referral; empty means the default. */
+function fee(v: unknown): number | undefined {
+  return v === null || v === undefined || v === '' ? undefined : Number(v);
+}
+
 @Component({
   selector: 'app-post-opportunity',
   standalone: true,
@@ -87,13 +92,20 @@ import { PostingHoldComponent } from '../../shared/posting-hold.component';
         </div>
         <label>{{ 'post.description' | t }} <textarea formControlName="description"></textarea></label>
         <div class="row">
-          <label>{{ 'post.price' | t }} <input type="number" min="1" formControlName="price" (input)="loadPreview()"></label>
+          <label>{{ 'post.price' | t }} <input type="number" min="0" formControlName="price" (input)="loadPreview()"></label>
           <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" formControlName="capacity"></label>
         </div>
         <app-capacity-mode [value]="form.controls.capacityMode.value" (valueChange)="form.controls.capacityMode.setValue($event)"
                            [capacity]="form.controls.capacity.value" />
         @if (preview(); as pv) {
-          <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
+          @if (form.controls.price.value === 0) {
+            <p class="muted small">{{ 'post.priceFree' | t }}</p>
+          } @else if (pv.maxPrice !== undefined && form.controls.price.value > pv.maxPrice) {
+            <p class="small" style="color:var(--danger)">{{ 'post.priceTooHigh' | t: { max: pv.maxPrice } }}</p>
+          } @else {
+            <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
+          }
+          @if (pv.maxPrice !== undefined) { <p class="muted small">{{ 'post.priceMax' | t: { max: pv.maxPrice } }}</p> }
         }
         <button type="submit" [disabled]="busy()">{{ 'common.submit' | t }}</button>
       </form>
@@ -126,7 +138,7 @@ export class PostOpportunityComponent implements OnInit {
     employmentType: ['' as EmploymentType | ''],
     workMode: ['' as WorkMode | ''],
     applicationDeadline: [''],
-    price: [200, [Validators.min(1)]],
+    price: [200 as number | null, [Validators.min(0)]],
     capacity: [10, [Validators.required, Validators.min(1), Validators.max(500)]],
     capacityMode: ['TOTAL' as CapacityMode],
   });
@@ -150,8 +162,7 @@ export class PostOpportunityComponent implements OnInit {
   }
 
   loadPreview() {
-    const price = this.form.controls.price.value;
-    this.api.payoutPreview(price > 0 ? price : undefined).subscribe(p => this.preview.set(p));
+    this.api.payoutPreview(fee(this.form.controls.price.value)).subscribe(p => this.preview.set(p));
   }
 
   submit() {
@@ -165,7 +176,7 @@ export class PostOpportunityComponent implements OnInit {
     const v = this.form.getRawValue();
     this.api.createOpportunity({
       title: v.title, specialization: this.profession()!.specialization!, industry: v.industry || undefined, skills: this.skills(),
-      capacity: v.capacity, capacityMode: v.capacityMode, price: v.price || undefined,
+      capacity: v.capacity, capacityMode: v.capacityMode, price: fee(v.price),
       // internal roles have no job link (the field is hidden)
       jobLink: (!v.internal && v.jobLink) || undefined, seniority: v.seniority || undefined,
       location: v.location || undefined, description: v.description || undefined,

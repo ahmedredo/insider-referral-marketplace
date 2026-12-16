@@ -9,6 +9,8 @@ public enum SettingKey {
     PLATFORM_LINKEDIN_URL("verification.platformLinkedinUrl", "https://www.linkedin.com/company/insider-referral"),
     VERIFICATION_OTP_TTL_HOURS("verification.otpTtlHours", "48"),
     DEFAULT_OFFER_PRICE("offer.defaultPrice", "200"),
+    /** The highest consultation fee a referrer can ask (EGP). 0 (free) is always allowed. */
+    MAX_OFFER_PRICE("offer.maxPrice", "100000"),
     DAILY_POINTS("points.daily", "10"),
     REQUEST_POINT_COST("points.requestCost", "1"),
     REQUEST_RESPONSE_HOURS("request.responseTimeoutHours", "72"),

@@ -266,7 +266,7 @@ class ReferrerOfferCard extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(t.money(offer.price), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  child: Text(t.price(offer.price), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 ),
                 Flexible(
                   child: switch ((full, offer.capacityMode)) {

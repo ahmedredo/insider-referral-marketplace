@@ -41,6 +41,11 @@ export class I18n {
     }).format(new Date(iso));
   }
 
+  /** A referral's fee: "Free" for 0 (a free referral), otherwise the amount in EGP. */
+  price(n?: number | null): string {
+    return n === 0 ? this.t('common.free') : this.money(n);
+  }
+
   money(n?: number | null): string {
     if (n === undefined || n === null) return '';
     return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n) + ' ' + this.t('common.egp');

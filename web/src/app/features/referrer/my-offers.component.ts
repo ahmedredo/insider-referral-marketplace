@@ -45,7 +45,7 @@ import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.
                 <span class="badge" [attr.data-tone]="o.status === 'OPEN' ? 'good' : 'muted'">{{ 'offers.status.' + o.status | t }}</span>
               </div>
               <div class="row">
-                <span>{{ i18n.money(o.price) }}</span>
+                <span>{{ i18n.price(o.price) }}</span>
                 <span class="muted">{{ (o.capacityMode === 'AT_A_TIME' ? 'offers.inProgress' : 'offers.accepted') | t: { n: o.acceptedCount, cap: o.capacity } }}</span>
               </div>
               <!-- the chats with the candidates on this job live here, not on a separate page -->
@@ -67,7 +67,7 @@ import { CapacityMode, CapacityModeComponent } from '../../shared/capacity-mode.
               }
               @if (editing() === o.offerId) {
                 <div class="row">
-                  <label>{{ 'post.price' | t }} <input type="number" min="1" [(ngModel)]="editPrice" name="p"></label>
+                  <label>{{ 'post.price' | t }} <input type="number" min="0" [(ngModel)]="editPrice" name="p"></label>
                   <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" [(ngModel)]="editCapacity" name="c"></label>
                 </div>
                 <app-capacity-mode [(value)]="editMode" [capacity]="editCapacity" [name]="'mode' + o.offerId" />

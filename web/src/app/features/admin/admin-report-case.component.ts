@@ -44,7 +44,7 @@ import { StatusBadgeComponent, Toast, SkeletonComponent } from '../../shared/sha
                 <a [routerLink]="['/requests', k.request.id]"><strong>{{ k.request.opportunity.title }}</strong></a>
                 <app-status [status]="k.request.status" />
               </div>
-              <span class="small muted">{{ k.request.opportunity.companyName }} · {{ i18n.money(k.request.price) }}
+              <span class="small muted">{{ k.request.opportunity.companyName }} · {{ i18n.price(k.request.price) }}
                 @if (k.request.payoutMode) { · {{ 'payout.' + k.request.payoutMode | t }} }</span>
               <div class="row small">
                 <a [routerLink]="['/admin/users', k.reporterId]">{{ 'admin.reporter' | t }} ↗</a>

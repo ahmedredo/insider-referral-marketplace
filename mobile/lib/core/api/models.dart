@@ -568,9 +568,13 @@ class PayoutPreview {
     required this.directNet,
     required this.platformCommissionPct,
     required this.platformNet,
+    this.maxPrice,
   });
 
   final double price, directCommissionPct, directNet, platformCommissionPct, platformNet;
+
+  /// The highest fee the admins allow (null from an older server); 0, a free referral, is always allowed.
+  final double? maxPrice;
 
   factory PayoutPreview.fromJson(Json j) => PayoutPreview(
     price: _num(j['price']),
@@ -578,6 +582,7 @@ class PayoutPreview {
     directNet: _num(j['directNet']),
     platformCommissionPct: _num(j['platformCommissionPct']),
     platformNet: _num(j['platformNet']),
+    maxPrice: j['maxPrice'] == null ? null : _num(j['maxPrice']),
   );
 }
 
