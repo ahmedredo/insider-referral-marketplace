@@ -25,6 +25,17 @@ public class TestDatabase {
         return get();
     }
 
+    /**
+     * Our own InstaPay, as an admin sets it on the live site: "paid through ProLink" needs it. The name is given the
+     * way an admin might type it; the server saves it as InstaPay shows it (PROLINK T***).
+     */
+    @Bean
+    public org.springframework.boot.ApplicationRunner platformInstapay(com.insider.referral.settings.SettingsService settings) {
+        return args -> settings.update(java.util.Map.of(
+                "payment.platformInstapay", "01112223334", "payment.platformInstapayName", " prolink  t*** ",
+                "payment.platformInstapayLink", "https://ipn.eg/S/prolink/instapay/Ab12Cd"));
+    }
+
     static synchronized DataSource get() throws IOException {
         if (shared != null) return shared;
         boolean docker;

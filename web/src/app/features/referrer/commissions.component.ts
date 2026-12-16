@@ -4,6 +4,7 @@ import { Api } from '../../core/api.service';
 import { Commission } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Toast } from '../../shared/shared';
+import { InstapayBoxComponent } from '../../shared/instapay-box.component';
 
 /**
  * Direct mode: what the referrer owes the platform (spec 8). A commission with no proof, or a proof the admin didn't
@@ -12,12 +13,13 @@ import { Toast } from '../../shared/shared';
 @Component({
   selector: 'app-commissions',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe, InstapayBoxComponent],
   template: `
     <main class="container stack">
       <h1>{{ 'comm.title' | t }}</h1>
       <p class="muted">{{ 'comm.text' | t }}</p>
       @if (overdue() > 0) { <div class="notice bad">{{ 'comm.overdueBlock' | t }}</div> }
+      @if (payTo(); as how) { <app-instapay-box [how]="how" intro="comm.payTo" /> }
       @if (items().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
       @if (rejected().length > 0) {
         <div class="notice bad" role="alert">
@@ -63,6 +65,8 @@ export class CommissionsComponent implements OnInit {
   items = signal<Commission[]>([]);
   overdue = computed(() => this.items().filter(c => c.overdue && c.status === 'PENDING').length);
   rejected = computed(() => this.items().filter(c => c.status === 'PROOF_REJECTED'));
+  /** Our InstaPay, shown once above the list while anything is still to pay. */
+  payTo = computed(() => this.items().find(c => c.instructions)?.instructions);
 
   tone(c: Commission) {
     if (c.status === 'PROOF_REJECTED' || (c.overdue && c.status === 'PENDING')) return 'bad';

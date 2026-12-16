@@ -1357,7 +1357,7 @@ class Proof {
 // ---------------------------------------------------------------- payments
 
 class PaymentInstructions {
-  const PaymentInstructions({required this.method, this.payTo, this.payToName, this.checkoutUrl});
+  const PaymentInstructions({required this.method, this.payTo, this.payToName, this.checkoutUrl, this.payLink});
 
   final String method;
 
@@ -1368,11 +1368,15 @@ class PaymentInstructions {
   final String? payToName;
   final String? checkoutUrl;
 
+  /// InstaPay's pay link for that account (https://ipn.eg/...), when there is one.
+  final String? payLink;
+
   factory PaymentInstructions.fromJson(Json j) => PaymentInstructions(
     method: '${j['method'] ?? ''}',
     payTo: _str(j['payTo']),
     payToName: _str(j['payToName']),
     checkoutUrl: _str(j['checkoutUrl']),
+    payLink: _str(j['payLink']),
   );
 }
 
@@ -1433,9 +1437,13 @@ class Commission {
     this.proofFileId,
     this.createdAt,
     this.rejectReason,
+    this.instructions,
   });
 
   final int id, paymentId, requestId;
+
+  /// Our InstaPay, while it is still to pay.
+  final PaymentInstructions? instructions;
 
   /// Why the admin rejected the last proof (only while [CommissionStatus.proofRejected]).
   final String? rejectReason;
@@ -1461,6 +1469,7 @@ class Commission {
     proofFileId: _intN(j['proofFileId']),
     createdAt: _dt(j['createdAt']),
     rejectReason: _str(j['rejectReason']),
+    instructions: j['instructions'] == null ? null : PaymentInstructions.fromJson(j['instructions'] as Json),
   );
 }
 

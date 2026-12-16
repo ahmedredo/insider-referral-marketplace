@@ -52,7 +52,9 @@ public class PaymentService {
     public record CommissionView(Long id, Long paymentId, Long requestId, BigDecimal amount, CommissionDue.Status status,
                                  Instant dueAt, boolean overdue, Long proofFileId, Instant createdAt,
                                  /** Why the admin rejected the last proof (PROOF_REJECTED only). */
-                                 String rejectReason) {}
+                                 String rejectReason,
+                                 /** Where to send it: our InstaPay, while it is still to pay (PENDING or PROOF_REJECTED). */
+                                 PaymentInstructions instructions) {}
 
     private final PaymentRepository payments;
     private final CommissionDueRepository commissions;
@@ -361,6 +363,8 @@ public class PaymentService {
         boolean overdue = c.getStatus() == CommissionDue.Status.PENDING && c.getDueAt().isBefore(Instant.now(clock));
         return new CommissionView(c.getId(), c.getPaymentId(), requestId, c.getAmount(), c.getStatus(), c.getDueAt(),
                 overdue, c.getProofFileId(), c.getCreatedAt(),
-                c.getStatus() == CommissionDue.Status.PROOF_REJECTED ? c.getRejectReason() : null);
+                c.getStatus() == CommissionDue.Status.PROOF_REJECTED ? c.getRejectReason() : null,
+                c.getStatus() == CommissionDue.Status.PENDING || c.getStatus() == CommissionDue.Status.PROOF_REJECTED
+                        ? provider.platformInstructions() : null);
     }
 }

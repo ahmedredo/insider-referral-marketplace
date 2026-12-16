@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
@@ -9,6 +8,7 @@ import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/instapay_box.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 
@@ -164,58 +164,11 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
     final i = p.instructions;
     return [
       if (p.status == PaymentStatus.due && i != null) ...[
-        Container(
-          padding: const EdgeInsetsDirectional.all(12),
-          decoration: BoxDecoration(color: context.colors.tone(Tone.warn).$2, borderRadius: AppRadius.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(t.t(p.mode == PayoutMode.direct ? 'pay.payReferrer' : 'pay.payPlatform')),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: SelectableText(
-                      i.payTo ?? '—',
-                      textDirection: TextDirection.ltr,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: context.colors.brand,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                  ),
-                  if (i.payTo != null)
-                    IconButton(
-                      tooltip: t.t('m.common.copy'),
-                      icon: const Icon(Icons.copy_rounded),
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: i.payTo!));
-                        if (mounted) showToast(context, t.t('m.common.copied'), icon: Icons.content_copy_rounded);
-                      },
-                    ),
-                ],
-              ),
-              if (i.payToName != null) ...[
-                const SizedBox(height: 4),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: '${t.t('pay.nameOnInstapay')} '),
-                      TextSpan(
-                        text: i.payToName,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'monospace'),
-                      ),
-                    ],
-                  ),
-                  style: theme.textTheme.bodySmall,
-                ),
-                Text(t.t('pay.checkName'), style: theme.textTheme.bodySmall),
-              ],
-              const SizedBox(height: 4),
-              Text(t.t('pay.afterTransfer'), style: theme.textTheme.bodySmall),
-            ],
-          ),
+        InstapayBox(
+          how: i,
+          introKey: p.mode == PayoutMode.direct ? 'pay.payReferrer' : 'pay.payPlatform',
+          t: t,
+          footer: t.t('pay.afterTransfer'),
         ),
         const SizedBox(height: 12),
         BusyButton(label: t.t('pay.uploadScreenshot'), busy: _busy, onPressed: _markPaid),

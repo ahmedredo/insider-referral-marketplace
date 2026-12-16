@@ -266,6 +266,10 @@ public class ProfileService {
         if (p.getPayoutMode() == ReferrerProfile.PayoutMode.DIRECT && (p.getInstapayNumber() == null || p.getInstapayNumber().isBlank())) {
             throw ApiException.badRequest("INSTAPAY_REQUIRED", "Direct payout needs an InstaPay number");
         }
+        // "paid through ProLink" needs our own InstaPay account, or job seekers would have no one to pay
+        if (body.payoutMode() == ReferrerProfile.PayoutMode.PLATFORM && settings.get(SettingKey.PLATFORM_INSTAPAY).isBlank()) {
+            throw ApiException.conflict("PLATFORM_PAYOUT_UNAVAILABLE", "Payment through ProLink isn't available right now. Choose direct payment.");
+        }
         if (p.getPayoutMode() == ReferrerProfile.PayoutMode.DIRECT && p.getInstapayName() == null) {
             throw ApiException.badRequest("INSTAPAY_NAME_REQUIRED", "Add your name as InstaPay shows it, e.g. AHMED R**** J****");
         }

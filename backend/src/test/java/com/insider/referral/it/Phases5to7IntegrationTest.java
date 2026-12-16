@@ -152,6 +152,10 @@ class Phases5to7IntegrationTest {
 
         JsonNode dues = body(get(direct.token, "/api/v1/referrer/commissions"));
         assertThat(dues.get(0).get("amount").decimalValue()).isEqualByComparingTo("60");
+        // where to send it: our InstaPay, with the name as InstaPay shows it and the pay link
+        assertThat(dues.get(0).get("instructions").get("payTo").asText()).isEqualTo("01112223334");
+        assertThat(dues.get(0).get("instructions").get("payToName").asText()).isEqualTo("PROLINK T***");
+        assertThat(dues.get(0).get("instructions").get("payLink").asText()).isEqualTo("https://ipn.eg/S/prolink/instapay/Ab12Cd");
         long dueId = dues.get(0).get("id").asLong();
         // an unpaid commission blocks posting right away (not only once overdue)
         post(direct.token, "/api/v1/opportunities", Map.of("title", "Blocked", "specialization", "data-engineering",
@@ -227,7 +231,9 @@ class Phases5to7IntegrationTest {
 
         JsonNode pay3 = body(get(cand3.token, "/api/v1/requests/" + req3 + "/payment"));
         assertThat(pay3.get("mode").asText()).isEqualTo("PLATFORM");
-        assertThat(pay3.get("instructions").get("payTo").asText()).isNotEqualTo("01099990001");
+        assertThat(pay3.get("instructions").get("payTo").asText()).isEqualTo("01112223334");   // ours, not the referrer's
+        assertThat(pay3.get("instructions").get("payToName").asText()).isEqualTo("PROLINK T***");
+        assertThat(pay3.get("instructions").get("payLink").asText()).isEqualTo("https://ipn.eg/S/prolink/instapay/Ab12Cd");
         post(platform.token, "/api/v1/requests/" + req3 + "/payment/confirm", Map.of()).andExpect(status().isForbidden());
         post(cand3.token, "/api/v1/requests/" + req3 + "/payment/mark-paid", Map.of("fileId", upload(cand3.token, "PROOF", "png")))
                 .andExpect(status().isOk());
@@ -335,6 +341,29 @@ class Phases5to7IntegrationTest {
         for (JsonNode o : page.get("content")) {
             assertThat(o.get("field").get("code").asText()).isIn("software-and-it", "design-and-creative");
         }
+    }
+
+    @Test
+    void platformInstapaySettingsAreCheckedAndNeededForPlatformPayouts() throws Exception {
+        String admin = login("admin_test.local", "admin-pass-123");
+        put(admin, "/api/v1/admin/settings", Map.of("payment.platformInstapayName", "Prolink Team"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INSTAPAY_NAME"));
+        put(admin, "/api/v1/admin/settings", Map.of("payment.platformInstapay", "011 222"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INSTAPAY"));
+        put(admin, "/api/v1/admin/settings", Map.of("payment.platformInstapayLink", "https://evil.test/pay"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INSTAPAY_LINK"));
+        get(admin, "/api/v1/admin/settings").andExpect(jsonPath("$['payment.platformInstapayName']").value("PROLINK T***"));
+
+        User u = register("REFERRER");
+        try {
+            // no number of ours: nobody could pay through ProLink, so referrers can't choose it
+            put(admin, "/api/v1/admin/settings", Map.of("payment.platformInstapay", "")).andExpect(status().isOk());
+            put(u.token, "/api/v1/referrer/profile", Map.of("payoutMode", "PLATFORM"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PLATFORM_PAYOUT_UNAVAILABLE"));
+        } finally {
+            put(admin, "/api/v1/admin/settings", Map.of("payment.platformInstapay", "01112223334")).andExpect(status().isOk());
+        }
+        put(u.token, "/api/v1/referrer/profile", Map.of("payoutMode", "PLATFORM")).andExpect(status().isOk());
     }
 
     @Test
