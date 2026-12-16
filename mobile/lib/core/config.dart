@@ -1,5 +1,7 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Build-time configuration. Override with `--dart-define=API_BASE=https://api.example.com`.
 class AppConfig {
   AppConfig._();
@@ -7,9 +9,14 @@ class AppConfig {
   static const _apiBaseOverride = String.fromEnvironment('API_BASE');
 
   /// Backend origin, without a trailing slash. Defaults to the local dev backend on :8090
-  /// (10.0.2.2 is the host machine as seen from the Android emulator).
+  /// (10.0.2.2 is the host machine as seen from the Android emulator). In a browser the app is served by the same
+  /// site as the API (prolinkcareers.com/app), so it defaults to the page's own origin.
   static String get apiBase {
-    final base = _apiBaseOverride.isNotEmpty ? _apiBaseOverride : (Platform.isAndroid ? 'http://10.0.2.2:8090' : 'http://localhost:8090');
+    final base = _apiBaseOverride.isNotEmpty
+        ? _apiBaseOverride
+        : kIsWeb
+        ? Uri.base.origin
+        : (Platform.isAndroid ? 'http://10.0.2.2:8090' : 'http://localhost:8090');
     return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
   }
 

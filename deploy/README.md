@@ -1,7 +1,8 @@
 # AWS deployment (prolinkcareers.com)
 
 One EC2 server in Frankfurt (eu-central-1) runs `docker-compose.prod.yml` + `docker-compose.aws.yml`:
-Caddy (HTTPS for the site, `www.` and `files.`), nginx + Angular, the backend, PostgreSQL and MinIO.
+Caddy (HTTPS for the site, `www.` and `files.`), nginx + Angular (plus the Flutter app for browsers at `/app`), the
+backend, PostgreSQL and MinIO.
 
 | Piece | Name |
 |---|---|
@@ -17,6 +18,7 @@ Caddy (HTTPS for the site, `www.` and `files.`), nginx + Angular, the backend, P
 
 ```bash
 R=$(git rev-parse --short HEAD)
+./deploy/build-web-app.sh   # the Flutter app for browsers (prolinkcareers.com/app) -> web/app-dist
 docker build -t prolink-app:$R ./backend && docker build -t prolink-web:$R ./web
 docker save prolink-app:$R prolink-web:$R | gzip -1 > images-$R.tar.gz
 tar --force-local -czf stack-$R.tar.gz docker-compose.prod.yml docker-compose.aws.yml deploy/Caddyfile

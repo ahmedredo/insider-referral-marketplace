@@ -178,6 +178,11 @@ type Store = 'play' | 'apple';
             </a>
           }
         }
+        <!-- the same app in the browser (phones and laptops) -->
+        <a class="store web" href="/app/" [attr.aria-label]="'home.useInBrowser' | t">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.7 3.8 6 3.8 9.5s-1.2 6.8-3.8 9.5c-2.6-2.7-3.8-6-3.8-9.5S9.4 5.2 12 2.5Z"/></svg>
+          <span><small>{{ 'home.orUse' | t }}</small><strong>{{ 'home.inBrowser' | t }}</strong></span>
+        </a>
       </div>
     </ng-template>`,
 })

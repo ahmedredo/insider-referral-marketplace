@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -9,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api/models.dart';
 import 'auth/session.dart';
 import 'config.dart';
+import 'live_socket/live_socket.dart';
 import 'stomp.dart';
 
 export 'stomp.dart';
@@ -24,13 +24,13 @@ export 'stomp.dart';
 class Realtime {
   Realtime({
     required Future<String?> Function(bool fresh) token,
-    Future<WebSocket> Function(String url)? connect,
+    Future<LiveSocket> Function(String url)? connect,
     bool enabled = true,
     this.staleAfter = const Duration(seconds: 25),
     this.checkEvery = const Duration(seconds: 5),
     DateTime Function()? now,
   }) : _token = token,
-       _connect = connect ?? WebSocket.connect,
+       _connect = connect ?? connectLiveSocket,
        _enabled = enabled,
        _now = now ?? DateTime.now;
 
@@ -42,7 +42,7 @@ class Realtime {
   final DateTime Function() _now;
 
   final Future<String?> Function(bool fresh) _token;
-  final Future<WebSocket> Function(String url) _connect;
+  final Future<LiveSocket> Function(String url) _connect;
   final bool _enabled;
 
   final _chat = StreamController<ChatMessage>.broadcast();
@@ -66,7 +66,7 @@ class Realtime {
   /// I just read a chat here (the unread badges count again).
   Stream<int> get readLocally => _readLocally.stream;
 
-  WebSocket? _ws;
+  LiveSocket? _ws;
   StreamSubscription<dynamic>? _sub;
   Timer? _timer, _watchdog;
   DateTime _lastSeen = DateTime.fromMillisecondsSinceEpoch(0);
@@ -153,7 +153,7 @@ class Realtime {
     }
   }
 
-  void _onData(WebSocket ws, String data) {
+  void _onData(LiveSocket ws, String data) {
     if (!identical(_ws, ws)) return;
     _lastSeen = _now();
     for (final raw in data.split('\u0000')) {
@@ -197,14 +197,14 @@ class Realtime {
     }
   }
 
-  void _onClose(WebSocket ws) {
+  void _onClose(LiveSocket ws) {
     if (!identical(_ws, ws)) return;
     _drop();
     _scheduleRetry();
   }
 
   /// Silent for too long: the socket is dead even though nobody closed it. Replace it.
-  void _checkAlive(WebSocket ws) {
+  void _checkAlive(LiveSocket ws) {
     if (!identical(_ws, ws) || !_connected) return;
     if (_now().difference(_lastSeen) <= staleAfter) return;
     _drop();
