@@ -26,11 +26,13 @@ public class RequestController {
     private final RequestPresenter presenter;
     private final ProofService proofs;
     private final RequestActors actors;
+    private final RequestDeadlines deadlines;
     @org.springframework.beans.factory.annotation.Autowired
     private com.insider.referral.opportunity.OpportunityService opportunities;
 
     public RequestController(ReferralRequestService service, ReferralRequestRepository requests, RequestPresenter presenter,
-                             ProofService proofs, RequestActors actors) {
+                             ProofService proofs, RequestActors actors, RequestDeadlines deadlines) {
+        this.deadlines = deadlines;
         this.proofs = proofs;
         this.actors = actors;
         this.service = service;
@@ -101,6 +103,20 @@ public class RequestController {
     public RequestView referred(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id,
                                 @RequestBody(required = false) ProofBody body) {
         return presenter.present(service.markReferred(me.id(), id, body == null ? null : body.proofFileId()), actors.forRequest(me, id));
+    }
+
+    /** The referrer's answer to "Still planning to refer?" / "Any news from HR?": yes, more time. */
+    @PostMapping("/requests/{id}/extend")
+    @PreAuthorize("hasRole('REFERRER')")
+    public RequestView extend(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
+        return presenter.present(deadlines.extend(me.id(), id), actors.forRequest(me, id));
+    }
+
+    /** "I can't refer them" on an accepted request. */
+    @PostMapping("/requests/{id}/cannot-refer")
+    @PreAuthorize("hasRole('REFERRER')")
+    public RequestView cannotRefer(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
+        return presenter.present(service.cannotRefer(me.id(), id), actors.forRequest(me, id));
     }
 
     public record ProofBody(Long proofFileId) {}

@@ -44,7 +44,9 @@ public final class RequestDtos {
                               /** When the referrer wrote first in the chat; the job seeker can reply from then on. */
                               Instant chatStartedAt,
                               /** A completed request's chat stays open until then (null: it follows the status). */
-                              Instant chatOpenUntil) {}
+                              Instant chatOpenUntil,
+                              /** For the referrer: ask now "Still planning to refer?" / "Any news from HR?" (more time). */
+                              boolean askToExtend) {}
 
     /** History entries never expose actor ids (would de-anonymize referrers). */
     public record HistoryEntry(RequestStatus fromStatus, RequestStatus toStatus, ActorType actorType,

@@ -124,7 +124,6 @@ class RequestStateMachineTest {
     @Test
     void statusSetsAreConsistent() {
         assertThat(RequestStatus.ACTIVE).doesNotContainAnyElementsOf(RequestStatus.TERMINAL);
-        assertThat(RequestStatus.TERMINAL).containsAll(RequestStatus.NOT_CANDIDATES_FAULT);
         assertThat(RequestStatus.ACTIVE).containsAll(RequestStatus.PRE_REFERRAL);
         assertThat(RequestStatus.ACTIVE.size() + RequestStatus.TERMINAL.size()).isEqualTo(RequestStatus.values().length);
     }

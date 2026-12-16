@@ -23,10 +23,12 @@ public class RequestPresenter {
 
     private final com.insider.referral.taxonomy.TaxonomyService taxonomy;
     private final ChatWindow chatWindow;
+    private final RequestDeadlines deadlines;
 
     public RequestPresenter(OpportunityRepository opportunities, CompanyRepository companies,
                             CandidateProfileRepository candidates, ReferrerPresenter referrers, com.insider.referral.taxonomy.TaxonomyService taxonomy,
-                            ChatWindow chatWindow) {
+                            ChatWindow chatWindow, RequestDeadlines deadlines) {
+        this.deadlines = deadlines;
         this.taxonomy = taxonomy;
         this.chatWindow = chatWindow;
         this.opportunities = opportunities;
@@ -52,6 +54,7 @@ public class RequestPresenter {
         return new RequestView(r.getId(), r.getStatus(), r.isDisputed(), opp, r.getOfferId(), r.getPrice(),
                 r.getPayoutMode(), r.getMessage(), r.getRejectionReason(), r.getRejectionFeedback(), r.getExpiresAt(),
                 r.getStatus() == RequestStatus.INTERVIEW_SCHEDULED && r.getInterviewClaimedAt() != null, r.getCreatedAt(), r.getUpdatedAt(), referrer, candidate, viewer.type(),
-                r.getChatStartedAt(), chatWindow.openUntil(r));
+                r.getChatStartedAt(), chatWindow.openUntil(r),
+                viewer.type() == ActorType.REFERRER && deadlines.askNow(r));
     }
 }

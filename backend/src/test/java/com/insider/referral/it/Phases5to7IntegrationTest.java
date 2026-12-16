@@ -298,7 +298,7 @@ class Phases5to7IntegrationTest {
         long platformId = body(get(admin, "/api/v1/admin/users?q=" + platform.username)).get("content").get(0).get("id").asLong();
         post(admin, "/api/v1/admin/users/" + platformId + "/block", Map.of("reason", "Did not refer")).andExpect(jsonPath("$.status").value("BLOCKED"));
         get(cand6.token, "/api/v1/requests/" + req6).andExpect(jsonPath("$.status").value("OPPORTUNITY_DELETED"));
-        get(cand6.token, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(10));
+        get(cand6.token, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(9)); // points never come back
 
         // ------------------------------------------------ admin stats
         JsonNode stats = body(get(admin, "/api/v1/admin/stats").andExpect(status().isOk()));

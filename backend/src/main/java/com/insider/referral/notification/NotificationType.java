@@ -22,6 +22,14 @@ public enum NotificationType {
     INTERVIEW_CONFIRM_NEEDED,
     /** To the referrer: their job seeker reported an interview and can now message them to prepare. */
     INTERVIEW_PREP,
+    /** To the referrer, before an accepted request closes: "Still planning to refer?" */
+    STILL_PLANNING_TO_REFER,
+    /** To the referrer, before a referred request closes with no interview: "Any news from HR?" */
+    ANY_NEWS_FROM_HR,
+    /** To the job seeker: the referrer took more time to refer them. */
+    REFERRAL_TIME_EXTENDED,
+    /** To the job seeker: the referrer is still waiting for HR and gave it more time. */
+    HR_WAIT_EXTENDED,
     NEW_PROOF,
     VERIFICATION_APPROVED,
     /** The LinkedIn step of sign-up (on its own, not the referrer's work check). */

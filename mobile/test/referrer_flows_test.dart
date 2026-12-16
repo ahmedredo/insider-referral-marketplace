@@ -82,6 +82,9 @@ class Backend {
   /// Interview-confirmation deadlines by request id (the referrer reported an interview).
   final deadlines = <int, String>{};
 
+  /// Requests where the referrer is asked whether to give them more time.
+  final asks = <int>{};
+
   /// Payments by request id (GET /requests/{id}/payment is 404 without one).
   final payments = <int, Map<String, Object?>>{};
 
@@ -107,7 +110,10 @@ class Backend {
         }
         switch ((o.method, action)) {
           case ('GET', ''):
-            return (200, req(id, statuses[id]!, side: side, deadline: deadlines[id], price: prices[id] ?? 300));
+            return (200, {
+            ...req(id, statuses[id]!, side: side, deadline: deadlines[id], price: prices[id] ?? 300),
+            if (asks.contains(id)) ...{'askToExtend': true, 'expiresAt': '2026-12-20T10:00:00Z'},
+          });
           case ('GET', '/history'):
             return (
               200,
@@ -123,6 +129,11 @@ class Backend {
             statuses[id] = 'REJECTED';
           case ('POST', '/referred'):
             statuses[id] = 'REFERRED';
+          case ('POST', '/extend'):
+            asks.remove(id);
+          case ('POST', '/cannot-refer'):
+            asks.remove(id);
+            statuses[id] = 'CLOSED_BY_REFERRER';
           case ('POST', '/interview'):
             statuses[id] = 'INTERVIEW_SCHEDULED';
           case ('POST', '/interview/confirm'):
@@ -131,7 +142,10 @@ class Backend {
           case ('POST', '/interview/dispute'):
             return (201, {'id': 3, 'reason': 'INTERVIEW_DISPUTE', 'status': 'OPEN', 'createdAt': '2026-11-02T10:00:00Z'});
         }
-        return (200, req(id, statuses[id]!, side: side, deadline: deadlines[id], price: prices[id] ?? 300));
+        return (200, {
+          ...req(id, statuses[id]!, side: side, deadline: deadlines[id], price: prices[id] ?? 300),
+          if (asks.contains(id)) ...{'askToExtend': true, 'expiresAt': '2026-12-20T10:00:00Z'},
+        });
       }
       if (p == '/requests') {
         listQueries.add(o.queryParameters['status']);
@@ -330,6 +344,46 @@ void main() {
     expect(find.text(en.t('m.j.now.r.REFERRED')), findsOneWidget);
   });
 
+  testWidgets('only the referrer is asked before a request closes: more time, or "I can\'t refer them"', (tester) async {
+    final b = Backend()..asks.addAll({3, 4});
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(role: 'REFERRER'));
+
+    // referred: "Any news from HR?" -> more time; the request stays referred and the question goes away
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('req.ask.referredTitle')), findsOneWidget);
+    expect(find.text(en.t('req.ask.cannotRefer')), findsNothing, reason: 'only before the referral');
+    await tester.tap(find.widgetWithText(FilledButton, en.t('req.ask.referredYes')));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /requests/4/extend'));
+    expect(find.text(en.t('req.ask.referredTitle')), findsNothing);
+    expect(find.text(en.t('m.j.now.r.REFERRED')), findsOneWidget);
+
+    // accepted: "Still planning to refer?" -> "I can't refer them" asks first, then closes it
+    c.read(routerProvider).push('/requests/3');
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('req.ask.acceptedTitle')), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, en.t('req.ask.cannotRefer')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('req.ask.cannotReferConfirm')), findsOneWidget);
+    expect(b.calls, isNot(contains('POST /requests/3/cannot-refer')));
+    await tester.tap(find.widgetWithText(TextButton, en.t('req.ask.cannotRefer')));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('POST /requests/3/cannot-refer'));
+    expect(find.text(en.t('req.ask.acceptedTitle')), findsNothing);
+  });
+
+  testWidgets('job seeker is never asked about more time', (tester) async {
+    // the server never asks the job seeker; even if the flag came, the app shows the question to the referrer only
+    final b = Backend()
+      ..asks.add(4)
+      ..side = 'CANDIDATE';
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(role: 'CANDIDATE'));
+    c.read(routerProvider).push('/requests/4');
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('req.ask.referredTitle')), findsNothing);
+  });
+
   testWidgets('candidate: "I got an interview" explains the payment before confirming', (tester) async {
     final b = Backend()..side = 'CANDIDATE';
     final c = await pumpApp(tester, adapter: FakeAdapter(withRefresh(b.adapter.handler)), store: signedInStore());
@@ -504,7 +558,7 @@ void main() {
     expect(find.text(en.t('pay.commissionCreated')), findsOneWidget);
   });
 
-  testWidgets('my offers: capacity bar, CLEAR explains refunds first', (tester) async {
+  testWidgets('my offers: capacity bar, CLEAR explains what closes first', (tester) async {
     final b = Backend();
     final c = await pumpApp(
       tester,
@@ -523,7 +577,7 @@ void main() {
     expect(
       inSheet(find.text('${en.t('offers.clearConfirm')}\n\n${en.t('offers.postStays', {'n': '1'})}')),
       findsOneWidget,
-      reason: 'explains the refunds and that the post stays for the colleague',
+      reason: 'explains what closes and that the post stays for the colleague',
     );
     expect(b.calls, isNot(contains('POST /offers/1/clear')));
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('offers.clear'))));

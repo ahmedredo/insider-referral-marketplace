@@ -58,6 +58,8 @@ String? notificationTarget(AppNotification n) => n.link?.replaceFirst(RegExp(r'/
   if (type == 'NEW_CHAT_MESSAGE') return (Icons.chat_bubble_rounded, 'm.notif.kind.chat');
   if (type == 'NEW_REQUEST') return (Icons.move_to_inbox_rounded, 'm.notif.kind.newRequest');
   if (type == 'INTERVIEW_PREP') return (Icons.school_rounded, 'm.notif.kind.request');
+  const moreTime = {'STILL_PLANNING_TO_REFER', 'ANY_NEWS_FROM_HR', 'REFERRAL_TIME_EXTENDED', 'HR_WAIT_EXTENDED'};
+  if (moreTime.contains(type)) return (Icons.schedule_rounded, 'm.notif.kind.request');
   if (type == 'INTERVIEW_CONFIRM_NEEDED') return (Icons.event_available_rounded, 'm.notif.kind.request');
   if (type.startsWith('REQUEST_') || type == 'NEW_PROOF') return (Icons.swap_horiz_rounded, 'm.notif.kind.request');
   if (type.startsWith('PAYMENT') || type.startsWith('PAYOUT') || type.startsWith('COMMISSION')) {

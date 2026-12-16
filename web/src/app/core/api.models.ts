@@ -146,6 +146,8 @@ export interface RequestView {
   chatStartedAt?: string;
   /** a completed request's chat stays open until then (to prepare for the interview) */
   chatOpenUntil?: string;
+  /** for the referrer: ask now "Still planning to refer?" / "Any news from HR?" */
+  askToExtend?: boolean;
   referrer: PublicReferrer; candidate?: { fullName: string; photoFileId?: number; linkedinUrl: string; cvLabel?: string; cvUrl?: string };
   /** Your side on this request: the job seeker who asked, or the referrer who received it. */
   viewerSide: ActorType;
