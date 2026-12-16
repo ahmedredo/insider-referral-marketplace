@@ -14,7 +14,7 @@ import '../../core/privacy.dart';
 import '../../core/realtime.dart';
 import '../../core/theme/app_theme.dart';
 import '../candidate/cv_links.dart';
-import '../chat/chat_screen.dart' show chatWritable;
+import '../chat/chat_screen.dart' show chatLive;
 import '../common/sheets.dart';
 import '../common/side_theme.dart';
 import '../common/widgets.dart';
@@ -1052,7 +1052,7 @@ class _ChatTile extends ConsumerWidget {
     final open =
         r.status != RequestStatus.requested &&
         (r.status == RequestStatus.underReview || r.payoutMode != null || history.any((h) => h.toStatus == RequestStatus.underReview));
-    final live = chatWritable.contains(r.status);
+    final live = chatLive(r);
     final waiting = open && live && !referrer && !r.chatStarted;
 
     final (IconData icon, String title, String sub, bool tappable) = !open

@@ -25,6 +25,7 @@ import { Toast } from '../../shared/shared';
               <span class="muted small">{{ 'admin.settingsInstapayHint' | t }}</span>
               @if (!(original[k] || '').trim()) { <span class="notice bad small" style="margin:0">{{ 'admin.settingsInstapayMissing' | t }}</span> }
             }
+            @if (k === 'chat.openDaysAfterCompletion') { <span class="muted small">{{ 'admin.settingsChatDaysHint' | t }}</span> }
             @if (k === 'payment.platformInstapayName') { <span class="muted small">{{ 'admin.settingsInstapayNameHint' | t }}</span> }
             @if (k === 'payment.platformInstapayLink') { <span class="muted small">{{ 'admin.settingsInstapayLinkHint' | t }}</span> }
           </label>

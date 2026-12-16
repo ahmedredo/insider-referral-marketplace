@@ -17,6 +17,8 @@ public enum SettingKey {
     ACCEPTED_TIMEOUT_DAYS("request.acceptedTimeoutDays", "7"),
     /** Referred to HR and no interview reported for this long: the request closes as "not selected". */
     REFERRED_TIMEOUT_DAYS("request.referredTimeoutDays", "30"),
+    /** Days the chat stays open after a request completes (to prepare for the interview). 0 closes it at once. */
+    CHAT_OPEN_DAYS_AFTER_COMPLETION("chat.openDaysAfterCompletion", "14"),
     ALLOW_REREQUEST_AFTER_REJECTION("request.allowReRequestAfterRejection", "false"),
     CLEAR_INCLUDES_ACCEPTED("request.clearIncludesAccepted", "true"),
     PAYMENT_REMINDER_DAYS("payment.reminderDays", "1,3,7"),

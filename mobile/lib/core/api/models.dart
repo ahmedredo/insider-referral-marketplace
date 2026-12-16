@@ -1114,6 +1114,7 @@ class RequestView {
     this.candidate,
     this.viewerSide,
     this.chatStartedAt,
+    this.chatOpenUntil,
   });
 
   final int id, offerId;
@@ -1140,6 +1141,9 @@ class RequestView {
   /// When the referrer sent the first chat message. The job seeker can write only from then on.
   final DateTime? chatStartedAt;
 
+  /// A completed request's chat stays open until then (to prepare for the interview); null: it follows the status.
+  final DateTime? chatOpenUntil;
+
   /// The signed-in user received this request (they review it), rather than sent it.
   bool get viewedAsReferrer => viewerSide == 'REFERRER';
 
@@ -1165,6 +1169,7 @@ class RequestView {
     candidate: j['candidate'] == null ? null : CandidateSummary.fromJson(j['candidate'] as Json),
     viewerSide: _str(j['viewerSide']),
     chatStartedAt: _dt(j['chatStartedAt']),
+    chatOpenUntil: _dt(j['chatOpenUntil']),
   );
 }
 

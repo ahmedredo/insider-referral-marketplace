@@ -561,6 +561,7 @@ export const EN: Record<string, string> = {
   'pay.openInstapayHint': "On your phone this opens InstaPay with the receiver filled in.",
   'pay.detailsMissing': "The payment details aren't ready yet. Please contact support before you send anything.",
   'comm.payTo': "Send the commission by InstaPay to ProLink:",
+  'admin.settingsChatDaysHint': "Days the chat stays open after a request is completed, so the job seeker can still ask how to prepare. 0 closes it at once.",
   'admin.settingsInstapayHint': "Job seekers paying through ProLink and referrers paying our commission send money here.",
   'admin.settingsInstapayNameHint': "Exactly as InstaPay shows it before a transfer, e.g. AHMED R*** K****. Saved in capitals.",
   'admin.settingsInstapayLinkHint': "Optional. Your InstaPay payment link (https://ipn.eg/...). Shows a \"Pay with InstaPay\" button.",
