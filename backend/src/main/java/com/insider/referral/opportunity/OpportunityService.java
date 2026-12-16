@@ -213,7 +213,7 @@ public class OpportunityService {
     }
 
     /**
-     * A referrer withdraws their offer (pending requests on it close, points refunded). The post stays while a
+     * A referrer withdraws their offer (pending requests on it close; points are not given back). The post stays while a
      * colleague still refers on it; when nobody does, it's removed. Admins can remove anyone's offer.
      */
     @Transactional

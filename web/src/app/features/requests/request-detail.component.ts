@@ -51,6 +51,21 @@ import { AvatarComponent } from '../../shared/avatar.component';
             }
           </div>
         }
+        @if (isReferrer && r.askToExtend) {
+          <!-- only the referrer answers; saying yes gives the request more time, it isn't a status -->
+          <div class="notice warn stack" role="alert" style="gap:.6rem">
+            <div>
+              <strong style="display:block">{{ (r.status === 'ACCEPTED' ? 'req.ask.acceptedTitle' : 'req.ask.referredTitle') | t }}</strong>
+              <span class="small">{{ (r.status === 'ACCEPTED' ? 'req.ask.acceptedText' : 'req.ask.referredText') | t: { t: i18n.date(r.expiresAt!) } }}</span>
+            </div>
+            <div class="row">
+              <button (click)="run(api.extendRequest(r.id))" [disabled]="busy()">{{ (r.status === 'ACCEPTED' ? 'req.ask.acceptedYes' : 'req.ask.referredYes') | t }}</button>
+              @if (r.status === 'ACCEPTED') {
+                <button class="secondary" (click)="cannotRefer()" [disabled]="busy()">{{ 'req.ask.cannotRefer' | t }}</button>
+              }
+            </div>
+          </div>
+        }
         @if (r.awaitingInterviewConfirm) {
           @if (isCandidate) {
             <div class="notice warn stack" role="alert" style="gap:.6rem">
@@ -321,6 +336,12 @@ export class RequestDetailComponent implements OnInit {
 
   pickFile(ev: Event, _target: 'report') {
     this.reportFiles = Array.from((ev.target as HTMLInputElement).files ?? []).slice(0, 10);
+  }
+
+  cannotRefer() {
+    const r = this.req();
+    if (!r || !confirm(this.i18n.t('req.ask.cannotReferConfirm'))) return;
+    this.run(this.api.cannotRefer(r.id));
   }
 
   markReferred() {

@@ -28,9 +28,12 @@ public class RequestJobs {
     private final NotificationService notifications;
     private final JobLock lock;
     private final Clock clock;
+    private final RequestDeadlines deadlines;
 
     public RequestJobs(ReferralRequestRepository requests, ReferralRequestService service,
-                       NotificationService notifications, JobLock lock, Clock clock) {
+                       NotificationService notifications, JobLock lock, Clock clock,
+                       RequestDeadlines deadlines) {
+        this.deadlines = deadlines;
         this.requests = requests;
         this.service = service;
         this.notifications = notifications;
@@ -70,6 +73,16 @@ public class RequestJobs {
                     EnumSet.of(RequestStatus.REQUESTED, RequestStatus.UNDER_REVIEW, RequestStatus.ACCEPTED), from, to)) {
                 notifications.notify(r.getReferrerId(), NotificationType.REQUEST_EXPIRING_SOON,
                         Map.of("requestId", r.getId(), "expiresAt", r.getExpiresAt().toString(), "link", "/requests/" + r.getId()));
+            }
+            // "Still planning to refer?" / "Any news from HR?": once, as the question comes up
+            Duration before = Duration.ofDays(deadlines.askDaysBefore());
+            for (ReferralRequest r : requests.findExpiringBetween(EnumSet.of(RequestStatus.ACCEPTED, RequestStatus.REFERRED),
+                    now.plus(before).minus(Duration.ofHours(1)), now.plus(before))) {
+                try {
+                    deadlines.ask(r);
+                } catch (RuntimeException e) {
+                    log.warn("Asking about more time on request {} failed", r.getId(), e);
+                }
             }
         });
     }

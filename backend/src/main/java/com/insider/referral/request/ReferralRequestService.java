@@ -39,7 +39,7 @@ import com.insider.referral.user.User;
 
 /**
  * Referral request lifecycle (spec 6). All transitions go through {@link #apply}, which consults
- * {@link RequestStateMachine}, checks the actor owns the request, writes history, refunds points
+ * {@link RequestStateMachine}, checks the actor owns the request, writes history
  * and notifies the other party.
  */
 @Service
@@ -55,6 +55,7 @@ public class ReferralRequestService {
 
     public static final String REASON_CAPACITY_REACHED = "CAPACITY_REACHED";
     public static final String REASON_NO_RESPONSE = "NO_RESPONSE";
+    public static final String REASON_CANNOT_REFER = "CANNOT_REFER";
     public static final String REASON_OFFER_DELETED = "OFFER_DELETED";
     public static final String REASON_OPPORTUNITY_DELETED = "OPPORTUNITY_DELETED";
 
@@ -273,6 +274,19 @@ public class ReferralRequestService {
 
     public ReferralRequest markReferred(Long referrerId, Long requestId) { return markReferred(referrerId, requestId, null); }
 
+    /** "I can't refer them": an accepted request closes and its spot on the offer opens again. */
+    @Transactional
+    public ReferralRequest cannotRefer(Long referrerId, Long requestId) {
+        Actor actor = Actor.referrer(referrerId);
+        ReferralRequest r = lockOwned(requestId, actor);
+        if (r.getStatus() != RequestStatus.ACCEPTED) throw ApiException.conflict("INVALID_TRANSITION", "Only an accepted request can be closed this way");
+        ReferrerOffer offer = offers.findForUpdate(r.getOfferId()).orElseThrow();
+        offer.setAcceptedCount(Math.max(0, offer.getAcceptedCount() - 1));
+        offer.syncCapacityStatus();
+        apply(r, RequestEvent.CLEAR, actor, REASON_CANNOT_REFER, null);
+        return r;
+    }
+
     // ------------------------------------------------------------------ either side
 
     /**
@@ -329,7 +343,7 @@ public class ReferralRequestService {
 
     /**
      * Spec 6.4 CLEAR: "I'm done". Closes REQUESTED/UNDER_REVIEW (and, if configured, ACCEPTED)
-     * requests with a neutral reason, refunds points, and closes the offer. REFERRED+ untouched.
+     * requests with a neutral reason (points are not given back), and closes the offer. REFERRED+ untouched.
      */
     @Transactional
     public ClearResult clearOffer(Long referrerId, Long offerId) {
@@ -345,7 +359,7 @@ public class ReferralRequestService {
         return new ClearResult(offerId, n);
     }
 
-    /** Offer/opportunity deleted: close every pre-referral request on the offer (points refunded). */
+    /** Offer/opportunity deleted: close every pre-referral request on the offer (points are not given back). */
     @Transactional
     public int closeForDeletedOffer(ReferrerOffer offer, Actor actor, String reasonCode) {
         return closeAll(offer, RequestStatus.PRE_REFERRAL, RequestEvent.DELETE_OPPORTUNITY, actor, reasonCode);
@@ -387,10 +401,6 @@ public class ReferralRequestService {
         r.setExpiresAt(deadlineFor(to, now));
         r.setUpdatedAt(now);
 
-        if (RequestStatus.NOT_CANDIDATES_FAULT.contains(to) && r.getPointsCharged() > 0 && !r.isPointsRefunded()) {
-            points.refund(r.getCandidateId(), r.getPointsCharged());
-            r.setPointsRefunded(true);
-        }
         recordHistory(r, from, to, actor, reasonCode, reasonText);
         notifyParties(r, from, to, actor, reasonCode);
     }

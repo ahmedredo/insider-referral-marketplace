@@ -271,6 +271,8 @@ class Api {
       _request(_dio.post('$_b/requests/$id/reject', data: _q({'reason': reason.wire, 'feedback': feedback})));
   Future<RequestView> markReferred(int id, {int? proofFileId}) =>
       _request(_dio.post('$_b/requests/$id/referred', data: _q({'proofFileId': proofFileId})));
+  Future<RequestView> extendRequest(int id) => _request(_dio.post('$_b/requests/$id/extend'));
+  Future<RequestView> cannotRefer(int id) => _request(_dio.post('$_b/requests/$id/cannot-refer'));
   Future<RequestView> markInterview(int id) => _request(_dio.post('$_b/requests/$id/interview'));
   Future<RequestView> confirmInterview(int id) => _request(_dio.post('$_b/requests/$id/interview/confirm'));
 

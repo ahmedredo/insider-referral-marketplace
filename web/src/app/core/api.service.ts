@@ -127,6 +127,8 @@ export class Api {
   reject(id: number, reason: RejectionReason, feedback?: string) {
     return this.http.post<RequestView>(`${B}/requests/${id}/reject`, { reason, feedback });
   }
+  extendRequest(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/extend`, {}); }
+  cannotRefer(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/cannot-refer`, {}); }
   markReferred(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/referred`, {}); }
   markInterview(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/interview`, {}); }
   confirmInterview(id: number) { return this.http.post<RequestView>(`${B}/requests/${id}/interview/confirm`, {}); }

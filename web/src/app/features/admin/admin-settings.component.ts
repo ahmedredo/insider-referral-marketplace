@@ -25,6 +25,7 @@ import { Toast } from '../../shared/shared';
               <span class="muted small">{{ 'admin.settingsInstapayHint' | t }}</span>
               @if (!(original[k] || '').trim()) { <span class="notice bad small" style="margin:0">{{ 'admin.settingsInstapayMissing' | t }}</span> }
             }
+            @if (i18n.has('admin.settingsDeadlineHint.' + k)) { <span class="muted small">{{ 'admin.settingsDeadlineHint.' + k | t }}</span> }
             @if (k === 'chat.openDaysAfterCompletion') { <span class="muted small">{{ 'admin.settingsChatDaysHint' | t }}</span> }
             @if (k === 'payment.platformInstapayName') { <span class="muted small">{{ 'admin.settingsInstapayNameHint' | t }}</span> }
             @if (k === 'payment.platformInstapayLink') { <span class="muted small">{{ 'admin.settingsInstapayLinkHint' | t }}</span> }
@@ -36,7 +37,7 @@ import { Toast } from '../../shared/shared';
 })
 export class AdminSettingsComponent implements OnInit {
   private api = inject(Api);
-  private i18n = inject(I18n);
+  protected i18n = inject(I18n);
   private toast = inject(Toast);
   keys = signal<string[]>([]);
   values: Record<string, string> = {};

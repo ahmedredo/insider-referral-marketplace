@@ -30,7 +30,7 @@ import jakarta.persistence.EntityManager;
  *   <li>Not while a referral is under way (referred, interview, paid but not completed): money and the other
  *       person depend on it. The app says to finish or close those first ({@code ACTIVE_REFERRALS}).</li>
  *   <li>Open offers are withdrawn and requests not yet referred are cancelled, like when an account is blocked
- *       (points refunded to job seekers, the other side notified).</li>
+ *       (the other side notified; points are not given back).</li>
  *   <li>What identifies the person is erased: email, username (becomes "deleted-ID"), password, Google and Apple
  *       links, LinkedIn, names (become "Deleted user"), photos, nickname, InstaPay details, CV links, job alerts,
  *       notifications, devices and sessions. Apple's tokens are revoked when the app sent a code.</li>

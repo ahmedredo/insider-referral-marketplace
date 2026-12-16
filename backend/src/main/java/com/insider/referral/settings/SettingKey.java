@@ -14,9 +14,16 @@ public enum SettingKey {
     DAILY_POINTS("points.daily", "10"),
     REQUEST_POINT_COST("points.requestCost", "1"),
     REQUEST_RESPONSE_HOURS("request.responseTimeoutHours", "72"),
-    ACCEPTED_TIMEOUT_DAYS("request.acceptedTimeoutDays", "7"),
+    /** Accepted and not referred yet for this long: the request closes (the referrer can add this much again). */
+    ACCEPTED_TIMEOUT_DAYS("request.acceptedTimeoutDays", "21"),
+    /** The most an accepted request can wait to be referred, counted from the accept, with every extension. */
+    ACCEPTED_MAX_DAYS("request.acceptedMaxDays", "60"),
     /** Referred to HR and no interview reported for this long: the request closes as "not selected". */
     REFERRED_TIMEOUT_DAYS("request.referredTimeoutDays", "30"),
+    /** The most a referred request can wait for an interview, counted from the referral, with every extension. */
+    REFERRED_MAX_DAYS("request.referredMaxDays", "120"),
+    /** How many days before an accepted / referred request closes the referrer is asked whether to give it more time. */
+    EXTEND_ASK_DAYS_BEFORE("request.extendAskDaysBefore", "5"),
     /** Days the chat stays open after a request completes (to prepare for the interview). 0 closes it at once. */
     CHAT_OPEN_DAYS_AFTER_COMPLETION("chat.openDaysAfterCompletion", "14"),
     ALLOW_REREQUEST_AFTER_REJECTION("request.allowReRequestAfterRejection", "false"),

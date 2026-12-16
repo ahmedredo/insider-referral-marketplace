@@ -161,6 +161,70 @@ class _DetailState extends ConsumerState<_Detail> {
     await _run((api) => api.markReferred(r.id));
   }
 
+  /// "I can't refer them" (accepted, not referred yet): closes the request after a confirmation.
+  Future<void> _cannotRefer(I18n t) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(t.t('req.ask.cannotReferConfirm')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.t('common.cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t.t('req.ask.cannotRefer'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run((api) => api.cannotRefer(r.id));
+  }
+
+  /// Only the referrer is asked, shortly before an accepted / referred request closes; yes gives it more time.
+  Widget _askCard(I18n t) {
+    final accepted = r.status == RequestStatus.accepted;
+    final c = context.colors;
+    return Card(
+      key: const ValueKey('ask-to-extend'),
+      color: c.brandSoft,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.schedule_rounded, size: 20, color: c.brand),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      t.t(accepted ? 'req.ask.acceptedTitle' : 'req.ask.referredTitle'),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(t.t(accepted ? 'req.ask.acceptedText' : 'req.ask.referredText', {'t': t.date(r.expiresAt, withTime: false)})),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                BusyButton(
+                  label: t.t(accepted ? 'req.ask.acceptedYes' : 'req.ask.referredYes'),
+                  busy: _busy,
+                  onPressed: () => _run((api) => api.extendRequest(r.id), okText: t.t('m.j.moreTimeAdded')),
+                ),
+                if (accepted) OutlinedButton(onPressed: _busy ? null : () => _cannotRefer(t), child: Text(t.t('req.ask.cannotRefer'))),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _dispute(I18n t) async {
     final text = await showModalBottomSheet<String>(
       context: context,
@@ -266,7 +330,8 @@ class _DetailState extends ConsumerState<_Detail> {
             ),
           ]);
         }
-        // no "no interview" button: without one reported in 30 days the request closes by itself (nothing to pay)
+        // no "no interview" button: without one reported in time the request closes by itself (nothing to pay);
+        // the referrer can give it more time when asked "Any news from HR?"
         return _Now(Turn.me, say('REFERRED'), [
           BusyButton(label: t.t(t.freeKey('m.j.btn.gotInterview', _free)), busy: _busy, onPressed: () => _interviewThen(t, args, (api) => api.markInterview(r.id))),
         ]);
@@ -362,6 +427,7 @@ class _DetailState extends ConsumerState<_Detail> {
             children: [
               _Hero(r: r, turn: turn, other: other),
               const SizedBox(height: 12),
+              if (_isReferrer && r.askToExtend) ...[_askCard(t), const SizedBox(height: 12)],
               if (r.status == RequestStatus.rejected && _feedback(history) != null) ...[
                 _FeedbackCard(r: r, feedback: _feedback(history)!, isReferrer: _isReferrer),
                 const SizedBox(height: 12),

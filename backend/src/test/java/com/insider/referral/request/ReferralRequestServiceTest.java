@@ -230,7 +230,7 @@ class ReferralRequestServiceTest {
 
         assertThat(r.getStatus()).isEqualTo(RequestStatus.ACCEPTED);
         assertThat(r.getPayoutMode()).isEqualTo(ReferrerProfile.PayoutMode.PLATFORM);
-        assertThat(r.getExpiresAt()).isEqualTo(NOW.plus(Duration.ofDays(7)));
+        assertThat(r.getExpiresAt()).isEqualTo(NOW.plus(Duration.ofDays(21)));
         assertThat(offer.getAcceptedCount()).isEqualTo(2);
         assertThat(offer.getStatus()).isEqualTo(ReferrerOffer.Status.FULL);
         ArgumentCaptor<RequestStatusHistory> h = ArgumentCaptor.forClass(RequestStatusHistory.class);
@@ -284,7 +284,7 @@ class ReferralRequestServiceTest {
     // ---------------------------------------------------------------- clear / expiry / refunds
 
     @Test
-    void clearClosesPreReferralRequestsRefundsAndClosesOffer() {
+    void clearClosesPreReferralRequestsAndClosesOfferWithoutRefunds() {
         offer.setAcceptedCount(1);
         ReferralRequest a = existing(1, RequestStatus.REQUESTED);
         ReferralRequest b = existing(2, RequestStatus.UNDER_REVIEW);
@@ -296,9 +296,9 @@ class ReferralRequestServiceTest {
         assertThat(result.closedRequests()).isEqualTo(3);
         assertThat(List.of(a, b, c)).allSatisfy(r -> {
             assertThat(r.getStatus()).isEqualTo(RequestStatus.CLOSED_BY_REFERRER);
-            assertThat(r.isPointsRefunded()).isTrue();
+            assertThat(r.isPointsRefunded()).isFalse();
         });
-        verify(points, times(3)).refund(CANDIDATE, 1);
+        verify(points, never()).refund(anyLong(), anyInt()); // the job seeker never gets points back
         verify(history, times(3)).save(argThat(h -> "CAPACITY_REACHED".equals(h.getReasonCode())));
         assertThat(offer.getStatus()).isEqualTo(ReferrerOffer.Status.CLEARED);
     }
@@ -351,12 +351,12 @@ class ReferralRequestServiceTest {
     }
 
     @Test
-    void deletingTheOfferClosesPreReferralRequestsWithRefund() {
+    void deletingTheOfferClosesPreReferralRequestsWithoutRefund() {
         ReferralRequest a = existing(1, RequestStatus.UNDER_REVIEW);
         when(requests.findByOfferIdAndStatusIn(OFFER, RequestStatus.PRE_REFERRAL)).thenReturn(List.of(a));
         service.closeForDeletedOffer(offer, Actor.referrer(REFERRER), ReferralRequestService.REASON_OFFER_DELETED);
         assertThat(a.getStatus()).isEqualTo(RequestStatus.OPPORTUNITY_DELETED);
-        verify(points).refund(CANDIDATE, 1);
+        verify(points, never()).refund(anyLong(), anyInt());
     }
 
     // ---------------------------------------------------------------- interview / not selected

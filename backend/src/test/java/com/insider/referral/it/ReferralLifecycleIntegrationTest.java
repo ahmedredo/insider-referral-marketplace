@@ -128,7 +128,7 @@ class ReferralLifecycleIntegrationTest {
         get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(8));
         post(referrer, "/api/v1/offers/" + offer2 + "/clear", Map.of()).andExpect(jsonPath("$.closedRequests").value(1));
         get(candidate, "/api/v1/requests/" + req2).andExpect(jsonPath("$.status").value("CLOSED_BY_REFERRER"));
-        get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(9));
+        get(candidate, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(8)); // points never come back
         post(candidate, "/api/v1/requests", Map.of("offerId", offer2, "cvId", backendCv))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OFFER_CLOSED"));
 
