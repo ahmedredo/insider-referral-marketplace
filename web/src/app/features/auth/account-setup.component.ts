@@ -6,6 +6,7 @@ import { LinkedinState } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Toast } from '../../shared/shared';
+import { copyText } from '../../core/clipboard';
 import { GoogleButtonComponent } from './google-sign-in';
 
 /**
@@ -27,6 +28,8 @@ import { GoogleButtonComponent } from './google-sign-in';
     h2 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; }
     .code { font-size: 2.2rem; font-weight: 700; color: var(--brand); letter-spacing: .08em; }
     .value { overflow-wrap: anywhere; }
+    .how { margin: 0; padding-inline-start: 1.2rem; display: flex; flex-direction: column; gap: .2rem; }
+    .msg { border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: .5rem .75rem; font-size: .9rem; }
   `],
   template: `
     <main class="container stack">
@@ -93,8 +96,12 @@ import { GoogleButtonComponent } from './google-sign-in';
               @if (l.linkedinUrl && !urlChanged()) {
                 @if (l.status === 'PENDING' && l.check && !l.check.expired) {
                   <div class="code mono" dir="ltr">{{ l.check.otp }}</div>
-                  <p class="small">{{ 'verify.instructions' | t: { linkedin: l.linkedinUrl } }}</p>
-                  <a class="btn" [href]="l.check.platformLinkedinUrl" target="_blank" rel="noopener">{{ 'verify.openPage' | t }} ↗</a>
+                  <ol class="small how">
+                    <li>{{ 'verify.howTo1' | t }}</li><li>{{ 'verify.howTo2' | t }}</li><li>{{ 'verify.howTo3' | t }}</li>
+                  </ol>
+                  <div class="msg" dir="ltr">{{ 'verify.message' | t: { code: l.check.otp } }}</div>
+                  <a class="btn" [href]="l.check.platformLinkedinUrl" target="_blank" rel="noopener" (click)="copyMessage(l.check.otp)">{{ 'verify.copyAndOpen' | t }} ↗</a>
+                  <p class="small muted">{{ 'verify.instructions' | t: { linkedin: l.linkedinUrl } }}</p>
                   <span class="muted small">{{ 'verify.expires' | t: { t: i18n.date(l.check.expiresAt) } }}</span>
                   @if (l.check.companyName) { <span class="muted small">{{ 'setup.sameAsWork' | t: { company: l.check.companyName } }}</span> }
                 } @else {
@@ -126,6 +133,12 @@ export class AccountSetupComponent implements OnInit {
 
   me = this.auth.user;
   li = signal<LinkedinState | null>(null);
+
+  /** Copies "My ProLink verification code is …"; the link itself then opens our LinkedIn page. */
+  copyMessage(code?: string) {
+    copyText(this.i18n.t('verify.message', { code: code ?? '' }));
+    this.toast.ok(this.i18n.t('verify.copied'));
+  }
   busy = signal(false);
   url = '';
 

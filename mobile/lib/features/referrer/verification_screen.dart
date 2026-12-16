@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/api_error.dart';
@@ -16,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../auth/auth_fields.dart';
 import '../common/company_picker.dart';
 import '../common/forms.dart';
+import '../common/linkedin_message.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 
@@ -264,22 +263,6 @@ class _PendingView extends ConsumerWidget {
   final PreferredSizeWidget appBar;
   final Future<void> Function() onRefresh;
 
-  Future<void> _copy(BuildContext context, I18n t) async {
-    await Clipboard.setData(ClipboardData(text: v.otp ?? ''));
-    hapticSuccess();
-    if (context.mounted) {
-      showToast(context, t.t('m.common.copied'), icon: Icons.content_copy_rounded);
-    }
-  }
-
-  Future<void> _openLinkedin(BuildContext context, I18n t) async {
-    final uri = Uri.tryParse(v.platformLinkedinUrl);
-    final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok && context.mounted) {
-      showToast(context, t.t('err.generic'), error: true);
-    }
-  }
-
   Future<void> _newCode(BuildContext context, WidgetRef ref, I18n t) async {
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -361,7 +344,7 @@ class _PendingView extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      onPressed: () => _copy(context, t),
+                      onPressed: () => copyLinkedinMessage(context, t, code),
                       icon: const Icon(Icons.copy_rounded),
                       label: Text(t.t('m.common.copy')),
                     ),
@@ -372,13 +355,8 @@ class _PendingView extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 20),
-            for (final (i, key) in [(1, 'm.verify.step1'), (2, 'm.verify.step2'), (3, 'm.verify.step3')])
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(radius: 14, child: Text(t.number(i))),
-                title: Text(t.t(key)),
-              ),
-            const SizedBox(height: 8),
+            LinkedinHowTo(t: t, code: code),
+            const SizedBox(height: 12),
             Text(t.t('verify.instructions', {'linkedin': v.linkedinUrl ?? ''}), style: theme.textTheme.bodySmall),
             const SizedBox(height: 16),
             NoticeBanner(t.t('m.verify.pendingNote'), tone: Tone.info, icon: Icons.notifications_active_outlined),
@@ -390,9 +368,9 @@ class _PendingView extends ConsumerWidget {
         ),
       ),
       bottom: FilledButton.icon(
-        onPressed: () => _openLinkedin(context, t),
+        onPressed: () => copyAndOpenLinkedin(context, t, code, v.platformLinkedinUrl),
         icon: const Icon(Icons.open_in_new_rounded),
-        label: Text(t.t('verify.openPage')),
+        label: Text(t.t('verify.copyAndOpen')),
       ),
     );
   }

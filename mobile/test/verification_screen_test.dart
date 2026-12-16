@@ -4,9 +4,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/auth/session.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'support/app_harness.dart';
 import 'support/fakes.dart';
+
+/// Records the links the app opens instead of leaving the test.
+class FakeLauncher extends UrlLauncherPlatform with MockPlatformInterfaceMixin {
+  final opened = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add(url);
+    return true;
+  }
+}
 
 Map<String, Object?> verification(String status, {bool expired = false}) => {
   'id': 5,
@@ -85,7 +105,10 @@ void main() {
 
     expect(started, {'companyId': 1, 'roleTitle': 'Backend Engineer', 'showRoleTitle': true});
     expect(find.text('482913'), findsOneWidget);
-    expect(find.text(en.t('verify.openPage')), findsOneWidget);
+    expect(find.text(en.t('verify.copyAndOpen')), findsOneWidget);
+    // the steps on LinkedIn, and the message as it will be sent
+    expect(find.text(en.t('verify.howTo2')), findsOneWidget);
+    expect(find.text('My ProLink verification code is 482913'), findsOneWidget);
     expect(find.textContaining('Code expires in'), findsOneWidget);
 
     String? copied;
@@ -95,8 +118,22 @@ void main() {
     });
     await tester.tap(find.text(en.t('m.common.copy')));
     await frames(tester);
-    expect(copied, '482913');
-    expect(find.text(en.t('m.common.copied')), findsOneWidget);
+    // LinkedIn refuses page messages under 25 characters, so the code goes inside a sentence
+    expect(copied, 'My ProLink verification code is 482913');
+    expect(copied!.length, greaterThanOrEqualTo(25));
+    expect(find.text(en.t('verify.copied')), findsOneWidget);
+
+    // the main button copies the same message and opens our LinkedIn page
+    final launcher = FakeLauncher();
+    final before = UrlLauncherPlatform.instance;
+    UrlLauncherPlatform.instance = launcher;
+    addTearDown(() => UrlLauncherPlatform.instance = before);
+    copied = null;
+    await tester.pump(const Duration(seconds: 5)); // let the first toast go
+    await tester.tap(find.text(en.t('verify.copyAndOpen')));
+    await frames(tester);
+    expect(copied, 'My ProLink verification code is 482913');
+    expect(launcher.opened, ['https://www.linkedin.com/company/insider-referral']);
   });
 
   testWidgets('approved -> unlocks the referrer pages', (tester) async {
@@ -145,5 +182,40 @@ void main() {
     await frames(tester);
     expect(find.text(en.t('verify.expired')), findsOneWidget);
     expect(find.widgetWithText(FilledButton, en.t('verify.regenerate')), findsOneWidget);
+  });
+  testWidgets('LinkedIn step at sign-up: shows the steps and copies the full message, then opens our page', (tester) async {
+    final adapter = FakeAdapter(
+      withRefresh((o) async {
+        if (o.path.endsWith('/me/linkedin')) {
+          return (200, {'linkedinUrl': 'https://www.linkedin.com/in/mona', 'status': 'PENDING', 'check': verification('PENDING')});
+        }
+        return (404, null);
+      }),
+    );
+    final c = await pumpApp(tester, adapter: adapter, store: signedInStore(), settle: false);
+    await frames(tester);
+    c.read(routerProvider).push('/account');
+    await frames(tester);
+
+    await tester.scrollUntilVisible(find.text(en.t('verify.copyAndOpen')), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('482913'), findsOneWidget);
+    expect(find.text(en.t('verify.howTo1')), findsOneWidget);
+    expect(find.text('My ProLink verification code is 482913'), findsOneWidget);
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    final launcher = FakeLauncher();
+    final before = UrlLauncherPlatform.instance;
+    UrlLauncherPlatform.instance = launcher;
+    addTearDown(() => UrlLauncherPlatform.instance = before);
+
+    await tester.tap(find.text(en.t('verify.copyAndOpen')));
+    await frames(tester);
+    expect(copied, 'My ProLink verification code is 482913');
+    expect(launcher.opened, ['https://www.linkedin.com/company/insider-referral']);
+    expect(find.text(en.t('verify.copied')), findsOneWidget);
   });
 }

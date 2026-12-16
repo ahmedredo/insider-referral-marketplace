@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/paths.dart';
 import '../../app/redirect.dart';
@@ -15,6 +13,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
+import '../common/linkedin_message.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import 'auth_fields.dart';
@@ -710,7 +709,7 @@ class _StepCard extends StatelessWidget {
   }
 }
 
-/// The LinkedIn code to send to our page, with copy and "open our page".
+/// The LinkedIn code, the steps, and one button that copies the message and opens our page.
 class _CodeBox extends ConsumerWidget {
   const _CodeBox({required this.check, required this.linkedinUrl});
 
@@ -741,37 +740,22 @@ class _CodeBox extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
+        LinkedinHowTo(t: t, code: code),
+        const SizedBox(height: 8),
         Text(t.t('verify.instructions', {'linkedin': linkedinUrl}), style: theme.textTheme.bodySmall),
         if ((check.companyName ?? '').isNotEmpty)
           Text(t.t('setup.sameAsWork', {'company': check.companyName}), style: theme.textTheme.bodySmall),
         if (check.expiresAt != null) Text(t.t('verify.expires', {'t': t.date(check.expiresAt)}), style: theme.textTheme.bodySmall),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: code));
-                  hapticSuccess();
-                  if (context.mounted) showToast(context, t.t('m.common.copied'), icon: Icons.content_copy_rounded);
-                },
-                icon: const Icon(Icons.copy_rounded),
-                label: Text(t.t('m.common.copy')),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () async {
-                  final uri = Uri.tryParse(check.platformLinkedinUrl);
-                  final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  if (!ok && context.mounted) showToast(context, t.t('err.generic'), error: true);
-                },
-                icon: const Icon(Icons.open_in_new_rounded),
-                label: Text(t.t('verify.openPage')),
-              ),
-            ),
-          ],
+        FilledButton.icon(
+          onPressed: () => copyAndOpenLinkedin(context, t, code, check.platformLinkedinUrl),
+          icon: const Icon(Icons.open_in_new_rounded),
+          label: Text(t.t('verify.copyAndOpen')),
+        ),
+        TextButton.icon(
+          onPressed: () => copyLinkedinMessage(context, t, code),
+          icon: const Icon(Icons.copy_rounded),
+          label: Text(t.t('m.common.copy')),
         ),
       ],
     );
