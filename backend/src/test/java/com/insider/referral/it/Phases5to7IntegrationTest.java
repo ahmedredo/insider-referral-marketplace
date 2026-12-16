@@ -202,8 +202,18 @@ class Phases5to7IntegrationTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.senderRole").value("ADMIN"));
         JsonNode candChat = body(get(cand.token, "/api/v1/requests/" + req + "/chat"));
         assertThat(candChat.get(candChat.size() - 1).get("senderRole").asText()).isEqualTo("ADMIN");
-        post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "thanks"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));
+        // completed (fee confirmed): the chat stays open for chat.openDaysAfterCompletion days, to prepare for the interview
+        get(cand.token, "/api/v1/requests/" + req).andExpect(jsonPath("$.chatOpenUntil").isNotEmpty());
+        post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "thanks, any tips for the interview?"))
+                .andExpect(status().isCreated());
+        // after that window it is read-only (0 days: closed at once)
+        try {
+            put(admin, "/api/v1/admin/settings", Map.of("chat.openDaysAfterCompletion", "0")).andExpect(status().isOk());
+            post(cand.token, "/api/v1/requests/" + req + "/chat", Map.of("body", "thanks"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));
+        } finally {
+            put(admin, "/api/v1/admin/settings", Map.of("chat.openDaysAfterCompletion", "14")).andExpect(status().isOk());
+        }
 
         // ------------------------------------------------ phase 6: Via-platform payment + payout
         User cand3 = candidate();

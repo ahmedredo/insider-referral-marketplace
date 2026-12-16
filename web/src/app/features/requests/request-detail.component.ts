@@ -258,7 +258,11 @@ export class RequestDetailComponent implements OnInit {
 
   /** payoutMode is locked at acceptance, so it tells us the request was accepted at some point. */
   wasAccepted = computed(() => !!this.req()?.payoutMode);
-  chatWritable = computed(() => CHAT_WRITABLE.includes(this.req()?.status as RequestStatus));
+  chatWritable = computed(() => {
+    const r = this.req();
+    // a completed request's chat stays open for a while, to prepare for the interview
+    return CHAT_WRITABLE.includes(r?.status as RequestStatus) || (!!r?.chatOpenUntil && new Date(r.chatOpenUntil) > new Date());
+  });
   showPayment = computed(() => {
     const r = this.req();
     // a free referral (price 0) has no payment

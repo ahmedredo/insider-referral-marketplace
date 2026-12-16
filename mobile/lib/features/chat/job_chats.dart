@@ -14,7 +14,7 @@ import '../../core/privacy.dart';
 import '../../core/realtime.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/widgets.dart';
-import 'chat_screen.dart' show chatWritable;
+import 'chat_screen.dart' show chatLive;
 
 /// Chats live inside the jobs they're about: a referrer opens the conversations of one of their posts from that
 /// post, a job seeker opens theirs from the job and from their request. Each mode keeps its own chats: in
@@ -104,7 +104,7 @@ Widget _avatar(ChatSummary c, I18n t, double size) {
 ({String text, bool waiting}) _previewOf(ChatSummary c, I18n t) {
   final asReferrer = c.side == ActorType.referrer;
   final m = c.lastMessage;
-  final waiting = m == null && !asReferrer && !c.writable && chatWritable.contains(c.request.status);
+  final waiting = m == null && !asReferrer && !c.writable && chatLive(c.request);
   final text = waiting
       ? t.t('m.chat.waitingShort')
       : m == null

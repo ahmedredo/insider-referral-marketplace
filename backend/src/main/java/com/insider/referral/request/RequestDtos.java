@@ -42,7 +42,9 @@ public final class RequestDtos {
                               /** Which side the viewer is on for this request: CANDIDATE, REFERRER or ADMIN. */
                               ActorType viewerSide,
                               /** When the referrer wrote first in the chat; the job seeker can reply from then on. */
-                              Instant chatStartedAt) {}
+                              Instant chatStartedAt,
+                              /** A completed request's chat stays open until then (null: it follows the status). */
+                              Instant chatOpenUntil) {}
 
     /** History entries never expose actor ids (would de-anonymize referrers). */
     public record HistoryEntry(RequestStatus fromStatus, RequestStatus toStatus, ActorType actorType,

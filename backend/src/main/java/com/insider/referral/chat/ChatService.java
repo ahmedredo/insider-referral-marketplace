@@ -51,9 +51,6 @@ import com.insider.referral.request.RequestStatus;
 @Service
 public class ChatService {
     /** Statuses in which both parties can still write. */
-    static final Set<RequestStatus> WRITABLE =
-            EnumSet.of(RequestStatus.UNDER_REVIEW, RequestStatus.ACCEPTED, RequestStatus.REFERRED,
-                    RequestStatus.INTERVIEW_SCHEDULED, RequestStatus.PAID);
     static final Duration EDIT_WINDOW = Duration.ofMinutes(15);
 
     /**
@@ -99,10 +96,13 @@ public class ChatService {
     private final SimpMessagingTemplate ws;
     private final RateLimiter rateLimiter;
     private final Clock clock;
+    private final com.insider.referral.request.ChatWindow chatWindow;
 
     public ChatService(ChatMessageRepository messages, ReferralRequestService requests, ReferralRequestRepository requestRepo,
                        RequestPresenter presenter, FileService files, NotificationService notifications,
-                       ApplicationEventPublisher events, SimpMessagingTemplate ws, RateLimiter rateLimiter, Clock clock) {
+                       ApplicationEventPublisher events, SimpMessagingTemplate ws, RateLimiter rateLimiter, Clock clock,
+                       com.insider.referral.request.ChatWindow chatWindow) {
+        this.chatWindow = chatWindow;
         this.messages = messages;
         this.requests = requests;
         this.requestRepo = requestRepo;
@@ -334,13 +334,13 @@ public class ChatService {
     // ------------------------------------------------------------------ helpers
 
     /** The request is live and, for the job seeker, the referrer has written first. */
-    private static boolean canWrite(ReferralRequest r, Actor actor) {
-        return WRITABLE.contains(r.getStatus()) && (actor.type() != ActorType.CANDIDATE || r.getChatStartedAt() != null);
+    private boolean canWrite(ReferralRequest r, Actor actor) {
+        return chatWindow.writable(r) && (actor.type() != ActorType.CANDIDATE || r.getChatStartedAt() != null);
     }
 
-    private static void requireWritable(ReferralRequest r) {
-        if (!WRITABLE.contains(r.getStatus())) {
-            throw ApiException.conflict("CHAT_CLOSED", "Chat is open from the referrer's review until the request ends");
+    private void requireWritable(ReferralRequest r) {
+        if (!chatWindow.writable(r)) {
+            throw ApiException.conflict("CHAT_CLOSED", "This chat is closed");
         }
     }
 

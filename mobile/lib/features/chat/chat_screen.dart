@@ -28,6 +28,10 @@ const chatWritable = {
   RequestStatus.paid,
 };
 
+/// The chat of [r] can be written in now: a live request, or a completed one in the days after it completed.
+bool chatLive(RequestView r) =>
+    chatWritable.contains(r.status) || (r.chatOpenUntil != null && DateTime.now().isBefore(r.chatOpenUntil!));
+
 /// Messages can be edited for this long after sending (same rule as the server).
 const chatEditWindow = Duration(minutes: 15);
 
@@ -252,7 +256,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final asReferrer = req?.viewedAsReferrer ?? false;
     // the referrer writes first; a message from them arriving live unlocks the job seeker's box right away
     final referrerWrote = (req?.chatStarted ?? false) || (list ?? const <ChatMessage>[]).any((m) => m.senderRole == ActorType.referrer);
-    final live = req != null && chatWritable.contains(req.status);
+    final live = req != null && chatLive(req);
     final canWrite = live && (asReferrer || referrerWrote);
     final otherName = req == null
         ? ''
