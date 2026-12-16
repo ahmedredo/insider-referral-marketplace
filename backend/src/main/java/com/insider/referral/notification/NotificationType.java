@@ -20,6 +20,8 @@ public enum NotificationType {
     COMMISSION_CONFIRMED,
     COMMISSION_PROOF_REJECTED,
     INTERVIEW_CONFIRM_NEEDED,
+    /** To the referrer: their job seeker reported an interview and can now message them to prepare. */
+    INTERVIEW_PREP,
     NEW_PROOF,
     VERIFICATION_APPROVED,
     /** The LinkedIn step of sign-up (on its own, not the referrer's work check). */

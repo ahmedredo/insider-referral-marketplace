@@ -210,7 +210,11 @@ class _DetailState extends ConsumerState<_Detail> {
   Future<void> _interviewThen(I18n t, Map<String, Object?> args, Future<RequestView> Function(Api) call) => _explainThen(
     icon: Icons.celebration_rounded,
     title: t.t('m.j.sheet.c.title'),
-    lines: [for (final l in ['l1', 'l2', 'l3']) t.t(t.freeKey('m.j.sheet.c.$l', _free), args)],
+    lines: [
+      // the reward for telling us: they can message the referrer to prepare, even if the referrer hasn't written yet
+      if (!_free) t.t('m.j.sheet.c.prep', args),
+      for (final l in ['l1', 'l2', 'l3']) t.t(t.freeKey('m.j.sheet.c.$l', _free), args),
+    ],
     confirm: t.t('m.j.btn.yesGotIt'),
     call: call,
   );
@@ -264,7 +268,7 @@ class _DetailState extends ConsumerState<_Detail> {
         }
         // no "no interview" button: without one reported in 30 days the request closes by itself (nothing to pay)
         return _Now(Turn.me, say('REFERRED'), [
-          BusyButton(label: t.t('m.j.btn.gotInterview'), busy: _busy, onPressed: () => _interviewThen(t, args, (api) => api.markInterview(r.id))),
+          BusyButton(label: t.t(t.freeKey('m.j.btn.gotInterview', _free)), busy: _busy, onPressed: () => _interviewThen(t, args, (api) => api.markInterview(r.id))),
         ]);
       case RequestStatus.interviewScheduled when r.awaitingInterviewConfirm:
         // the referrer reported it: the job seeker says yes (and pays) or that it didn't happen
