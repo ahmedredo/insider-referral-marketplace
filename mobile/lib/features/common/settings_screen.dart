@@ -12,8 +12,17 @@ import '../../core/config.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../referrer/referrer_providers.dart';
+import 'feedback_sheet.dart';
 import 'legal_links.dart';
 import 'sheets.dart' show showToast, showToastIn;
+
+/// Where people write to us ("Contact us" in Settings).
+const supportEmail = 'prolinkapp.support@gmail.com';
+
+/// Our Instagram and Facebook pages, as the admins set them (empty until they do: those rows stay hidden).
+final socialLinksProvider = FutureProvider.autoDispose<({String? instagram, String? facebook})>(
+  (ref) => ref.watch(apiProvider).publicLinks(),
+);
 
 /// Settings as a few calm groups: who you are, how job seekers see you (referrers), your account and
 /// how the app looks. Logging out and deleting the account live at the bottom of the Profile tab.
@@ -29,6 +38,11 @@ class SettingsScreen extends ConsumerWidget {
     final c = context.colors;
     final refers = me?.holds(Role.referrer) ?? false;
     final referrer = refers ? ref.watch(referrerProfileProvider).valueOrNull : null;
+    final social = ref.watch(socialLinksProvider).valueOrNull;
+    void open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    Future<void> feedback(FeedbackKind kind) async {
+      if (await showFeedbackSheet(context, kind) && context.mounted) showToast(context, t.t('m.feedback.sent'));
+    }
 
     Widget group(String? key, List<Widget> rows) => Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
@@ -56,11 +70,14 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
 
-    Widget row(IconData icon, String title, {String? subtitle, VoidCallback? onTap, Color? color}) => ListTile(
+    // [external]: opens another app or the browser
+    Widget row(IconData icon, String title, {String? subtitle, VoidCallback? onTap, Color? color, bool external = false}) => ListTile(
       leading: Icon(icon, color: color ?? c.brand),
       title: Text(title, style: color == null ? null : TextStyle(color: color)),
       subtitle: subtitle == null ? null : Text(subtitle),
-      trailing: onTap == null || color != null ? null : Icon(Icons.chevron_right_rounded, color: c.faint),
+      trailing: onTap == null || color != null
+          ? null
+          : Icon(external ? Icons.open_in_new_rounded : Icons.chevron_right_rounded, color: c.faint, size: external ? 18 : null),
       onTap: onTap,
     );
 
@@ -120,14 +137,22 @@ class SettingsScreen extends ConsumerWidget {
             row(Icons.privacy_tip_outlined, t.t('legal.privacy'), onTap: () => openLegal(LegalPage.privacy)),
             row(Icons.description_outlined, t.t('legal.terms'), onTap: () => openLegal(LegalPage.terms)),
           ]),
-          // our LinkedIn page, once it exists (AppConfig.linkedinPageUrl)
-          if (AppConfig.linkedinPageUrl.isNotEmpty)
-            group(null, [
-              row(
-                Icons.open_in_new_rounded,
-                t.t('m.settings.followLinkedin'),
-                onTap: () => launchUrl(Uri.parse(AppConfig.linkedinPageUrl), mode: LaunchMode.externalApplication),
-              ),
+          group('m.settings.help', [
+            if (me != null) ...[
+              row(Icons.bug_report_outlined, t.t('m.settings.reportProblem'), subtitle: t.t('m.settings.reportProblemSub'),
+                  onTap: () => feedback(FeedbackKind.problem)),
+              row(Icons.lightbulb_outline_rounded, t.t('m.settings.suggest'), subtitle: t.t('m.settings.suggestSub'),
+                  onTap: () => feedback(FeedbackKind.suggestion)),
+            ],
+            row(Icons.mail_outline_rounded, t.t('m.settings.contact'), subtitle: supportEmail, external: true,
+                onTap: () => launchUrl(Uri(scheme: 'mailto', path: supportEmail, query: 'subject=ProLink'))),
+          ]),
+          // our pages: LinkedIn (AppConfig.linkedinPageUrl), Instagram and Facebook (set by the admins)
+          if (AppConfig.linkedinPageUrl.isNotEmpty || social?.instagram != null || social?.facebook != null)
+            group('m.settings.followUs', [
+              if (social?.instagram != null) row(Icons.camera_alt_outlined, 'Instagram', external: true, onTap: () => open(social!.instagram!)),
+              if (social?.facebook != null) row(Icons.facebook_rounded, 'Facebook', external: true, onTap: () => open(social!.facebook!)),
+              if (AppConfig.linkedinPageUrl.isNotEmpty) row(Icons.work_outline_rounded, 'LinkedIn', external: true, onTap: () => open(AppConfig.linkedinPageUrl)),
             ]),
         ],
       ),

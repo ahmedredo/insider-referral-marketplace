@@ -29,6 +29,7 @@ import { Toast } from '../../shared/shared';
             @if (k === 'chat.openDaysAfterCompletion') { <span class="muted small">{{ 'admin.settingsChatDaysHint' | t }}</span> }
             @if (k === 'payment.platformInstapayName') { <span class="muted small">{{ 'admin.settingsInstapayNameHint' | t }}</span> }
             @if (k === 'payment.platformInstapayLink') { <span class="muted small">{{ 'admin.settingsInstapayLinkHint' | t }}</span> }
+            @if (k === 'social.instagramUrl' || k === 'social.facebookUrl') { <span class="muted small">{{ 'admin.settingsSocialHint' | t }}</span> }
           </label>
         }
         <button type="submit">{{ 'common.save' | t }}</button>

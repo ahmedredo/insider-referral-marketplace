@@ -24,6 +24,7 @@ function todos(s: AdminStats): Todo[] {
     { key: 'accounts', n: s.accountsToReview, icon: '👤', link: '/admin/users', query: { approval: 'PENDING' } },
     { key: 'companies', n: s.pendingVerifications, icon: '🏢', link: '/admin/verifications' },
     { key: 'reports', n: s.openReports, icon: '🚩', link: '/admin/reports' },
+    { key: 'feedback', n: s.openFeedback, icon: '💬', link: '/admin/feedback' },
     { key: 'payments', n: s.paymentsToConfirm, icon: '💳', link: '/admin/payments', query: { tab: 'toConfirm' } },
     { key: 'payouts', n: s.payoutsToSend, icon: '📤', link: '/admin/payments', query: { tab: 'payouts' } },
     { key: 'proofs', n: s.proofsToCheck, icon: '🧾', link: '/admin/payments', query: { tab: 'commissions' } },
@@ -71,6 +72,8 @@ function todos(s: AdminStats): Todo[] {
             @if (s()?.pendingVerifications) { <span class="n">{{ s()!.pendingVerifications }}</span> }</a>
           <a routerLink="/admin/reports" routerLinkActive="active"><span class="ic">🚩</span>{{ 'adm.nav.reports' | t }}
             @if (s()?.openReports) { <span class="n">{{ s()!.openReports }}</span> }</a>
+          <a routerLink="/admin/feedback" routerLinkActive="active"><span class="ic">💬</span>{{ 'adm.nav.feedback' | t }}
+            @if (s()?.openFeedback) { <span class="n">{{ s()!.openFeedback }}</span> }</a>
           <a routerLink="/admin/payments" routerLinkActive="active"><span class="ic">💳</span>{{ 'adm.nav.payments' | t }}
             @if (money() > 0) { <span class="n">{{ money() }}</span> }</a>
         </div>

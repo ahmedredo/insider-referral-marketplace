@@ -196,6 +196,14 @@ export interface Commission {
 }
 
 export type ReportReason = 'DID_NOT_PAY' | 'DID_NOT_REFER' | 'FAKE_PROFILE' | 'ABUSE' | 'OTHER' | 'INTERVIEW_DISPUTE';
+export type FeedbackKind = 'PROBLEM' | 'SUGGESTION' | 'OTHER';
+export type FeedbackStatus = 'OPEN' | 'DONE';
+export interface Feedback {
+  id: number; kind: FeedbackKind; message: string; screenshotFileId?: number; platform?: string; status: FeedbackStatus;
+  reply?: string; createdAt: string; closedAt?: string;
+}
+/** The admin list: the message and who sent it. */
+export interface AdminFeedback { feedback: Feedback; userId: number; username?: string; email?: string; }
 export type ReportStatus = 'OPEN' | 'DISMISSED' | 'ACTION_TAKEN';
 export type ReportAction = 'DISMISS' | 'BLOCK_REPORTED' | 'BLOCK_REPORTER' | 'CONFIRM_INTERVIEW' | 'CLOSE_WITHOUT_PAYMENT';
 export interface Report {
@@ -219,7 +227,7 @@ export interface AdminUser {
 }
 export interface AdminStats {
   users: Record<string, Record<string, number>>; opportunities: Record<string, number>; requests: Record<string, number>;
-  gmv: number; revenueCollected: number; commissionOutstanding: number; openReports: number; pendingVerifications: number;
+  gmv: number; revenueCollected: number; commissionOutstanding: number; openReports: number; openFeedback: number; pendingVerifications: number;
   /** the to-do list: each is a queue on one admin page */
   accountsToReview: number; paymentsToConfirm: number; payoutsToSend: number; proofsToCheck: number;
 }

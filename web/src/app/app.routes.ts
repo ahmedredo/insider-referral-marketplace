@@ -31,6 +31,7 @@ export const routes: Routes = [
       { path: 'stats', loadComponent: () => import('./features/admin/admin-stats.component').then(m => m.AdminStatsComponent) },
       { path: 'payments', loadComponent: () => import('./features/admin/admin-payments.component').then(m => m.AdminPaymentsComponent) },
       { path: 'reports', loadComponent: () => import('./features/admin/admin-reports.component').then(m => m.AdminReportsComponent) },
+      { path: 'feedback', loadComponent: () => import('./features/admin/admin-feedback.component').then(m => m.AdminFeedbackComponent) },
       { path: 'reports/:id', loadComponent: () => import('./features/admin/admin-report-case.component').then(m => m.AdminReportCaseComponent) },
       { path: 'users', loadComponent: () => import('./features/admin/admin-users.component').then(m => m.AdminUsersComponent) },
       { path: 'companies', loadComponent: () => import('./features/admin/admin-companies.component').then(m => m.AdminCompaniesComponent) },

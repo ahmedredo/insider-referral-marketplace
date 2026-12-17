@@ -1,5 +1,6 @@
 # Tests and the local dev server (both run from the test classpath, no profile active):
-# they sign up many accounts from 127.0.0.1, so the production sign-up limit per address is lifted here.
+# they sign up and sign in many accounts from 127.0.0.1, so the production limits per address are lifted here.
 app:
   rate-limit:
     register-per-ip-per-hour: 100000
+    login-per-ip: 100000

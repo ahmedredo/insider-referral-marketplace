@@ -45,6 +45,8 @@ public class AuthService {
     private final Clock clock;
     private final Duration refreshTtl;
     private final int registerPerIpPerHour;
+    /** Password sign-ins from one address per 15 minutes. */
+    private final int loginPerIp;
     private final com.insider.referral.notification.NotificationService notifications;
     private final AccountEmailService accountEmails;
     private final AdminAccessService adminAccess;
@@ -65,6 +67,7 @@ public class AuthService {
                        ProfileService profiles, VerificationService verification, Clock clock,
                        @Value("${app.jwt.refresh-ttl}") Duration refreshTtl,
                        @Value("${app.rate-limit.register-per-ip-per-hour:20}") int registerPerIpPerHour,
+                       @Value("${app.rate-limit.login-per-ip:50}") int loginPerIp,
                        com.insider.referral.notification.NotificationService notifications,
                        AccountEmailService accountEmails, AdminAccessService adminAccess,
                        com.insider.referral.request.PointsService points) {
@@ -88,6 +91,7 @@ public class AuthService {
         this.clock = clock;
         this.refreshTtl = refreshTtl;
         this.registerPerIpPerHour = registerPerIpPerHour;
+        this.loginPerIp = loginPerIp;
     }
 
     @Transactional
@@ -344,7 +348,7 @@ public class AuthService {
     private TokenResponse login(LoginRequest r, String clientIp, boolean viaAdminDoor) {
         String username = Normalizers.username(r.username());
         rateLimiter.check("login:" + username, 10, Duration.ofMinutes(15));
-        rateLimiter.check("login-ip:" + clientIp, 50, Duration.ofMinutes(15));
+        rateLimiter.check("login-ip:" + clientIp, loginPerIp, Duration.ofMinutes(15));
         User u = users.findByUsername(username)
                 .filter(x -> x.getPasswordHash() != null && encoder.matches(r.password(), x.getPasswordHash()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Wrong username or password"));

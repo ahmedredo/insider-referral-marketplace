@@ -6,6 +6,7 @@ import {
   PointsBalance, ReferrerProfile, RegisterRequest, GoogleAuthRequest, RejectionReason, RequestStatus, RequestView, TokenResponse,
   Verification, ChatMessage, ChatSummary, ReadReceipt, Proof, ProofType, Payment, PaymentStatus, PayoutMode, Commission, CommissionStatus,
   Report, ReportReason, ReportStatus, ReportAction, ReportCase, AdminUser, AdminStats, Role, BlacklistEntry, AdminInvite,
+  Feedback, FeedbackStatus, AdminFeedback,
 } from './api.models';
 
 const B = '/api/v1';
@@ -192,6 +193,9 @@ export class Api {
   adminConfirmCommission(id: number) { return this.http.post<Commission>(`${B}/admin/commissions/${id}/confirm`, {}); }
   adminRejectCommission(id: number, reason: string) { return this.http.post<Commission>(`${B}/admin/commissions/${id}/reject`, { reason }); }
   adminReports(status: ReportStatus) { return this.http.get<Report[]>(`${B}/admin/reports`, { params: params({ status }) }); }
+  adminFeedback(status: FeedbackStatus) { return this.http.get<AdminFeedback[]>(`${B}/admin/feedback`, { params: params({ status }) }); }
+  replyFeedback(id: number, reply: string) { return this.http.post<Feedback>(`${B}/admin/feedback/${id}/reply`, { reply }); }
+  feedbackDone(id: number) { return this.http.post<Feedback>(`${B}/admin/feedback/${id}/done`, {}); }
   adminReportCase(id: number) { return this.http.get<ReportCase>(`${B}/admin/reports/${id}`); }
   adminResolveReport(id: number, action: ReportAction, resolution?: string) {
     return this.http.post<Report>(`${B}/admin/reports/${id}/resolve`, { action, resolution });
