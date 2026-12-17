@@ -34,6 +34,9 @@ void main() {
     expect(notificationText(n('SOMETHING_NEW', {}), en), en.t('notif.default'));
     expect(notificationTarget(n('PAYMENT_DUE', {'link': '/requests/42/payment'})), '/requests/42', reason: 'payment is on the request page');
     expect(notificationTarget(n('NEW_CHAT_MESSAGE', {'link': '/requests/42/chat'})), '/requests/42/chat');
+    // our reply to a problem or suggestion opens "Your messages", also alerts sent before it carried the link
+    expect(notificationTarget(n('FEEDBACK_REPLY', {'reply': 'Fixed'})), '/settings/messages');
+    expect(n('FEEDBACK_REPLY', {'reply': 'Fixed'}).type, 'FEEDBACK_REPLY');
   });
 
   testWidgets('alerts tab: unread badge, tap marks read and opens the page, mark all read', (tester) async {

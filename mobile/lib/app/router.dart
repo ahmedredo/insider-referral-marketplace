@@ -22,6 +22,7 @@ import '../features/referrer/post_opportunity_screen.dart';
 import '../features/referrer/referrer_profile_screen.dart';
 import '../features/referrer/verification_screen.dart';
 import '../features/requests/request_detail_screen.dart';
+import '../features/common/my_messages_screen.dart';
 import '../features/common/placeholder_screens.dart';
 import '../features/common/profile_tab.dart';
 import '../features/common/role_switch.dart';
@@ -105,7 +106,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Paths.settings,
         builder: (_, _) => const SettingsScreen(),
-        routes: [GoRoute(path: 'privacy', builder: (_, _) => const PrivacyScreen())],
+        routes: [
+          GoRoute(path: 'privacy', builder: (_, _) => const PrivacyScreen()),
+          GoRoute(path: 'messages', builder: (_, _) => const MyMessagesScreen()),
+        ],
       ),
       GoRoute(path: Paths.webOnly, builder: (_, _) => const WebOnlyScreen()),
 

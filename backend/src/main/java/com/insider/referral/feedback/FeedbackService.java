@@ -27,11 +27,15 @@ public class FeedbackService {
     public record Reply(String reply) {}
 
     public record FeedbackDto(Long id, Feedback.Kind kind, String message, Long screenshotFileId, String platform,
-                              Feedback.Status status, String reply, Instant createdAt, Instant closedAt) {}
+                              Feedback.Status status, String reply, Instant createdAt, Instant closedAt,
+                              /** A reply the person hasn't seen yet. */
+                              boolean replyNew) {}
 
     /** The admin list: who sent it, so the admin can look them up. */
     public record AdminFeedbackDto(FeedbackDto feedback, Long userId, String username, String email) {}
 
+    /** The app's "Your messages" page: the reply alert opens it. */
+    static final String MY_MESSAGES_LINK = "/settings/messages";
     static final int MAX_MESSAGE = 4000;
     static final int MAX_REPLY = 2000;
     private static final Set<String> PLATFORMS = Set.of("ios", "android", "web");
@@ -74,6 +78,21 @@ public class FeedbackService {
         return toDto(f);
     }
 
+    /** Everything the person sent, newest first, with our replies ("Your messages" in the app). */
+    public List<FeedbackDto> mine(Long userId) {
+        return repo.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, 100)).stream().map(FeedbackService::toDto).toList();
+    }
+
+    /** They opened their messages: the replies are no longer new. */
+    @Transactional
+    public void markRepliesSeen(Long userId) {
+        Instant now = Instant.now(clock);
+        for (Feedback f : repo.findByUserIdAndReplyIsNotNullAndReplySeenAtIsNull(userId)) {
+            f.setReplySeenAt(now);
+            repo.save(f);
+        }
+    }
+
     // ------------------------------------------------------------------ admin
 
     public List<AdminFeedbackDto> list(Feedback.Status status, int page, int size) {
@@ -94,7 +113,7 @@ public class FeedbackService {
         f.setReply(reply);
         f.setRepliedBy(adminId);
         close(f);
-        notifications.notify(f.getUserId(), NotificationType.FEEDBACK_REPLY, Map.of("reply", reply, "feedbackId", f.getId()));
+        notifications.notify(f.getUserId(), NotificationType.FEEDBACK_REPLY, Map.of("reply", reply, "feedbackId", f.getId(), "link", MY_MESSAGES_LINK));
         return toDto(f);
     }
 
@@ -115,6 +134,6 @@ public class FeedbackService {
 
     static FeedbackDto toDto(Feedback f) {
         return new FeedbackDto(f.getId(), f.getKind(), f.getMessage(), f.getScreenshotFileId(), f.getPlatform(),
-                f.getStatus(), f.getReply(), f.getCreatedAt(), f.getClosedAt());
+                f.getStatus(), f.getReply(), f.getCreatedAt(), f.getClosedAt(), f.getReply() != null && f.getReplySeenAt() == null);
     }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
@@ -51,7 +52,9 @@ String notificationText(AppNotification n, I18n t) {
 }
 
 /// Where a notification's link opens in the app. The payment part of a request is on the request page.
-String? notificationTarget(AppNotification n) => n.link?.replaceFirst(RegExp(r'/payment$'), '');
+/// A reply to something sent from Settings opens "Your messages" (also alerts from before it carried a link).
+String? notificationTarget(AppNotification n) =>
+    n.type == 'FEEDBACK_REPLY' ? Paths.myMessages : n.link?.replaceFirst(RegExp(r'/payment$'), '');
 
 /// An icon and a short heading for each kind of notification (the list and the pop-up banner).
 (IconData, String) notificationKind(String type) {

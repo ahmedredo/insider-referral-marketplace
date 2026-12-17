@@ -372,6 +372,12 @@ class Api {
     _dio.post('$_b/feedback', data: _q({'kind': kind, 'message': message, 'screenshotFileId': screenshotFileId, 'platform': platform})),
   );
 
+  /// What I sent from Settings, newest first, with our replies.
+  Future<List<Json>> myFeedback() => _call(_dio.get('$_b/feedback/mine'), (d) => [for (final e in d as List) e as Json]);
+
+  /// I opened "Your messages": the replies aren't new any more.
+  Future<void> markFeedbackSeen() => _void(_dio.post('$_b/feedback/mine/seen'));
+
   /// Our Instagram and Facebook pages ("Follow us"), as the admins set them; a missing one is not shown.
   Future<({String? instagram, String? facebook})> publicLinks() => _call(_dio.get('$_b/public/links'), (d) {
     final j = _j(d);

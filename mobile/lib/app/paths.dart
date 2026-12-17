@@ -8,6 +8,9 @@ abstract final class Paths {
   static const settings = '/settings';
   static const privacy = '/settings/privacy';
 
+  /// "Your messages": what you sent from Settings (problems, suggestions) and our replies; the reply alert opens it.
+  static const myMessages = '/settings/messages';
+
   // password and email links (the same paths as the website's emailed links: /reset-password?token=…)
   static const forgotPassword = '/forgot-password';
   static const resetPassword = '/reset-password';
