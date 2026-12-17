@@ -1237,6 +1237,14 @@ class AppNotification {
   /// App path for deep links, e.g. /requests/42.
   String? get link => _str(payload['link']);
 
+  /// The job and company a request alert is about (older alerts get them from the server too), if any.
+  String? get jobTitle => _str(payload['opportunityTitle']);
+  String? get company => _str(payload['company']);
+  int? get requestId => payload['requestId'] == null ? null : int.tryParse('${payload['requestId']}');
+
+  /// The new status, for a request status change.
+  RequestStatus? get toStatus => type == 'REQUEST_STATUS_CHANGED' ? _enumN(RequestStatus.values, payload['to']) : null;
+
   factory AppNotification.fromJson(Json j) => AppNotification(
     id: _int(j['id']),
     type: '${j['type'] ?? ''}',

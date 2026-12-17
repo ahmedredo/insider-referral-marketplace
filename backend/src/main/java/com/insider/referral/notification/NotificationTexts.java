@@ -17,7 +17,7 @@ public final class NotificationTexts {
             Map.entry(NotificationType.ACCOUNT_APPROVED, new Text("Your account is approved",
                     "Welcome aboard! Your account was reviewed and approved. {nextStep}")),
             Map.entry(NotificationType.ACCOUNT_UNBLOCKED, new Text("Your account is active again", "You can log in and use ProLink again.")),
-            Map.entry(NotificationType.REPORT_OPENED, new Text("A report was opened", "A report was opened on request #{requestId}. Our team will review it and may contact you.")),
+            Map.entry(NotificationType.REPORT_OPENED, new Text("A report was opened", "A report was opened on {job}. Our team will review it and may contact you.")),
             Map.entry(NotificationType.ADMIN_ACCOUNT_TO_REVIEW, new Text("Accounts to review", "Accounts waiting for review: {count}. Latest: {name}.")),
             Map.entry(NotificationType.ADMIN_VERIFICATION_TO_REVIEW, new Text("LinkedIn checks to review", "LinkedIn checks waiting: {count}. Latest: {name} ({company}).")),
             Map.entry(NotificationType.ADMIN_NEW_REPORT, new Text("New reports", "Open reports to look at: {count}. Latest on request #{requestId}.")),
@@ -32,32 +32,32 @@ public final class NotificationTexts {
             Map.entry(NotificationType.OPPORTUNITY_HANDED_OVER, new Text("You now manage a post", "The person who posted {title} stopped referring on it. It stays open, and you now manage it.")),
             Map.entry(NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunity at your company", "{title} at {company}. Want to offer consultation and referrals for it? Set your consultation fee.")),
             Map.entry(NotificationType.NEW_REQUEST, new Text("New referral request", "Someone asked you to review their CV for {opportunityTitle}.")),
-            Map.entry(NotificationType.REQUEST_STATUS_CHANGED, new Text("Request update", "Request #{requestId} is now: {toLabel}")),
-            Map.entry(NotificationType.REQUEST_EXPIRING_SOON, new Text("A request is about to expire", "Request #{requestId} expires in 24 hours. Please respond.")),
-            Map.entry(NotificationType.NEW_CHAT_MESSAGE, new Text("New message", "New messages ({count}) on request #{requestId}.")),
-            Map.entry(NotificationType.PAYMENT_DUE, new Text("Consultation fee due", "Congrats on being selected for an interview! Your consultation fee of {amount} EGP is due for request #{requestId}. Your points are on hold until you pay it and attach the proof.")),
-            Map.entry(NotificationType.PAYMENT_REMINDER, new Text("Consultation fee reminder", "The {amount} EGP consultation fee is still due for request #{requestId}.")),
-            Map.entry(NotificationType.PAYMENT_MARKED_PAID, new Text("Consultation fee sent", "The candidate says they sent the {amount} EGP consultation fee for request #{requestId}. Please check and confirm.")),
-            Map.entry(NotificationType.PAYMENT_CONFIRMED, new Text("Consultation fee confirmed", "The consultation fee for request #{requestId} is confirmed. Thank you!")),
+            Map.entry(NotificationType.REQUEST_STATUS_CHANGED, new Text("Request update", "{job}: {statusLine}")),
+            Map.entry(NotificationType.REQUEST_EXPIRING_SOON, new Text("A request is about to expire", "The request for {job} expires in 24 hours. Please respond.")),
+            Map.entry(NotificationType.NEW_CHAT_MESSAGE, new Text("New message", "New messages ({count}) about {job}.")),
+            Map.entry(NotificationType.PAYMENT_DUE, new Text("Consultation fee due", "Congrats on being selected for an interview! Your consultation fee of {amount} EGP is due for {job}. Your points are on hold until you pay it and attach the proof.")),
+            Map.entry(NotificationType.PAYMENT_REMINDER, new Text("Consultation fee reminder", "The {amount} EGP consultation fee is still due for {job}.")),
+            Map.entry(NotificationType.PAYMENT_MARKED_PAID, new Text("Consultation fee sent", "The candidate says they sent the {amount} EGP consultation fee for {job}. Please check and confirm.")),
+            Map.entry(NotificationType.PAYMENT_CONFIRMED, new Text("Consultation fee confirmed", "The consultation fee for {job} is confirmed. Thank you!")),
             Map.entry(NotificationType.PAYOUT_SENT, new Text("Your payout was sent", "{amount} EGP was sent to you (reference {reference}).")),
             Map.entry(NotificationType.COMMISSION_DUE, new Text("Commission due", "Platform commission of {amount} EGP is due. Send it to ProLink's InstaPay shown on your Commissions page, then upload the proof to keep posting opportunities.")),
             Map.entry(NotificationType.COMMISSION_OVERDUE, new Text("Commission overdue", "Your commission of {amount} EGP is overdue. You can't accept new requests until it's paid.")),
             Map.entry(NotificationType.COMMISSION_CONFIRMED, new Text("Commission confirmed", "We received your commission of {amount} EGP. Thank you!")),
             Map.entry(NotificationType.COMMISSION_PROOF_REJECTED, new Text("Commission proof not accepted", "We couldn't accept your proof for the {amount} EGP commission: {reason}. Upload a new one to post jobs again.")),
-            Map.entry(NotificationType.STILL_PLANNING_TO_REFER, new Text("Still planning to refer?", "Request #{requestId} closes in {days} days. Still planning to refer this job seeker? Give yourself more time, or let them know you can't.")),
-            Map.entry(NotificationType.ANY_NEWS_FROM_HR, new Text("Any news from HR?", "Request #{requestId} closes in {days} days with no interview. Still waiting for HR? Give it more time.")),
-            Map.entry(NotificationType.REFERRAL_TIME_EXTENDED, new Text("Your referrer needs more time", "The referrer on request #{requestId} still plans to refer you and took more time.")),
-            Map.entry(NotificationType.HR_WAIT_EXTENDED, new Text("Still waiting for HR", "The referrer on request #{requestId} is still waiting for HR's reply and gave it more time.")),
-            Map.entry(NotificationType.INTERVIEW_PREP, new Text("Your job seeker got an interview", "The job seeker you referred (request #{requestId}) got an interview. They can message you now: help them prepare.")),
+            Map.entry(NotificationType.STILL_PLANNING_TO_REFER, new Text("Still planning to refer?", "The request for {job} closes in {days} days. Still planning to refer this job seeker? Give yourself more time, or let them know you can't.")),
+            Map.entry(NotificationType.ANY_NEWS_FROM_HR, new Text("Any news from HR?", "The request for {job} closes in {days} days with no interview. Still waiting for HR? Give it more time.")),
+            Map.entry(NotificationType.REFERRAL_TIME_EXTENDED, new Text("Your referrer needs more time", "Your referrer for {job} still plans to refer you and took more time.")),
+            Map.entry(NotificationType.HR_WAIT_EXTENDED, new Text("Still waiting for HR", "Your referrer for {job} is still waiting for HR's reply and gave it more time.")),
+            Map.entry(NotificationType.INTERVIEW_PREP, new Text("Your job seeker got an interview", "The job seeker you referred for {job} got an interview. They can message you now: help them prepare.")),
             Map.entry(NotificationType.STATUS_CHECK, new Text("Any news from {company}?", "Did you get an interview for {opportunityTitle}? Tap to answer: interview, not yet, or rejected.")),
             Map.entry(NotificationType.STATUS_CHECK_REMINDER, new Text("Please answer: any news from {company}?", "Tell us about {opportunityTitle}. If you don't answer by tomorrow, you can't send new requests until you do.")),
-            Map.entry(NotificationType.INTERVIEW_CONFIRM_NEEDED, new Text("Did you get an interview?", "Your referrer says you got an interview for request #{requestId}. Open it and tell us what happened. Your points are on hold until you answer.")),
-            Map.entry(NotificationType.NEW_PROOF, new Text("New proof", "A new proof was added to request #{requestId}.")),
+            Map.entry(NotificationType.INTERVIEW_CONFIRM_NEEDED, new Text("Did you get an interview?", "Your referrer says you got an interview for {job}. Open it and tell us what happened. Your points are on hold until you answer.")),
+            Map.entry(NotificationType.NEW_PROOF, new Text("New proof", "A new proof was added to the request for {job}.")),
             Map.entry(NotificationType.VERIFICATION_APPROVED, new Text("You're verified", "Your profile is verified. You can now post opportunities and accept requests.")),
             Map.entry(NotificationType.VERIFICATION_REJECTED, new Text("Verification rejected", "Your verification was rejected: {reason}")),
             Map.entry(NotificationType.LINKEDIN_VERIFIED, new Text("LinkedIn verified", "Your LinkedIn profile is verified.")),
             Map.entry(NotificationType.LINKEDIN_REJECTED, new Text("LinkedIn not verified", "We couldn't verify your LinkedIn profile: {reason}")),
-            Map.entry(NotificationType.REPORT_OUTCOME, new Text("Report resolved", "A report on request #{requestId} was resolved.")),
+            Map.entry(NotificationType.REPORT_OUTCOME, new Text("Report resolved", "A report on {job} was resolved.")),
             Map.entry(NotificationType.ACCOUNT_BLOCKED, new Text("Account blocked", "Your account was blocked. Reason: {reason}")));
 
     /** Grouped job alerts that cover several jobs (payload variant MANY). */
@@ -87,6 +87,39 @@ public final class NotificationTexts {
             Map.entry("NOT_SELECTED", "Not selected"),
             Map.entry("CANCELLED", "Cancelled"));
 
+    /** What a status change means, in a sentence (the job seeker and the referrer both read it). */
+    private static final Map<String, String> STATUS_LINE = Map.ofEntries(
+            Map.entry("REQUESTED", "The request was sent."),
+            Map.entry("UNDER_REVIEW", "The referrer is reviewing the CV."),
+            Map.entry("ACCEPTED", "Accepted. The referrer plans to refer the CV."),
+            Map.entry("REFERRED", "The CV was referred to HR."),
+            Map.entry("INTERVIEW_SCHEDULED", "Interview confirmed. Good luck!"),
+            Map.entry("PAID", "The consultation fee is paid."),
+            Map.entry("COMPLETED", "Completed. This referral is all done."),
+            Map.entry("REJECTED", "The referrer decided it isn't a match."),
+            Map.entry("EXPIRED", "Expired. Time ran out before the next step."),
+            Map.entry("EXPIRED.REQUESTED", "Expired. The referrer didn't answer in time."),
+            Map.entry("EXPIRED.UNDER_REVIEW", "Expired. The referrer didn't answer in time."),
+            Map.entry("EXPIRED.ACCEPTED", "Expired. The CV wasn't referred in time."),
+            Map.entry("CLOSED_BY_REFERRER", "The referrer closed this request."),
+            Map.entry("OPPORTUNITY_DELETED", "The job post was removed, so the request closed."),
+            Map.entry("NOT_SELECTED", "Closed. Not selected this time."),
+            Map.entry("CANCELLED", "The request was cancelled."));
+
+    static String statusLine(Map<String, Object> payload) {
+        String to = String.valueOf(payload.get("to"));
+        String specific = STATUS_LINE.get(to + "." + payload.get("from"));
+        if (specific != null) return specific;
+        return STATUS_LINE.getOrDefault(to, "Now: " + STATUS.getOrDefault(to, to) + ".");
+    }
+
+    /** "Backend Engineer at Vodafone", or "request #5" when the job isn't known. */
+    static String job(Map<String, Object> payload) {
+        Object title = payload.get("opportunityTitle"), company = payload.get("company");
+        if (title == null) return "request #" + payload.get("requestId");
+        return company == null ? String.valueOf(title) : title + " at " + company;
+    }
+
     private static final Map<String, String> REJECT_REASON = Map.of(
             "NAME_MISMATCH", "your name doesn't match your LinkedIn profile",
             "COMPANY_MISMATCH", "your company doesn't match your LinkedIn profile",
@@ -110,23 +143,31 @@ public final class NotificationTexts {
 
     public static String title(NotificationType type, Map<String, Object> payload) {
         Text t = text(type, payload);
-        return t == null ? "Update" : t.title();
+        if (t == null) return "Update";
+        return payload == null ? t.title() : fill(t.title(), payload);
     }
 
     public static String body(NotificationType type, Map<String, Object> payload) {
         Text t = text(type, payload);
-        if (t == null) return "";
-        Matcher m = PLACEHOLDER.matcher(t.body());
+        return t == null ? "" : fill(t.body(), payload == null ? Map.of() : payload);
+    }
+
+    private static String fill(String template, Map<String, Object> payload) {
+        Matcher m = PLACEHOLDER.matcher(template);
         StringBuilder sb = new StringBuilder();
         while (m.find()) {
             String key = m.group(1);
-            Object v = key.equals("toLabel")
+            Object v = key.equals("job") ? job(payload)
+                    : key.equals("statusLine") ? statusLine(payload)
+                    : key.equals("toLabel")
                     ? STATUS.getOrDefault(String.valueOf(payload.get("to")), String.valueOf(payload.get("to")))
                     : key.equals("nextStep") ? NEXT_STEP.getOrDefault(String.valueOf(payload.get("variant")), "")
                     : key.equals("reasonLabel")
                     ? REJECT_REASON.getOrDefault(String.valueOf(payload.get("reason")), String.valueOf(payload.get("reason")))
                     : payload.get(key);
-            m.appendReplacement(sb, Matcher.quoteReplacement(v == null ? "" : String.valueOf(v)));
+            String text = v == null ? "" : String.valueOf(v);
+            if (m.start() == 0 && !text.isEmpty()) text = Character.toUpperCase(text.charAt(0)) + text.substring(1); // starts the sentence
+            m.appendReplacement(sb, Matcher.quoteReplacement(text));
         }
         m.appendTail(sb);
         return sb.toString();

@@ -20,8 +20,8 @@ import jakarta.validation.constraints.NotNull;
 @RequestMapping("/api/v1")
 public class NotificationController {
     public record NotificationDto(Long id, NotificationType type, String payloadJson, Instant readAt, Instant createdAt) {
-        static NotificationDto of(Notification n) {
-            return new NotificationDto(n.getId(), n.getType(), n.getPayloadJson(), n.getReadAt(), n.getCreatedAt());
+        static NotificationDto of(Notification n, String payloadJson) {
+            return new NotificationDto(n.getId(), n.getType(), payloadJson, n.getReadAt(), n.getCreatedAt());
         }
     }
 
@@ -42,7 +42,9 @@ public class NotificationController {
                                       @RequestParam(defaultValue = "0") int page,
                                       @RequestParam(defaultValue = "30") int size,
                                       @RequestParam(defaultValue = "false") boolean withoutChat) {
-        return notifications.list(me.id(), page, size, withoutChat).stream().map(NotificationDto::of).toList();
+        List<Notification> list = notifications.list(me.id(), page, size, withoutChat);
+        List<String> payloads = notifications.payloadsToShow(list); // older request alerts get their job and company
+        return java.util.stream.IntStream.range(0, list.size()).mapToObj(i -> NotificationDto.of(list.get(i), payloads.get(i))).toList();
     }
 
     @GetMapping("/notifications/unread-count")

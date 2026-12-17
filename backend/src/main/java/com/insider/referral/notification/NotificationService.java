@@ -42,9 +42,18 @@ public class NotificationService {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final UserRepository users;
+    /** Adds the job and company to request alerts; null in unit tests that don't need it. */
+    private final RequestLabels labels;
 
     public NotificationService(NotificationRepository repo, ApplicationEventPublisher events, ObjectMapper mapper, Clock clock,
                                UserRepository users) {
+        this(repo, events, mapper, clock, users, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public NotificationService(NotificationRepository repo, ApplicationEventPublisher events, ObjectMapper mapper, Clock clock,
+                               UserRepository users, RequestLabels labels) {
+        this.labels = labels;
         this.users = users;
         this.repo = repo;
         this.events = events;
@@ -70,6 +79,7 @@ public class NotificationService {
 
     @Transactional
     public void notify(Long userId, NotificationType type, Map<String, Object> payload) {
+        if (labels != null) payload = labels.addTo(payload);
         Object requestId = payload.get("requestId");
         Notification n = null;
         if (requestId != null && REQUEST_STEPS.contains(type)) {
@@ -118,7 +128,7 @@ public class NotificationService {
             n.setType(type);
             n.setGroupKey(groupKey);
         }
-        Map<String, Object> full = new HashMap<>(payload);
+        Map<String, Object> full = new HashMap<>(labels == null ? payload : labels.addTo(payload));
         full.put("count", count);
         Object many = full.remove(LINK_WHEN_MANY);
         if (many != null && count > 1) {
@@ -172,6 +182,44 @@ public class NotificationService {
         PageRequest p = PageRequest.of(page, Math.min(size, 100));
         return withoutChat ? repo.findByUserIdAndTypeNotOrderByCreatedAtDesc(userId, NotificationType.NEW_CHAT_MESSAGE, p)
                 : repo.findByUserIdOrderByCreatedAtDesc(userId, p);
+    }
+
+    /**
+     * The payload of each alert to show, with the job and company added to request alerts saved before alerts carried
+     * them (only in the answer: what is stored doesn't change).
+     */
+    public List<String> payloadsToShow(List<Notification> list) {
+        List<Map<String, Object>> parsed = new java.util.ArrayList<>();
+        java.util.Set<Long> missing = new java.util.HashSet<>();
+        for (Notification n : list) {
+            Map<String, Object> p = null;
+            try {
+                if (n.getPayloadJson() != null) p = mapper.readValue(n.getPayloadJson(), new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+            } catch (JsonProcessingException e) {
+                p = null;
+            }
+            parsed.add(p);
+            Long id = RequestLabels.requestId(p);
+            if (id != null && (p.get(RequestLabels.TITLE) == null || p.get(RequestLabels.COMPANY) == null)) missing.add(id);
+        }
+        Map<Long, Map<String, String>> found = labels == null ? Map.of() : labels.of(missing);
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            Map<String, Object> p = parsed.get(i);
+            Long id = RequestLabels.requestId(p);
+            Map<String, String> add = id == null ? null : found.get(id);
+            if (add == null) {
+                out.add(list.get(i).getPayloadJson());
+                continue;
+            }
+            add.forEach(p::putIfAbsent);
+            try {
+                out.add(mapper.writeValueAsString(p));
+            } catch (JsonProcessingException e) {
+                out.add(list.get(i).getPayloadJson());
+            }
+        }
+        return out;
     }
 
     public long unreadCount(Long userId) { return unreadCount(userId, false); }
