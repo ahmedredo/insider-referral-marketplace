@@ -58,6 +58,9 @@ class _Backend {
 
   /// The request opens as one where I'm the referrer (the other mode).
   bool otherSide = false;
+
+  /// Requests with "Any news from the company?" waiting for the job seeker, and when it locks (null: free, never).
+  final statusChecks = <int, String?>{};
   late List<Map<String, Object?>> chat = [_msg(1, mine: false, body: 'Hi, send me your CV'), _msg(2, mine: true, body: 'Sent!')];
   final proofs = <Map<String, Object?>>[
     {'id': 1, 'type': 'REFERRAL', 'uploadedByRole': 'REFERRER', 'mine': false, 'fileId': 40, 'createdAt': '2026-11-02T10:00:00Z'},
@@ -86,7 +89,23 @@ class _Backend {
         final action = m[2] ?? '';
         switch ((o.method, action)) {
           case ('GET', ''):
-            return (200, {..._req(id, statuses[id]!), if (otherSide) 'viewerSide': 'REFERRER'});
+            return (
+              200,
+              {
+                ..._req(id, statuses[id]!),
+                if (otherSide) 'viewerSide': 'REFERRER',
+                if (statusChecks.containsKey(id)) 'statusCheck': true,
+                if (statusChecks[id] != null) 'statusCheckLocksAt': statusChecks[id],
+              },
+            );
+          case ('POST', '/status-check'):
+            statusChecks.remove(id);
+            statuses[id] = switch ((o.data as Map)['answer']) {
+              'INTERVIEW' => 'INTERVIEW_SCHEDULED',
+              'REJECTED' => 'NOT_SELECTED',
+              _ => statuses[id]!,
+            };
+            return (200, _req(id, statuses[id]!));
           case ('GET', '/history'):
             return (200, [{'toStatus': statuses[id], 'actorType': 'REFERRER', 'createdAt': '2026-11-01T10:00:00Z'}]);
           case ('GET', '/chat'):
@@ -311,6 +330,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.bodies['POST /requests/6/reports'], {'reason': 'DID_NOT_REFER', 'description': 'Never sent my CV to HR', 'attachmentFileIds': <int>[]});
     expect(find.text(en.t('report.sent')), findsOneWidget);
+  });
+
+  testWidgets('"Any news from the company?": not yet, I was rejected, I got an interview', (tester) async {
+    final b = _Backend()
+      ..statuses.addAll({7: 'REFERRED', 8: 'REFERRED', 9: 'REFERRED'})
+      ..statusChecks.addAll({7: DateTime.now().add(const Duration(hours: 30)).toUtc().toIso8601String(), 8: null, 9: null});
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
+
+    // a paid referral: the card says when it stops new requests; "Not yet" just answers
+    c.read(routerProvider).push('/requests/7');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('status-check')), findsOneWidget);
+    expect(find.text(en.t('m.check.title', {'company': 'Acme'})), findsOneWidget);
+    expect(find.textContaining('After that you can'), findsOneWidget);
+    await tester.tap(find.text(en.t('m.check.notYet')));
+    await tester.pumpAndSettle();
+    expect(b.bodies['POST /requests/7/status-check'], {'answer': 'NOT_YET'});
+    expect(find.text(en.t('m.check.notYetDone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('status-check')), findsNothing);
+
+    // a free one: no deadline line; "I was rejected" asks first, then closes it
+    c.read(routerProvider).push('/requests/8');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('After that you can'), findsNothing);
+    await tester.tap(find.text(en.t('m.check.rejected')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('m.check.rejectedL2')), findsOneWidget, reason: 'the referrer is not alerted');
+    expect(b.calls, isNot(contains('POST /requests/8/status-check')), reason: 'nothing sent before the yes');
+    await tester.tap(find.text(en.t('m.check.rejectedConfirm')));
+    await tester.pumpAndSettle();
+    expect(b.bodies['POST /requests/8/status-check'], {'answer': 'REJECTED'});
+
+    // "I got an interview": the same explain-then-confirm as the interview button
+    c.read(routerProvider).push('/requests/9');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.t('m.check.interview')));
+    await tester.pumpAndSettle();
+    expect(b.calls, isNot(contains('POST /requests/9/status-check')));
+    await tester.tap(_inSheet(find.byType(FilledButton)).last);
+    await tester.pumpAndSettle();
+    expect(b.bodies['POST /requests/9/status-check'], {'answer': 'INTERVIEW'});
+  });
+
+  test('points on hold: an unanswered question reads differently from a payment', () {
+    final q = PointsBalance.fromJson({'balance': 0, 'dailyAllowance': 5, 'locked': true, 'lockedRequestId': 7, 'lockReason': 'STATUS_CHECK'});
+    expect(q.lockedByQuestion, isTrue);
+    expect(q.lockedRequestId, 7);
+    final pay = PointsBalance.fromJson({'balance': 0, 'dailyAllowance': 5, 'locked': true, 'lockedRequestId': 3, 'lockReason': 'PAYMENT'});
+    expect(pay.lockedByQuestion, isFalse);
+    expect(PointsBalance.fromJson({'balance': 2, 'dailyAllowance': 5}).lockedByQuestion, isFalse);
   });
 
   testWidgets('jobs: a skill search shows what it includes and related skills to try', (tester) async {

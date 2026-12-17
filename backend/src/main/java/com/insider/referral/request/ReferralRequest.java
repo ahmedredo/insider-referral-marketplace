@@ -53,6 +53,14 @@ public class ReferralRequest {
      */
     @Column(name = "interview_confirm_deadline")
     private Instant interviewClaimedAt;
+    /** The referrer's interview report was last brought up again to the job seeker (every 2 days until they answer). */
+    private Instant interviewRemindedAt;
+    /** Referred: when the job seeker is next asked "Any news from the company?" (null while a question is open). */
+    private Instant statusCheckNextAt;
+    /** Referred: when the open "Any news?" question was sent; null when there is none. */
+    private Instant statusCheckAskedAt;
+    /** The open question's reminder went out (once, a day after it). */
+    private boolean statusCheckReminded;
     /** When the referrer sent the first chat message; until then the job seeker can read the chat but not write. */
     private Instant chatStartedAt;
     private Instant createdAt;

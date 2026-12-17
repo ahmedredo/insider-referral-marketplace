@@ -63,7 +63,8 @@ public class NotificationService {
             NotificationType.PAYMENT_CONFIRMED, NotificationType.REPORT_OPENED, NotificationType.REPORT_OUTCOME,
             NotificationType.INTERVIEW_CONFIRM_NEEDED, NotificationType.INTERVIEW_PREP,
             NotificationType.STILL_PLANNING_TO_REFER, NotificationType.ANY_NEWS_FROM_HR,
-            NotificationType.REFERRAL_TIME_EXTENDED, NotificationType.HR_WAIT_EXTENDED);
+            NotificationType.REFERRAL_TIME_EXTENDED, NotificationType.HR_WAIT_EXTENDED,
+            NotificationType.STATUS_CHECK, NotificationType.STATUS_CHECK_REMINDER);
 
     static String requestGroup(Object requestId) { return "request:" + requestId; }
 

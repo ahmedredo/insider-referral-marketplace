@@ -58,6 +58,26 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
     @Query("select r from ReferralRequest r where r.status in :statuses and r.expiresAt >= :from and r.expiresAt < :to")
     List<ReferralRequest> findExpiringBetween(Collection<RequestStatus> statuses, Instant from, Instant to);
 
+    /** Referred, no open question, and the next "Any news?" is due (not while a report on it is open). */
+    @Query("select r.id from ReferralRequest r where r.status = 'REFERRED' and r.disputed = false"
+            + " and r.statusCheckAskedAt is null and r.statusCheckNextAt <= :now")
+    List<Long> findStatusChecksDue(Instant now);
+
+    /** Paid referrals whose "Any news?" question has gone unanswered since before :askedBefore and wasn't brought up again. */
+    @Query("select r.id from ReferralRequest r where r.status = 'REFERRED' and r.price > 0 and r.statusCheckReminded = false"
+            + " and r.statusCheckAskedAt <= :askedBefore")
+    List<Long> findStatusChecksToRemind(Instant askedBefore);
+
+    /** The referrer reported an interview, the job seeker hasn't answered, and the last reminder is older than :before. */
+    @Query("select r.id from ReferralRequest r where r.status = 'INTERVIEW_SCHEDULED' and r.interviewClaimedAt is not null"
+            + " and coalesce(r.interviewRemindedAt, r.interviewClaimedAt) <= :before")
+    List<Long> findInterviewClaimsToRemind(Instant before);
+
+    /** A paid referral whose "Any news?" question is unanswered since before :askedBefore: new requests wait for the answer. */
+    @Query("select r.id from ReferralRequest r where r.candidateId = :candidateId and r.status = 'REFERRED' and r.price > 0"
+            + " and r.statusCheckAskedAt <= :askedBefore order by r.statusCheckAskedAt")
+    List<Long> statusCheckLockRequestIds(Long candidateId, Instant askedBefore);
+
     Page<ReferralRequest> findByCandidateIdOrderByCreatedAtDesc(Long candidateId, Pageable page);
 
     Page<ReferralRequest> findByReferrerIdOrderByCreatedAtDesc(Long referrerId, Pageable page);

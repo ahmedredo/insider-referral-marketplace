@@ -26,8 +26,8 @@ import com.insider.referral.request.ReferralRequestRepository;
 import com.insider.referral.request.RequestJobs;
 
 /**
- * Before an accepted / referred request closes, only the referrer is asked "Still planning to refer?" / "Any news from
- * HR?" and can give it more time; "I can't refer them" closes an accepted one. Points never come back.
+ * Before an accepted request closes, only the referrer is asked "Still planning to refer?" and can give it more time;
+ * "I can't refer them" closes it. Points never come back. A referred request waits 2 months, with no extensions.
  */
 @SpringBootTest(properties = {"app.accounts.auto-approve=true",
         "app.admin.username=admin_test.local",
@@ -87,17 +87,18 @@ class RequestDeadlinesIntegrationTest {
         get(cand2, "/api/v1/candidate/points").andExpect(jsonPath("$.balance").value(balance));
         post(referrer, "/api/v1/requests/" + req2 + "/cannot-refer", Map.of()).andExpect(status().isConflict());
 
-        // referred: 30 days for an interview; near the end, "Any news from HR?" and 30 more days
+        // referred: 2 months for an interview and no "Any news from HR?" for the referrer (the job seeker is asked
+        // every week instead, see StatusCheckIntegrationTest)
         post(referrer, "/api/v1/requests/" + req1 + "/referred", Map.of()).andExpect(status().isOk());
         post(referrer, "/api/v1/requests/" + req1 + "/cannot-refer", Map.of()).andExpect(status().isConflict());
+        JsonNode referred = body(get(referrer, "/api/v1/requests/" + req1));
+        assertThat(Duration.between(Instant.now(), Instant.parse(referred.get("expiresAt").asText())).toDays()).isEqualTo(59);
         moveDeadline(req1, Duration.ofDays(5).minusMinutes(30));
         jobs.warnExpiringSoon();
-        assertThat(body(get(referrer, "/api/v1/notifications")).toString()).contains("ANY_NEWS_FROM_HR");
-        before = requests.findById(req1).orElseThrow().getExpiresAt();
-        extended = body(post(referrer, "/api/v1/requests/" + req1 + "/extend", Map.of()).andExpect(status().isOk()));
-        assertThat(Instant.parse(extended.get("expiresAt").asText())).isEqualTo(before.plus(Duration.ofDays(30)));
-        assertThat(extended.get("status").asText()).isEqualTo("REFERRED");
-        assertThat(body(get(cand1, "/api/v1/notifications")).toString()).contains("HR_WAIT_EXTENDED");
+        assertThat(body(get(referrer, "/api/v1/notifications")).toString()).doesNotContain("ANY_NEWS_FROM_HR");
+        get(referrer, "/api/v1/requests/" + req1).andExpect(jsonPath("$.askToExtend").value(false));
+        post(referrer, "/api/v1/requests/" + req1 + "/extend", Map.of())
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXTEND_NOT_AVAILABLE"));
     }
 
     private void moveDeadline(long requestId, Duration fromNow) {

@@ -1,5 +1,10 @@
 package com.insider.referral.request;
 
+import java.time.Duration;
+
+import com.insider.referral.settings.SettingKey;
+import com.insider.referral.settings.SettingsService;
+
 import org.springframework.stereotype.Component;
 
 import com.insider.referral.company.Company;
@@ -16,6 +21,7 @@ import com.insider.referral.request.RequestDtos.*;
 /** Builds the per-viewer request DTO. Candidates only ever see {@link PublicReferrerView}. */
 @Component
 public class RequestPresenter {
+    private final SettingsService settings;
     private final OpportunityRepository opportunities;
     private final CompanyRepository companies;
     private final CandidateProfileRepository candidates;
@@ -27,8 +33,9 @@ public class RequestPresenter {
 
     public RequestPresenter(OpportunityRepository opportunities, CompanyRepository companies,
                             CandidateProfileRepository candidates, ReferrerPresenter referrers, com.insider.referral.taxonomy.TaxonomyService taxonomy,
-                            ChatWindow chatWindow, RequestDeadlines deadlines) {
+                            ChatWindow chatWindow, RequestDeadlines deadlines, SettingsService settings) {
         this.deadlines = deadlines;
+        this.settings = settings;
         this.taxonomy = taxonomy;
         this.chatWindow = chatWindow;
         this.opportunities = opportunities;
@@ -51,10 +58,15 @@ public class RequestPresenter {
             candidate = new CandidateSummary(cp == null ? null : cp.getFullName(), cp == null ? null : cp.getPhotoFileId(),
                     "https://www." + r.getLinkedinUrl(), r.getCvLabel(), r.getCvUrl());
         }
+        // only the job seeker sees (and answers) "Any news from the company?"
+        boolean seekerQuestion = viewer.type() == ActorType.CANDIDATE && r.getStatus() == RequestStatus.REFERRED
+                && r.getStatusCheckAskedAt() != null;
         return new RequestView(r.getId(), r.getStatus(), r.isDisputed(), opp, r.getOfferId(), r.getPrice(),
                 r.getPayoutMode(), r.getMessage(), r.getRejectionReason(), r.getRejectionFeedback(), r.getExpiresAt(),
                 r.getStatus() == RequestStatus.INTERVIEW_SCHEDULED && r.getInterviewClaimedAt() != null, r.getCreatedAt(), r.getUpdatedAt(), referrer, candidate, viewer.type(),
                 r.getChatStartedAt(), chatWindow.openUntil(r),
-                viewer.type() == ActorType.REFERRER && deadlines.askNow(r));
+                viewer.type() == ActorType.REFERRER && deadlines.askNow(r),
+                seekerQuestion, seekerQuestion && !ReferralRequestService.isFree(r)
+                        ? r.getStatusCheckAskedAt().plus(Duration.ofHours(settings.getInt(SettingKey.STATUS_CHECK_ANSWER_HOURS))) : null);
     }
 }

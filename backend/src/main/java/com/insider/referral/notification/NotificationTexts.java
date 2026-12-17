@@ -49,6 +49,8 @@ public final class NotificationTexts {
             Map.entry(NotificationType.REFERRAL_TIME_EXTENDED, new Text("Your referrer needs more time", "The referrer on request #{requestId} still plans to refer you and took more time.")),
             Map.entry(NotificationType.HR_WAIT_EXTENDED, new Text("Still waiting for HR", "The referrer on request #{requestId} is still waiting for HR's reply and gave it more time.")),
             Map.entry(NotificationType.INTERVIEW_PREP, new Text("Your job seeker got an interview", "The job seeker you referred (request #{requestId}) got an interview. They can message you now: help them prepare.")),
+            Map.entry(NotificationType.STATUS_CHECK, new Text("Any news from {company}?", "Did you get an interview for {opportunityTitle}? Tap to answer: interview, not yet, or rejected.")),
+            Map.entry(NotificationType.STATUS_CHECK_REMINDER, new Text("Please answer: any news from {company}?", "Tell us about {opportunityTitle}. If you don't answer by tomorrow, you can't send new requests until you do.")),
             Map.entry(NotificationType.INTERVIEW_CONFIRM_NEEDED, new Text("Did you get an interview?", "Your referrer says you got an interview for request #{requestId}. Open it and tell us what happened. Your points are on hold until you answer.")),
             Map.entry(NotificationType.NEW_PROOF, new Text("New proof", "A new proof was added to request #{requestId}.")),
             Map.entry(NotificationType.VERIFICATION_APPROVED, new Text("You're verified", "Your profile is verified. You can now post opportunities and accept requests.")),

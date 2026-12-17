@@ -226,6 +226,73 @@ class _DetailState extends ConsumerState<_Detail> {
     );
   }
 
+  /// "Any news from the company?", asked of the job seeker every week while referred. Paid referral: unanswered
+  /// for 2 days, they can't send new requests until they answer. Only "I got an interview" reaches the referrer.
+  Widget _statusCheckCard(I18n t, Map<String, Object?> args) {
+    final c = context.colors;
+    final theme = Theme.of(context);
+    final locksAt = r.statusCheckLocksAt;
+    final locked = locksAt != null && !locksAt.isAfter(DateTime.now());
+    return Card(
+      key: const ValueKey('status-check'),
+      color: c.brandSoft,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.help_outline_rounded, size: 20, color: c.brand),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(t.t('m.check.title', {'company': r.opportunity.companyName}), style: theme.textTheme.titleSmall),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(t.t('m.check.text', {'title': r.opportunity.title})),
+            if (locksAt != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                locked ? t.t('m.check.locked') : t.t('m.check.answerBy', {'t': t.date(locksAt)}),
+                style: theme.textTheme.bodySmall?.copyWith(color: c.warn, fontWeight: FontWeight.w600),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                BusyButton(
+                  label: t.t('m.check.interview'),
+                  busy: _busy,
+                  onPressed: () => _interviewThen(t, args, (api) => api.answerStatusCheck(r.id, 'INTERVIEW')),
+                ),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _run((api) => api.answerStatusCheck(r.id, 'NOT_YET'), okText: t.t('m.check.notYetDone')),
+                  child: Text(t.t('m.check.notYet')),
+                ),
+                OutlinedButton(onPressed: _busy ? null : () => _rejected(t), child: Text(t.t('m.check.rejected'))),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _rejected(I18n t) => _explainThen(
+    icon: Icons.sentiment_neutral_rounded,
+    title: t.t('m.check.rejectedTitle'),
+    lines: [t.t('m.check.rejectedL1'), t.t('m.check.rejectedL2')],
+    confirm: t.t('m.check.rejectedConfirm'),
+    call: (api) => api.answerStatusCheck(r.id, 'REJECTED'),
+  );
+
   Future<void> _dispute(I18n t) async {
     final text = await showModalBottomSheet<String>(
       context: context,
@@ -331,8 +398,8 @@ class _DetailState extends ConsumerState<_Detail> {
             ),
           ]);
         }
-        // no "no interview" button: without one reported in time the request closes by itself (nothing to pay);
-        // the referrer can give it more time when asked "Any news from HR?"
+        // no "no interview" button here: the job seeker is asked every week ("Any news?", the card above), and
+        // without an interview in 2 months the request closes by itself (nothing to pay)
         return _Now(Turn.me, say('REFERRED'), [
           BusyButton(label: t.t(t.freeKey('m.j.btn.gotInterview', _free)), busy: _busy, onPressed: () => _interviewThen(t, args, (api) => api.markInterview(r.id))),
         ]);
@@ -428,6 +495,10 @@ class _DetailState extends ConsumerState<_Detail> {
               _Hero(r: r, turn: turn, other: other),
               const SizedBox(height: 12),
               if (_isReferrer && r.askToExtend) ...[_askCard(t), const SizedBox(height: 12)],
+              if (!_isReferrer && r.statusCheck) ...[
+                _statusCheckCard(t, {'name': other, 'amount': t.money(r.price)}),
+                const SizedBox(height: 12),
+              ],
               if (r.status == RequestStatus.rejected && _feedback(history) != null) ...[
                 _FeedbackCard(r: r, feedback: _feedback(history)!, isReferrer: _isReferrer),
                 const SizedBox(height: 12),

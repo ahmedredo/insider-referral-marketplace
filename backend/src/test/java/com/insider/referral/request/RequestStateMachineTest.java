@@ -92,7 +92,9 @@ class RequestStateMachineTest {
     @Test
     void referrerCannotDeclareNotSelected() {
         assertForbidden(REFERRED, MARK_NOT_SELECTED, REFERRER);
-        assertForbidden(REFERRED, MARK_NOT_SELECTED, CANDIDATE);   // closes by itself after 30 days instead
+        // the job seeker can: "I was rejected" (answering "Any news?"); otherwise it closes by itself after 2 months
+        assertThat(RequestStateMachine.next(REFERRED, MARK_NOT_SELECTED, CANDIDATE)).isEqualTo(NOT_SELECTED);
+        assertThatThrownBy(() -> RequestStateMachine.next(INTERVIEW_SCHEDULED, MARK_NOT_SELECTED, CANDIDATE)).isInstanceOf(ApiException.class);
     }
 
     @Test

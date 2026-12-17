@@ -18,10 +18,14 @@ public enum SettingKey {
     ACCEPTED_TIMEOUT_DAYS("request.acceptedTimeoutDays", "21"),
     /** The most an accepted request can wait to be referred, counted from the accept, with every extension. */
     ACCEPTED_MAX_DAYS("request.acceptedMaxDays", "60"),
-    /** Referred to HR and no interview reported for this long: the request closes as "not selected". */
-    REFERRED_TIMEOUT_DAYS("request.referredTimeoutDays", "30"),
-    /** The most a referred request can wait for an interview, counted from the referral, with every extension. */
-    REFERRED_MAX_DAYS("request.referredMaxDays", "120"),
+    /** Referred to HR and no interview reported for this long: the request closes as "not selected" (2 months). */
+    REFERRED_TIMEOUT_DAYS("request.referredTimeoutDays", "60"),
+    /** Referred: the job seeker is asked "Any news from the company?" this often (days). */
+    STATUS_CHECK_EVERY_DAYS("request.statusCheckEveryDays", "7"),
+    /** Paid referral: an unanswered "Any news?" question stops new requests after this long (hours). */
+    STATUS_CHECK_ANSWER_HOURS("request.statusCheckAnswerHours", "48"),
+    /** The referrer reported an interview: the job seeker is reminded this often until they answer (days). */
+    INTERVIEW_CONFIRM_REMIND_DAYS("request.interviewConfirmReminderDays", "2"),
     /** How many days before an accepted / referred request closes the referrer is asked whether to give it more time. */
     EXTEND_ASK_DAYS_BEFORE("request.extendAskDaysBefore", "5"),
     /** Days the chat stays open after a request completes (to prepare for the interview). 0 closes it at once. */

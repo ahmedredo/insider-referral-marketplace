@@ -20,6 +20,10 @@ public enum NotificationType {
     COMMISSION_CONFIRMED,
     COMMISSION_PROOF_REJECTED,
     INTERVIEW_CONFIRM_NEEDED,
+    /** To the job seeker, every 7 days while referred: "Any news from {company}?" (interview / not yet / rejected). */
+    STATUS_CHECK,
+    /** To the job seeker, a day later if they haven't answered (paid referral: new requests stop the next day). */
+    STATUS_CHECK_REMINDER,
     /** To the referrer: their job seeker reported an interview and can now message them to prepare. */
     INTERVIEW_PREP,
     /** To the referrer, before an accepted request closes: "Still planning to refer?" */

@@ -56,6 +56,8 @@ public class ReferralRequestService {
     public static final String REASON_CAPACITY_REACHED = "CAPACITY_REACHED";
     public static final String REASON_NO_RESPONSE = "NO_RESPONSE";
     public static final String REASON_CANNOT_REFER = "CANNOT_REFER";
+    /** The job seeker answered "Any news?" with "I was rejected". */
+    public static final String REASON_SEEKER_REJECTED = "SEEKER_REJECTED";
     public static final String REASON_OFFER_DELETED = "OFFER_DELETED";
     public static final String REASON_OPPORTUNITY_DELETED = "OPPORTUNITY_DELETED";
 
@@ -339,6 +341,19 @@ public class ReferralRequestService {
         apply(r, RequestEvent.MARK_NOT_SELECTED, Actor.SYSTEM, "NO_INTERVIEW_IN_TIME", null);
     }
 
+    /**
+     * The job seeker answers "Any news?" with "I was rejected": closed as not selected, nothing to pay. The referrer
+     * isn't alerted (they only hear about an interview).
+     */
+    @Transactional
+    public ReferralRequest seekerWasRejected(Long candidateId, Long requestId) {
+        Actor actor = Actor.candidate(candidateId);
+        ReferralRequest r = lockOwned(requestId, actor);
+        if (r.getStatus() != RequestStatus.REFERRED) throw ApiException.conflict("INVALID_TRANSITION", "Only a referred request can end this way");
+        apply(r, RequestEvent.MARK_NOT_SELECTED, actor, REASON_SEEKER_REJECTED, null, false);
+        return r;
+    }
+
     // ------------------------------------------------------------------ bulk / system
 
     /**
@@ -394,15 +409,25 @@ public class ReferralRequestService {
 
     /** The single place where a request changes status. */
     void apply(ReferralRequest r, RequestEvent event, Actor actor, String reasonCode, String reasonText) {
+        apply(r, event, actor, reasonCode, reasonText, true);
+    }
+
+    /** @param notify false: the other side isn't alerted (the job seeker's "I was rejected" goes to nobody) */
+    void apply(ReferralRequest r, RequestEvent event, Actor actor, String reasonCode, String reasonText, boolean notify) {
         RequestStatus from = r.getStatus();
         RequestStatus to = RequestStateMachine.next(from, event, actor.type());
         Instant now = Instant.now(clock);
         r.setStatus(to);
         r.setExpiresAt(deadlineFor(to, now));
         r.setUpdatedAt(now);
+        // referred: "Any news from the company?" every week; any other step: no question
+        r.setStatusCheckNextAt(to == RequestStatus.REFERRED
+                ? now.plus(Duration.ofDays(settings.getInt(SettingKey.STATUS_CHECK_EVERY_DAYS))) : null);
+        r.setStatusCheckAskedAt(null);
+        r.setStatusCheckReminded(false);
 
         recordHistory(r, from, to, actor, reasonCode, reasonText);
-        notifyParties(r, from, to, actor, reasonCode);
+        if (notify) notifyParties(r, from, to, actor, reasonCode);
     }
 
     private Instant deadlineFor(RequestStatus status, Instant now) {

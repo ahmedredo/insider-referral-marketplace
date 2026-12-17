@@ -17,9 +17,9 @@ import com.insider.referral.settings.SettingsService;
 
 /**
  * More time for the referrer, asked as a question rather than a status. Shortly before an accepted request (not referred
- * yet) or a referred one (no interview yet) closes, the referrer is asked "Still planning to refer?" / "Any news from
- * HR?"; saying yes pushes the deadline by one more period, never past a maximum counted from when the request got to
- * that step. Only the referrer answers; the job seeker is told.
+ * yet) closes, the referrer is asked "Still planning to refer?"; saying yes pushes the deadline by one more period,
+ * never past a maximum counted from the accept. Only the referrer answers; the job seeker is told. (A referred request
+ * has no extensions: it waits 2 months and the job seeker is asked every week, see {@link StatusChecks}.)
  */
 @Component
 public class RequestDeadlines {
@@ -44,7 +44,6 @@ public class RequestDeadlines {
         SettingKey step, max;
         switch (r.getStatus()) {
             case ACCEPTED -> { step = SettingKey.ACCEPTED_TIMEOUT_DAYS; max = SettingKey.ACCEPTED_MAX_DAYS; }
-            case REFERRED -> { step = SettingKey.REFERRED_TIMEOUT_DAYS; max = SettingKey.REFERRED_MAX_DAYS; }
             default -> { return null; }
         }
         Instant since = history.findFirstByRequestIdAndToStatusOrderByCreatedAtDescIdDesc(r.getId(), r.getStatus())

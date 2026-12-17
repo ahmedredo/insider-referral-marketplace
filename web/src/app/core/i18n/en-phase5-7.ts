@@ -150,7 +150,8 @@ export const EN_5_7: Record<string, string> = {
   'reason.INTERVIEW_CONFIRMED_BY_ADMIN': 'Interview confirmed by the platform',
   'reason.CLOSED_BY_ADMIN': 'Closed by the platform',
   'reason.CLOSED_AFTER_REPORT': 'Closed by the platform after a report',
-  'reason.NO_INTERVIEW_IN_TIME': 'No interview within 30 days of the referral',
+  'reason.NO_INTERVIEW_IN_TIME': 'No interview within 2 months of the referral',
+  'reason.SEEKER_REJECTED': 'The job seeker said the company turned them down',
 
   'notif.NEW_CHAT_MESSAGE': 'New messages ({count}) on request #{requestId}',
   'notif.PAYMENT_REMINDER': 'Reminder: {amount} EGP is due for request #{requestId}',
@@ -166,6 +167,8 @@ export const EN_5_7: Record<string, string> = {
   'notif.REFERRAL_TIME_EXTENDED': "The referrer on request #{requestId} still plans to refer you and took more time.",
   'notif.HR_WAIT_EXTENDED': "The referrer on request #{requestId} is still waiting for HR's reply and gave it more time.",
   'notif.INTERVIEW_PREP': "The job seeker you referred (request #{requestId}) got an interview. They can message you now: help them prepare.",
+  'notif.STATUS_CHECK': 'Any news from {company}? Did you get an interview for {opportunityTitle}? Tap to answer.',
+  'notif.STATUS_CHECK_REMINDER': "Please answer: any news from {company} about {opportunityTitle}? If you don't answer by tomorrow, you can't send new requests until you do.",
   'notif.INTERVIEW_CONFIRM_NEEDED': 'Your referrer says you got an interview (request #{requestId}). Open it and tell us what happened. Your points are on hold until you answer.',
   'notif.NEW_PROOF': 'New proof added on request #{requestId}',
   'notif.REPORT_OUTCOME': 'A report on request #{requestId} was resolved',

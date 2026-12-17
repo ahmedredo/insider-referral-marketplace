@@ -27,12 +27,14 @@ public class RequestController {
     private final ProofService proofs;
     private final RequestActors actors;
     private final RequestDeadlines deadlines;
+    private final StatusChecks statusChecks;
     @org.springframework.beans.factory.annotation.Autowired
     private com.insider.referral.opportunity.OpportunityService opportunities;
 
     public RequestController(ReferralRequestService service, ReferralRequestRepository requests, RequestPresenter presenter,
-                             ProofService proofs, RequestActors actors, RequestDeadlines deadlines) {
+                             ProofService proofs, RequestActors actors, RequestDeadlines deadlines, StatusChecks statusChecks) {
         this.deadlines = deadlines;
+        this.statusChecks = statusChecks;
         this.proofs = proofs;
         this.actors = actors;
         this.service = service;
@@ -141,6 +143,16 @@ public class RequestController {
     @PreAuthorize("hasAnyRole('CANDIDATE','REFERRER')")
     public RequestView interview(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id) {
         return presenter.present(service.markInterview(actors.forRequest(me, id), id), actors.forRequest(me, id));
+    }
+
+    public record StatusCheckAnswer(StatusChecks.Answer answer) {}
+
+    /** The job seeker answers "Any news from the company?": INTERVIEW, NOT_YET or REJECTED. */
+    @PostMapping("/requests/{id}/status-check")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    public RequestView answerStatusCheck(@AuthenticationPrincipal AuthPrincipal me, @PathVariable Long id,
+                                         @RequestBody StatusCheckAnswer body) {
+        return presenter.present(statusChecks.answer(me.id(), id, body == null ? null : body.answer()), actors.forRequest(me, id));
     }
 
     @PostMapping("/requests/{id}/interview/confirm")
