@@ -7,5 +7,7 @@ Widget googleRenderedButton() => gsi.renderButton(
     size: gsi.GSIButtonSize.large,
     shape: gsi.GSIButtonShape.rectangular,
     minimumWidth: 300,
+    // English like the rest of the app (Google would follow the signed-in Google account's language)
+    locale: 'en',
   ),
 );

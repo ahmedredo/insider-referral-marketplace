@@ -19,7 +19,8 @@ backend, PostgreSQL and MinIO.
 ```bash
 R=$(git rev-parse --short HEAD)
 ./deploy/build-web-app.sh   # the Flutter app for browsers (prolinkcareers.com/app) -> web/app-dist
-docker build -t prolink-app:$R ./backend && docker build -t prolink-web:$R ./web
+# the server is amd64: on an Apple Silicon Mac the images must be built for it
+docker build --platform linux/amd64 -t prolink-app:$R ./backend && docker build --platform linux/amd64 -t prolink-web:$R ./web
 docker save prolink-app:$R prolink-web:$R | gzip -1 > images-$R.tar.gz
 tar --force-local -czf stack-$R.tar.gz docker-compose.prod.yml docker-compose.aws.yml deploy/Caddyfile
 aws s3 cp images-$R.tar.gz s3://prolink-deploy-983216004108/releases/
