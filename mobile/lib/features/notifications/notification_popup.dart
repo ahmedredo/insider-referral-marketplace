@@ -188,6 +188,15 @@ class NotificationBanner extends ConsumerWidget {
                                   Text(t.t('m.notif.now'), style: theme.textTheme.labelSmall?.copyWith(color: c.muted)),
                                 ],
                               ),
+                              if (notificationSubject(n, t) case final subject?) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  subject,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ],
                               const SizedBox(height: 2),
                               Text(
                                 notificationText(n, t),

@@ -2,16 +2,21 @@ import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { AppNotification } from '../../core/api.models';
+import { AppNotification, RequestStatus } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
 import { Realtime } from '../../core/realtime.service';
+import { StatusBadgeComponent } from '../../shared/shared';
 
-interface Row { n: AppNotification; text: string; link?: string; }
+/** subject: the job and company a request alert is about; status: the new status of a status change. */
+interface Row { n: AppNotification; text: string; link?: string; subject?: string; status?: RequestStatus; }
+
+const STATUSES = new Set<string>(['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID', 'COMPLETED',
+  'REJECTED', 'EXPIRED', 'CLOSED_BY_REFERRER', 'OPPORTUNITY_DELETED', 'NOT_SELECTED', 'CANCELLED']);
 
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, StatusBadgeComponent],
   template: `
     <main class="container narrow stack">
       <div class="row spread">
@@ -22,8 +27,12 @@ interface Row { n: AppNotification; text: string; link?: string; }
       @for (r of rows(); track r.n.id) {
         <button class="card" style="text-align:start;color:inherit;display:block;width:100%;white-space:normal;height:auto"
                 [style.background]="r.n.readAt ? 'var(--surface)' : 'var(--brand-soft)'" (click)="open(r)">
+          @if (r.subject) { <div style="font-weight:700;margin-bottom:.2rem">💼 {{ r.subject }}</div> }
           <div>{{ r.text }}</div>
-          <div class="muted small">{{ i18n.date(r.n.createdAt) }}</div>
+          <div class="row" style="gap:.5rem;margin-top:.4rem;align-items:center">
+            @if (r.status) { <app-status [status]="r.status" /> }
+            <span class="muted small">{{ i18n.date(r.n.createdAt) }}</span>
+          </div>
         </button>
       }
     </main>`,
@@ -52,9 +61,20 @@ export class NotificationsComponent implements OnInit {
     if (typeof p['to'] === 'string') p['toLabel'] = this.i18n.t('status.' + p['to']);
     // some notifications come in variants (e.g. what to do next after approval)
     const base = 'notif.' + n.type;
-    const variant = typeof p['variant'] === 'string' ? base + '.' + p['variant'] : '';
-    const key = variant && this.i18n.has(variant) ? variant : base;
-    return { n, text: this.i18n.t(this.i18n.has(key) ? key : 'notif.default', p), link: p['link'] as string | undefined };
+    // a variant (e.g. what to do next after approval), or for a status change what it means: by the new status,
+    // and where it came from when that matters (expired before or after the referrer accepted)
+    const to = n.type === 'REQUEST_STATUS_CHANGED' && typeof p['to'] === 'string' ? p['to'] : '';
+    const keys = [
+      ...(typeof p['variant'] === 'string' ? [base + '.' + p['variant']] : []),
+      ...(to ? [base + '.' + to + '.' + p['from'], base + '.' + to] : []),
+      base,
+    ];
+    const key = keys.find(k => this.i18n.has(k)) ?? 'notif.default';
+    const title = p['opportunityTitle'], company = p['company'];
+    const subject = title ? (company ? `${title} · ${company}` : String(title))
+      : p['requestId'] != null ? this.i18n.t('notif.requestNo', { id: p['requestId'] }) : undefined;
+    return { n, text: this.i18n.t(key, p), link: p['link'] as string | undefined, subject,
+      status: STATUSES.has(to) ? (to as RequestStatus) : undefined };
   }
 
   open(r: Row) {

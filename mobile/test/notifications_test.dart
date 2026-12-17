@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/realtime.dart';
@@ -27,16 +28,36 @@ void main() {
       notificationText(n('ACCOUNT_APPROVED', {'variant': 'REFERRER'}), en),
       en.t('notif.ACCOUNT_APPROVED.REFERRER'),
     );
-    expect(
-      notificationText(n('REQUEST_STATUS_CHANGED', {'title': 'QA', 'to': 'ACCEPTED'}), en),
-      en.t('notif.REQUEST_STATUS_CHANGED', {'title': 'QA', 'to': 'ACCEPTED', 'toLabel': en.t('status.ACCEPTED')}),
-    );
+    // a status change says what happened, picked by the new status (and where it came from)
+    expect(notificationText(n('REQUEST_STATUS_CHANGED', {'to': 'ACCEPTED'}), en), en.t('notif.REQUEST_STATUS_CHANGED.ACCEPTED'));
+    expect(notificationText(n('REQUEST_STATUS_CHANGED', {'from': 'REQUESTED', 'to': 'EXPIRED'}), en), "The referrer didn't answer in time.");
+    expect(notificationText(n('REQUEST_STATUS_CHANGED', {'from': 'ACCEPTED', 'to': 'EXPIRED'}), en), "The CV wasn't referred in time.");
+    expect(notificationText(n('REQUEST_STATUS_CHANGED', {'from': 'PAID', 'to': 'EXPIRED'}), en), 'Time ran out before the next step.');
+    expect(notificationText(n('REQUEST_STATUS_CHANGED', {'to': 'SOMETHING_NEW'}), en), startsWith('Now: '));
+    // which job and company it is about; "Request #5" when the job isn't known; nothing for other alerts
+    final expired = n('REQUEST_STATUS_CHANGED', {'requestId': 5, 'to': 'EXPIRED', 'opportunityTitle': 'Backend Engineer', 'company': 'Vodafone'});
+    expect(notificationSubject(expired, en), 'Backend Engineer · Vodafone');
+    expect(expired.toStatus, RequestStatus.expired);
+    expect(notificationSubject(n('PAYMENT_CONFIRMED', {'requestId': 5}), en), 'Request #5');
+    expect(notificationSubject(n('VERIFICATION_APPROVED', {}), en), isNull);
+    expect(n('PAYMENT_CONFIRMED', {'requestId': 5}).toStatus, isNull);
     expect(notificationText(n('SOMETHING_NEW', {}), en), en.t('notif.default'));
     expect(notificationTarget(n('PAYMENT_DUE', {'link': '/requests/42/payment'})), '/requests/42', reason: 'payment is on the request page');
     expect(notificationTarget(n('NEW_CHAT_MESSAGE', {'link': '/requests/42/chat'})), '/requests/42/chat');
     // our reply to a problem or suggestion opens "Your messages", also alerts sent before it carried the link
     expect(notificationTarget(n('FEEDBACK_REPLY', {'reply': 'Fixed'})), '/settings/messages');
     expect(n('FEEDBACK_REPLY', {'reply': 'Fixed'}).type, 'FEEDBACK_REPLY');
+  });
+
+  test('age: just now, minutes, hours, yesterday, days, then the date', () async {
+    await initializeDateFormatting();
+    final now = DateTime(2026, 12, 17, 12);
+    expect(notificationAge(now.subtract(const Duration(seconds: 20)), en, now: now), 'Just now');
+    expect(notificationAge(now.subtract(const Duration(minutes: 5)), en, now: now), '5 min ago');
+    expect(notificationAge(now.subtract(const Duration(hours: 3)), en, now: now), '3 h ago');
+    expect(notificationAge(now.subtract(const Duration(hours: 30)), en, now: now), 'Yesterday');
+    expect(notificationAge(now.subtract(const Duration(days: 4)), en, now: now), '4 days ago');
+    expect(notificationAge(DateTime(2026, 12, 1, 9), en, now: now), '1 Dec 2026');
   });
 
   testWidgets('alerts tab: unread badge, tap marks read and opens the page, mark all read', (tester) async {

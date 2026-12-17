@@ -41,14 +41,42 @@ void _refreshOnLive(Ref ref) {
 }
 
 /// The text of a notification, the same way the website builds it: `notif.<TYPE>` (or its variant, e.g.
-/// `notif.ACCOUNT_APPROVED.REFERRER`) filled from the payload; `notif.default` for types this app doesn't know.
+/// `notif.ACCOUNT_APPROVED.REFERRER`, or for a status change `notif.REQUEST_STATUS_CHANGED.EXPIRED.ACCEPTED` then
+/// `.EXPIRED`) filled from the payload; `notif.default` for types this app doesn't know.
 String notificationText(AppNotification n, I18n t) {
   final p = <String, Object?>{...n.payload};
   if (p['to'] is String) p['toLabel'] = t.t('status.${p['to']}');
   final base = 'notif.${n.type}';
-  final variant = p['variant'] is String ? '$base.${p['variant']}' : null;
-  final key = variant != null && t.has(variant) ? variant : base;
-  return t.t(t.has(key) ? key : 'notif.default', p);
+  final candidates = [
+    if (p['variant'] is String) '$base.${p['variant']}',
+    if (n.type == 'REQUEST_STATUS_CHANGED' && p['to'] is String) ...['$base.${p['to']}.${p['from']}', '$base.${p['to']}'],
+    base,
+  ];
+  final key = candidates.firstWhere(t.has, orElse: () => 'notif.default');
+  return t.t(key, p);
+}
+
+/// What a request alert is about: "Backend Engineer · Vodafone", or "Request #5" when the job isn't known; null for
+/// alerts that aren't about a request.
+String? notificationSubject(AppNotification n, I18n t) {
+  final title = n.jobTitle;
+  if (title != null && title.isNotEmpty) {
+    final company = n.company;
+    return company == null || company.isEmpty ? title : '$title · $company';
+  }
+  final id = n.requestId;
+  return id == null ? null : t.t('notif.requestNo', {'id': id});
+}
+
+/// "Just now", "5 min ago", "3 h ago", "Yesterday", "3 days ago", then the date.
+String notificationAge(DateTime at, I18n t, {DateTime? now}) {
+  final d = (now ?? DateTime.now()).difference(at.toLocal());
+  if (d.inMinutes < 1) return t.t('m.notif.ago.now');
+  if (d.inMinutes < 60) return t.t('m.notif.ago.min', {'n': d.inMinutes});
+  if (d.inHours < 24) return t.t('m.notif.ago.h', {'n': d.inHours});
+  if (d.inDays < 2) return t.t('m.notif.ago.yesterday');
+  if (d.inDays < 7) return t.t('m.notif.ago.days', {'n': d.inDays});
+  return t.date(at, withTime: false);
 }
 
 /// Where a notification's link opens in the app. The payment part of a request is on the request page.
@@ -209,6 +237,8 @@ class _NotificationTile extends ConsumerWidget {
     final colors = context.colors;
     final (icon, kind) = notificationKind(n.type);
     final target = notificationTarget(n);
+    final subject = notificationSubject(n, t);
+    final status = n.toStatus;
     return Semantics(
       button: target != null,
       label: fresh ? t.t('m.notif.new') : null,
@@ -242,14 +272,36 @@ class _NotificationTile extends ConsumerWidget {
                               style: theme.textTheme.labelMedium?.copyWith(color: fresh ? colors.brandSoftInk : colors.muted, fontWeight: FontWeight.w700),
                             ),
                           ),
-                          Text(t.date(n.createdAt), style: theme.textTheme.labelSmall?.copyWith(color: colors.muted)),
+                          Text(notificationAge(n.createdAt, t), style: theme.textTheme.labelSmall?.copyWith(color: colors.muted)),
                         ],
                       ),
-                      const SizedBox(height: 3),
+                      if (subject != null) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(Icons.work_outline_rounded, size: 15, color: colors.muted),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                subject,
+                                key: const ValueKey('notif-subject'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 4),
                       Text(
                         notificationText(n, t),
-                        style: theme.textTheme.bodyMedium?.copyWith(fontWeight: fresh ? FontWeight.w600 : null, height: 1.35),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: fresh && subject == null ? FontWeight.w600 : null,
+                          height: 1.35,
+                        ),
                       ),
+                      if (status != null) ...[const SizedBox(height: 8), StatusChip(status)],
                     ],
                   ),
                 ),
