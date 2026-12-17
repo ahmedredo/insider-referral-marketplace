@@ -92,20 +92,21 @@ function fee(v: unknown): number | undefined {
         </div>
         <label>{{ 'post.description' | t }} <textarea formControlName="description"></textarea></label>
         <div class="row">
-          <label>{{ 'post.price' | t }} <input type="number" min="0" formControlName="price" (input)="loadPreview()"></label>
+          <label>{{ 'post.price' | t }} <input type="number" min="0" formControlName="price" (input)="loadPreview()"
+                                               [readonly]="form.controls.price.value === 0"></label>
           <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" formControlName="capacity"></label>
         </div>
+        <label class="inline"><input type="checkbox" [checked]="form.controls.price.value === 0" (change)="setNoFee($any($event.target).checked)">
+          <span>{{ 'post.noFee' | t }}</span></label>
         <app-capacity-mode [value]="form.controls.capacityMode.value" (valueChange)="form.controls.capacityMode.setValue($event)"
                            [capacity]="form.controls.capacity.value" />
         @if (preview(); as pv) {
           @if (form.controls.price.value === 0) {
-            <p class="muted small">{{ 'post.priceFree' | t }}</p>
           } @else if (pv.maxPrice !== undefined && form.controls.price.value > pv.maxPrice) {
             <p class="small" style="color:var(--danger)">{{ 'post.priceTooHigh' | t: { max: pv.maxPrice } }}</p>
           } @else {
             <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
           }
-          @if (pv.maxPrice !== undefined) { <p class="muted small">{{ 'post.priceMax' | t: { max: pv.maxPrice } }}</p> }
         }
         <button type="submit" [disabled]="busy()">{{ 'common.submit' | t }}</button>
       </form>
@@ -159,6 +160,15 @@ export class PostOpportunityComponent implements OnInit {
   syncLink() {
     const link = this.form.controls.jobLink;
     if (this.form.controls.internal.value) link.disable(); else link.enable();
+  }
+
+  /** "No consultation fee": the fee becomes 0; unticking puts the last fee back. */
+  private lastFee = 200;
+  setNoFee(free: boolean) {
+    const now = fee(this.form.controls.price.value);
+    if (free && now) this.lastFee = now;
+    this.form.controls.price.setValue(free ? 0 : this.lastFee);
+    this.loadPreview();
   }
 
   loadPreview() {

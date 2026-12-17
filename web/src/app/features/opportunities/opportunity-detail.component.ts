@@ -83,21 +83,22 @@ import { LinkedinState } from '../../core/api.models';
             <h3>{{ 'post.join' | t }}</h3>
             <app-posting-hold />
             <div class="row">
-              <label>{{ 'post.price' | t }} <input type="number" min="0" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"></label>
+              <label>{{ 'post.price' | t }} <input type="number" min="0" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"
+                                                   [readonly]="joinFee() === 0"></label>
               <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" [(ngModel)]="join.capacity" name="jc"></label>
             </div>
+            <label class="inline"><input type="checkbox" [checked]="joinFee() === 0" (change)="setJoinNoFee($any($event.target).checked)">
+              <span>{{ 'post.noFee' | t }}</span></label>
             <div>
               <app-capacity-mode [(value)]="join.capacityMode" [capacity]="join.capacity" name="joinMode" />
             </div>
             @if (preview(); as pv) {
               @if (joinFee() === 0) {
-                <p class="muted small">{{ 'post.priceFree' | t }}</p>
               } @else if (pv.maxPrice !== undefined && (joinFee() ?? 0) > pv.maxPrice) {
                 <p class="small" style="color:var(--danger)">{{ 'post.priceTooHigh' | t: { max: pv.maxPrice } }}</p>
               } @else {
                 <p class="muted small">{{ 'post.net' | t: { direct: pv.directNet, platform: pv.platformNet } }}</p>
               }
-              @if (pv.maxPrice !== undefined) { <p class="muted small">{{ 'post.priceMax' | t: { max: pv.maxPrice } }}</p> }
             }
             <div><button (click)="joinOpp()">{{ 'post.join' | t }}</button></div>
           </section>
@@ -271,6 +272,14 @@ export class OpportunityDetailComponent implements OnInit {
   /** 0 is a free referral; empty means the default fee. */
   joinFee() { const p = this.join.price as unknown; return p === null || p === undefined || p === '' ? undefined : Number(p); }
   loadPreview() { this.api.payoutPreview(this.joinFee()).subscribe(p => this.preview.set(p)); }
+  /** "No consultation fee": the fee becomes 0; unticking puts the last fee back. */
+  private lastJoinFee = 200;
+  setJoinNoFee(free: boolean) {
+    const now = this.joinFee();
+    if (free && now) this.lastJoinFee = now;
+    this.join.price = free ? 0 : this.lastJoinFee;
+    this.loadPreview();
+  }
 
   duration(min: number) {
     return min < 60 ? `${min} min` : min < 1440 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} d`;
