@@ -145,6 +145,16 @@ void main() {
     expect(top(c), '/requests/1');
     expect(find.byType(NotificationBanner), findsNothing);
 
+    // already on the page it points to (opened on top of a tab, like a chat): no banner; another page's still shows
+    rt.debugEmit(notification: {'id': 11, 'type': 'REQUEST_STATUS_CHANGED', 'to': 'ACCEPTED', 'requestId': '1', 'link': '/requests/1'});
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationBanner), findsNothing);
+    rt.debugEmit(notification: {'id': 12, 'type': 'REQUEST_STATUS_CHANGED', 'to': 'ACCEPTED', 'requestId': '3', 'link': '/requests/3'});
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationBanner), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
     // on the alerts tab the list already shows it
     c.read(routerProvider).go('/notifications');
     await tester.pumpAndSettle();
