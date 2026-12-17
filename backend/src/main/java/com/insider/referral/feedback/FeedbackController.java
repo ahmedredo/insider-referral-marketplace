@@ -23,6 +23,19 @@ public class FeedbackController {
         return feedback.send(me.id(), body);
     }
 
+    /** What I sent, with the replies. */
+    @GetMapping("/feedback/mine")
+    public List<FeedbackDto> mine(@AuthenticationPrincipal AuthPrincipal me) {
+        return feedback.mine(me.id());
+    }
+
+    /** I opened my messages: the replies aren't new any more. */
+    @PostMapping("/feedback/mine/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void seen(@AuthenticationPrincipal AuthPrincipal me) {
+        feedback.markRepliesSeen(me.id());
+    }
+
     @GetMapping("/admin/feedback")
     public List<AdminFeedbackDto> list(@RequestParam(defaultValue = "OPEN") Feedback.Status status,
                                        @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {

@@ -31,4 +31,6 @@ public class Feedback {
     private Long repliedBy;
     private Instant createdAt;
     private Instant closedAt;
+    /** When the person saw the reply (opened their messages); null while it is new for them. */
+    private Instant replySeenAt;
 }

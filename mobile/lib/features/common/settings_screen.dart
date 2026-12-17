@@ -14,6 +14,8 @@ import '../../core/theme/app_theme.dart';
 import '../referrer/referrer_providers.dart';
 import 'feedback_sheet.dart';
 import 'legal_links.dart';
+import 'widgets.dart' show ToneChip;
+import 'my_messages_screen.dart' show myMessagesProvider, newRepliesProvider;
 import 'sheets.dart' show showToast, showToastIn;
 
 /// Where people write to us ("Contact us" in Settings).
@@ -39,9 +41,13 @@ class SettingsScreen extends ConsumerWidget {
     final refers = me?.holds(Role.referrer) ?? false;
     final referrer = refers ? ref.watch(referrerProfileProvider).valueOrNull : null;
     final social = ref.watch(socialLinksProvider).valueOrNull;
+    final newReplies = me == null ? 0 : ref.watch(newRepliesProvider);
     void open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     Future<void> feedback(FeedbackKind kind) async {
-      if (await showFeedbackSheet(context, kind) && context.mounted) showToast(context, t.t('m.feedback.sent'));
+      if (await showFeedbackSheet(context, kind) && context.mounted) {
+        showToast(context, t.t('m.feedback.sent'));
+        ref.invalidate(myMessagesProvider);
+      }
     }
 
     Widget group(String? key, List<Widget> rows) => Padding(
@@ -143,6 +149,22 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => feedback(FeedbackKind.problem)),
               row(Icons.lightbulb_outline_rounded, t.t('m.settings.suggest'), subtitle: t.t('m.settings.suggestSub'),
                   onTap: () => feedback(FeedbackKind.suggestion)),
+              ListTile(
+                leading: Icon(Icons.forum_outlined, color: c.brand),
+                title: Text(t.t('m.messages.title')),
+                subtitle: Text(t.t('m.settings.messagesSub')),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (newReplies > 0) ToneChip(t.t('m.messages.newCount', {'count': '$newReplies'}), Tone.info),
+                    Icon(Icons.chevron_right_rounded, color: c.faint),
+                  ],
+                ),
+                onTap: () async {
+                  await context.push(Paths.myMessages);
+                  ref.invalidate(myMessagesProvider);   // the replies just read aren't new any more
+                },
+              ),
             ],
             row(Icons.mail_outline_rounded, t.t('m.settings.contact'), subtitle: supportEmail, external: true,
                 onTap: () => launchUrl(Uri(scheme: 'mailto', path: supportEmail, query: 'subject=ProLink'))),

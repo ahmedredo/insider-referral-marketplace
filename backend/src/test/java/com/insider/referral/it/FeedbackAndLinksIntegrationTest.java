@@ -52,11 +52,11 @@ class FeedbackAndLinksIntegrationTest {
         // only admins see the list
         get(user, "/api/v1/admin/feedback").andExpect(status().isForbidden());
         JsonNode open = body(get(admin, "/api/v1/admin/feedback").andExpect(status().isOk()));
-        JsonNode mine = null;
-        for (JsonNode n : open) if (n.get("feedback").get("id").asLong() == id) mine = n;
-        assertThat(mine).isNotNull();
-        assertThat(mine.get("feedback").get("message").asText()).isEqualTo("The chat doesn't load");
-        assertThat(mine.get("username").asText()).isEqualTo("fb_user_test.local");
+        JsonNode row = null;
+        for (JsonNode n : open) if (n.get("feedback").get("id").asLong() == id) row = n;
+        assertThat(row).isNotNull();
+        assertThat(row.get("feedback").get("message").asText()).isEqualTo("The chat doesn't load");
+        assertThat(row.get("username").asText()).isEqualTo("fb_user_test.local");
         assertThat(types(admin)).contains("ADMIN_NEW_FEEDBACK");
 
         post(admin, "/api/v1/admin/feedback/" + id + "/reply", Map.of("reply", " "))
@@ -66,6 +66,22 @@ class FeedbackAndLinksIntegrationTest {
         post(admin, "/api/v1/admin/feedback/" + id + "/reply", Map.of("reply", "Again"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FEEDBACK_CLOSED"));
         assertThat(types(user)).contains("FEEDBACK_REPLY");
+        JsonNode alert = null;
+        for (JsonNode n : body(get(user, "/api/v1/notifications"))) if (n.get("type").asText().equals("FEEDBACK_REPLY")) alert = n;
+        assertThat(alert.toString()).contains("/settings/messages");
+
+        // "Your messages": what I sent, newest first, with the reply; new until I open the page
+        JsonNode mine = body(get(user, "/api/v1/feedback/mine").andExpect(status().isOk()));
+        assertThat(mine).hasSize(2);
+        assertThat(mine.get(1).get("id").asLong()).isEqualTo(id);
+        assertThat(mine.get(1).get("reply").asText()).isEqualTo("Fixed in the next update, thanks!");
+        assertThat(mine.get(1).get("replyNew").asBoolean()).isTrue();
+        assertThat(mine.get(0).get("replyNew").asBoolean()).isFalse();
+        post(user, "/api/v1/feedback/mine/seen", Map.of()).andExpect(status().isNoContent());
+        assertThat(body(get(user, "/api/v1/feedback/mine")).get(1).get("replyNew").asBoolean()).isFalse();
+        // nobody else sees them
+        String other2 = register("CANDIDATE", "fb_other_test.local", "Other User", "linkedin.com/in/fb-other");
+        assertThat(body(get(other2, "/api/v1/feedback/mine"))).isEmpty();
 
         post(admin, "/api/v1/admin/feedback/" + other + "/done", Map.of()).andExpect(jsonPath("$.status").value("DONE"));
         boolean listed = false;
