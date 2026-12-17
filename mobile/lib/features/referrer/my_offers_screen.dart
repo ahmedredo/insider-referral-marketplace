@@ -14,6 +14,7 @@ import '../common/widgets.dart';
 import '../requests/request_providers.dart';
 import 'offer_fields.dart';
 import 'referrer_providers.dart';
+import '../common/wide_layout.dart';
 import '../common/brand.dart';
 
 class MyOffersScreen extends ConsumerWidget {
@@ -54,9 +55,10 @@ class MyOffersScreen extends ConsumerWidget {
               : ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsetsDirectional.all(16),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => _OfferCard(list[i]),
+                  // on a laptop the cards sit in a grid
+                  itemCount: gridRows(list.length, cardColumns(context, minCard: 380, max: 2)),
+                  separatorBuilder: (_, _) => const SizedBox(height: 16),
+                  itemBuilder: (_, i) => gridRow(list, i, cardColumns(context, minCard: 380, max: 2), _OfferCard.new),
                 ),
         ),
       ),

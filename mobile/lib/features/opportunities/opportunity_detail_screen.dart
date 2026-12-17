@@ -18,6 +18,7 @@ import '../referrer/referrer_providers.dart';
 import 'follow_company.dart';
 import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
+import '../common/wide_layout.dart';
 import 'request_sheet.dart';
 
 class OpportunityDetailScreen extends ConsumerWidget {
@@ -52,14 +53,15 @@ class OpportunityDetailScreen extends ConsumerWidget {
         error: (e, _) => ErrorView(error: e, onRetry: () => _refresh(ref)),
         data: (o) => RefreshIndicator(
           onRefresh: () => _refresh(ref),
-          child: ListView(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
-            children: [
+          child: Builder(
+            builder: (context) {
+              final job = <Widget>[
               _JobCard(o, isCandidate: isCandidate),
               // my chat with the referrer I asked about this job, right on the job
               if (isCandidate) ...[const SizedBox(height: 12), JobConversationsCard(opportunityId: o.id)],
               if (!isCandidate) ...[const SizedBox(height: 12), JoinOpportunityCard(opportunity: o)],
-              const SizedBox(height: 24),
+              ];
+              final referrers = <Widget>[
               Semantics(header: true, child: Text(t.t('opp.chooseReferrer'), style: Theme.of(context).textTheme.titleLarge)),
               const SizedBox(height: 12),
               ...offers.when(
@@ -81,7 +83,28 @@ class OpportunityDetailScreen extends ConsumerWidget {
                         ],
                       ],
               ),
-            ],
+              ];
+              // on a laptop: the job on the left, the professionals to pick from beside it
+              if (cardColumns(context) > 1) {
+                return ListView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: job)),
+                        const SizedBox(width: 24),
+                        Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: referrers)),
+                      ],
+                    ),
+                  ],
+                );
+              }
+              return ListView(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
+                children: [...job, const SizedBox(height: 24), ...referrers],
+              );
+            },
           ),
         ),
       ),

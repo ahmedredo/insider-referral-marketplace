@@ -39,9 +39,12 @@ const chatEditWindow = Duration(minutes: 15);
 /// fallback), "Seen" on my messages, read marks while the chat is on screen, "typing…", attachments, and
 /// editing (15 minutes) or deleting my own messages (long-press a message).
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.requestId});
+  const ChatScreen({super.key, required this.requestId, this.embedded = false});
 
   final int requestId;
+
+  /// Shown beside the request on a laptop (web app): no back arrow, the request page is right there.
+  final bool embedded;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -273,7 +276,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
-        titleSpacing: 0,
+        automaticallyImplyLeading: !widget.embedded,
+        titleSpacing: widget.embedded ? 16 : 0,
         title: Row(
           children: [
             FileAvatar(

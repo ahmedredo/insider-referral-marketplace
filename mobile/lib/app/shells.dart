@@ -121,22 +121,39 @@ void refreshForTab(WidgetRef ref, int branch) {
 /// Where each tab starts (the shell's branches, in order).
 const tabPaths = [Paths.opportunities, Paths.requests, Paths.referrerOffers, Paths.notifications, Paths.profile];
 
-/// The web app on a laptop-wide window: the tabs become a side menu that stays on every page, and the app's pages
-/// sit in a centred column at phone-like reading width. Phones, tablets and narrow browser windows are unchanged.
+/// The web app on a laptop-wide window, laid out like a website: a top bar with the logo and the tabs, and the
+/// pages under it. Lists and detail pages use the width (up to [maxWidth]: card grids, side-by-side columns); forms
+/// and settings stay at a comfortable reading width ([readingWidth]); the sign-in pages are a narrow centred column.
+/// Phones, tablets and narrow browser windows are unchanged.
 class WideFrame extends ConsumerWidget {
   const WideFrame({super.key, required this.child});
 
   final Widget child;
 
-  /// Wider than this (in a browser) the side menu shows.
+  /// Wider than this (in a browser) the website layout shows.
   static const breakpoint = 840.0;
 
-  /// The pages' column.
-  static const contentWidth = 720.0;
+  /// Lists and detail pages.
+  static const maxWidth = 1200.0;
 
-  /// Pages are inside the wide layout (its side menu replaces the bottom tabs). Their own screen size is the
+  /// Forms, settings, alerts.
+  static const readingWidth = 820.0;
+
+  /// Sign-in and sign-up.
+  static const entryWidth = 560.0;
+
+  static const _barHeight = 64.0;
+
+  /// Pages are inside the website layout (its top bar replaces the bottom tabs). Their own screen size is their
   /// column's, so they can't tell from it.
   static bool isWide(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_WideScope>() != null;
+
+  /// Pages that use the full width.
+  static bool _widePage(String path) =>
+      path == Paths.opportunities ||
+      path == Paths.requests ||
+      path == Paths.referrerOffers ||
+      RegExp(r'^/(opportunities|requests)/\d+$').hasMatch(path);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -149,26 +166,56 @@ class WideFrame extends ConsumerWidget {
         final signedIn = ref.watch(meProvider) != null && !Paths.entry.contains(path) && !Paths.guest.contains(path);
         final media = MediaQuery.of(context);
         final width = media.size.width;
-        final railWidth = signedIn ? (width >= 1100 ? 240.0 : 88.0) : 0.0;
-        final column = math.min(contentWidth, width - railWidth);
+        final page = math.min(
+          width,
+          !signedIn
+              ? entryWidth
+              : _widePage(path)
+              ? maxWidth
+              : readingWidth,
+        );
+        // signed out: a card in the middle of the window, like a website's sign-in box
+        final height = signedIn ? media.size.height - _barHeight : math.min(media.size.height - 48, 700.0);
+        final theme = Theme.of(context);
         final c = context.colors;
-        return ColoredBox(
-          color: c.surface2,
-          child: Row(
-            children: [
-              if (signedIn) _SideMenu(path: path, extended: railWidth > 100),
-              Expanded(
-                child: Center(
-                  child: Container(
-                    width: column,
-                    decoration: BoxDecoration(border: Border.symmetric(vertical: BorderSide(color: c.line))),
-                    // the pages lay themselves out for the column, not the whole window
-                    child: _WideScope(
-                      child: MediaQuery(data: media.copyWith(size: Size(column, media.size.height)), child: child),
-                    ),
-                  ),
-                ),
+        Widget content = _WideScope(
+          child: MediaQuery(
+            data: media.copyWith(size: Size(page, height), padding: media.padding.copyWith(top: signedIn ? 0 : null)),
+            // page headers sit on the page like a website's headings, not as a bar of their own
+            child: Theme(
+              data: theme.copyWith(
+                appBarTheme: theme.appBarTheme.copyWith(backgroundColor: c.bg, shape: const Border()),
               ),
+              child: child,
+            ),
+          ),
+        );
+        if (!signedIn) {
+          return ColoredBox(
+            color: c.surface2,
+            child: Center(
+              child: Container(
+                width: page,
+                height: height,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: c.bg,
+                  border: Border.all(color: c.line),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: content,
+              ),
+            ),
+          );
+        } else {
+          content = SizedBox(width: page, child: content);
+        }
+        return ColoredBox(
+          color: c.bg,
+          child: Column(
+            children: [
+              _TopBar(path: path, height: _barHeight),
+              Expanded(child: Align(alignment: Alignment.topCenter, child: content)),
             ],
           ),
         );
@@ -184,11 +231,12 @@ class _WideScope extends InheritedWidget {
   bool updateShouldNotify(_WideScope old) => false;
 }
 
-class _SideMenu extends ConsumerWidget {
-  const _SideMenu({required this.path, required this.extended});
+/// The website's header: the logo, then the tabs as menu items.
+class _TopBar extends ConsumerWidget {
+  const _TopBar({required this.path, required this.height});
 
   final String path;
-  final bool extended;
+  final double height;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -196,34 +244,86 @@ class _SideMenu extends ConsumerWidget {
     final all = navTabs(ref, t);
     // detail pages keep their tab lit: /requests/42 is under Requests
     final branch = tabPaths.indexWhere((p) => path == p || path.startsWith('$p/'));
-    final selected = all.indexWhere((d) => d.$1 == branch);
     final c = context.colors;
     return Material(
       color: c.surface,
       child: Container(
-        decoration: BoxDecoration(border: Border(right: BorderSide(color: c.line))),
-        child: NavigationRail(
-          extended: extended,
-          minExtendedWidth: 240,
-          labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-          leading: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: extended ? const BrandLogo(size: 28) : const BrandMark(size: 32),
+        height: height,
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+        alignment: Alignment.center,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: WideFrame.maxWidth),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => ref.read(routerProvider).go(tabPaths[all.first.$1]),
+                  child: const Padding(padding: EdgeInsets.all(6), child: BrandLogo(size: 28)),
+                ),
+                const SizedBox(width: 28),
+                for (final d in all)
+                  _TopNavItem(
+                    icon: navIcon(ref, t, d.$1, d.$1 == branch ? d.$3 : d.$2),
+                    label: d.$4,
+                    selected: d.$1 == branch,
+                    onTap: () {
+                      refreshForTab(ref, d.$1);
+                      ref.read(routerProvider).go(tabPaths[d.$1]);
+                    },
+                  ),
+              ],
+            ),
           ),
-          selectedIndex: selected < 0 ? null : selected,
-          onDestinationSelected: (i) {
-            final b = all[i].$1;
-            refreshForTab(ref, b);
-            ref.read(routerProvider).go(tabPaths[b]);
-          },
-          destinations: [
-            for (final d in all)
-              NavigationRailDestination(
-                icon: navIcon(ref, t, d.$1, d.$2),
-                selectedIcon: navIcon(ref, t, d.$1, d.$3),
-                label: Text(d.$4),
-              ),
-          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopNavItem extends StatelessWidget {
+  const _TopNavItem({required this.icon, required this.label, required this.selected, required this.onTap});
+
+  final Widget icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = selected ? c.brand : c.muted;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 4),
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: selected ? c.brandSoft : null,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconTheme.merge(data: IconThemeData(color: color, size: 20), child: icon),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: selected ? c.brand : c.text,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

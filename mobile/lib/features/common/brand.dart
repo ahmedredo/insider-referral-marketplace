@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
+import '../../app/shells.dart' show WideFrame;
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -133,12 +134,14 @@ AppBar brandAppBar({required String title, List<Widget> actions = const [], Pref
   automaticallyImplyLeading: false,
   titleSpacing: 16,
   toolbarHeight: 60,
-  title: Row(
-    children: [
-      const BrandMark(),
-      const SizedBox(width: 10),
-      Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
-    ],
+  // in the web app's website layout the logo is already in the top bar
+  title: Builder(
+    builder: (context) => Row(
+      children: [
+        if (!WideFrame.isWide(context)) ...[const BrandMark(), const SizedBox(width: 10)],
+        Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+      ],
+    ),
   ),
   actions: [...actions, if (settings) const SettingsButton(), const SizedBox(width: 8)],
   bottom: bottom,
