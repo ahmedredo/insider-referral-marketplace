@@ -17,6 +17,7 @@ import 'job_search_bar.dart';
 import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
 import '../common/brand.dart';
+import '../common/wide_layout.dart';
 import '../common/categories.dart';
 
 class OpportunityListScreen extends ConsumerStatefulWidget {
@@ -163,6 +164,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
     final f = ref.watch(opportunityFilterProvider);
     final feed = ref.watch(opportunityFeedProvider);
     final tx = ref.watch(taxonomyProvider).valueOrNull;
+    final cols = cardColumns(context);
 
     return Scaffold(
       appBar: brandAppBar(title: t.t('nav.opportunities')),
@@ -273,10 +275,11 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
                         controller: _scroll,
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 24),
-                        itemCount: d.items.length + 1,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        // on a laptop the cards sit in a grid
+                        itemCount: gridRows(d.items.length, cols) + 1,
+                        separatorBuilder: (_, _) => SizedBox(height: cols > 1 ? 16 : 12),
                         itemBuilder: (_, i) {
-                          if (i < d.items.length) return OpportunityCard(d.items[i]);
+                          if (i < gridRows(d.items.length, cols)) return gridRow(d.items, i, cols, OpportunityCard.new, sameHeight: true);
                           if (d.moreError != null) {
                             return Center(
                               child: TextButton.icon(

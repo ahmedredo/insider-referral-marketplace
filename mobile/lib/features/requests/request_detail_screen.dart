@@ -14,12 +14,13 @@ import '../../core/privacy.dart';
 import '../../core/realtime.dart';
 import '../../core/theme/app_theme.dart';
 import '../candidate/cv_links.dart';
-import '../chat/chat_screen.dart' show chatLive;
+import '../chat/chat_screen.dart' show ChatScreen, chatLive;
 import '../common/sheets.dart';
 import '../common/side_theme.dart';
 import '../common/widgets.dart';
 import 'payment_card.dart';
 import 'request_extras.dart';
+import '../common/wide_layout.dart';
 import 'request_providers.dart';
 
 /// Loads a request; a referrer opening a REQUESTED one moves it to UNDER_REVIEW (the candidate sees it's being looked at).
@@ -417,10 +418,9 @@ class _DetailState extends ConsumerState<_Detail> {
         ? Turn.done
         : now?.turn ?? Turn.none;
 
-    return Scaffold(
-      appBar: widget.appBar,
-      body: SafeArea(
-        child: RefreshIndicator(
+    // on a laptop (web app) the chat sits beside the request instead of a page of its own
+    final chatBeside = cardColumns(context) > 1;
+    final details = RefreshIndicator(
           onRefresh: () => ref.read(requestDetailProvider(r.id).notifier).reload(),
           child: ListView(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
@@ -443,8 +443,7 @@ class _DetailState extends ConsumerState<_Detail> {
               ),
               const SizedBox(height: 12),
               _PartyCard(r: r, isReferrer: _isReferrer),
-              const SizedBox(height: 12),
-              _ChatTile(r: r, history: history),
+              if (!chatBeside) ...[const SizedBox(height: 12), _ChatTile(r: r, history: history)],
               // after acceptance (the payout mode is locked then): proofs and "Report a problem"
               if (r.payoutMode != null) ...[
                 const SizedBox(height: 12),
@@ -463,7 +462,31 @@ class _DetailState extends ConsumerState<_Detail> {
                 ),
             ],
           ),
-        ),
+        );
+
+    return Scaffold(
+      appBar: widget.appBar,
+      body: SafeArea(
+        child: !chatBeside
+            ? details
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 5, child: details),
+                  Expanded(
+                    flex: 4,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 16, 16),
+                      child: _ChatTile.opens(r, history)
+                          ? DecoratedBox(
+                              decoration: BoxDecoration(border: Border.all(color: context.colors.line), borderRadius: AppRadius.md),
+                              child: ClipRRect(borderRadius: AppRadius.md, child: ChatScreen(requestId: r.id, embedded: true)),
+                            )
+                          : Align(alignment: Alignment.topCenter, child: _ChatTile(r: r, history: history)),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -1107,6 +1130,14 @@ class _ChatTile extends ConsumerWidget {
 
   final RequestView r;
   final List<HistoryEntry> history;
+
+  /// The chat can be opened (not locked, not waiting for the referrer's first message).
+  static bool opens(RequestView r, List<HistoryEntry> history) {
+    final open =
+        r.status != RequestStatus.requested &&
+        (r.status == RequestStatus.underReview || r.payoutMode != null || history.any((h) => h.toStatus == RequestStatus.underReview));
+    return open && !(chatLive(r) && !r.viewedAsReferrer && !r.chatStarted);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -31,10 +31,16 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
   Timer? _debounce;
   num? _previewPrice;
 
+  /// The fee to put back when "No consultation fee" is unticked.
+  String _lastFee = '200';
+
+  bool get _free => widget.price.text.trim() == '0';
+
   @override
   void initState() {
     super.initState();
     _previewPrice = num.tryParse(widget.price.text);
+    if (!_free && widget.price.text.trim().isNotEmpty) _lastFee = widget.price.text;
     widget.price.addListener(_priceChanged);
     widget.capacity.addListener(_capacityChanged);
   }
@@ -50,6 +56,7 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
   }
 
   void _priceChanged() {
+    setState(() {}); // the "No consultation fee" box follows the fee
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _previewPrice = num.tryParse(widget.price.text));
@@ -72,6 +79,7 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
             Expanded(
               child: TextFormField(
                 controller: widget.price,
+                enabled: !_free,
                 keyboardType: TextInputType.number,
                 inputFormatters: digits,
                 textDirection: TextDirection.ltr,
@@ -103,6 +111,21 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
             ),
           ],
         ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _free,
+          title: Text(t.t('post.noFee')),
+          onChanged: (v) {
+            if (v ?? false) {
+              if (!_free && widget.price.text.trim().isNotEmpty) _lastFee = widget.price.text;
+              widget.price.text = '0';
+            } else {
+              widget.price.text = _lastFee;
+            }
+          },
+        ),
         if (widget.onMode != null) ...[
           const SizedBox(height: 12),
           Text(t.t('capacity.how'), style: Theme.of(context).textTheme.titleSmall),
@@ -123,21 +146,14 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
           error: (_, _) => const SizedBox.shrink(),
           data: (p) {
             final small = Theme.of(context).textTheme.bodySmall;
-            final free = _previewPrice == 0;
+            // a free referral needs no explanation: the box above says it
+            if (_free || _previewPrice == 0) return const SizedBox.shrink();
             final tooHigh = p.maxPrice != null && (_previewPrice ?? 0) > p.maxPrice!;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  free
-                      ? t.t('post.priceFree')
-                      : tooHigh
-                      ? t.t('post.priceTooHigh', {'max': t.number(p.maxPrice)})
-                      : t.t('post.net', {'direct': t.number(p.directNet), 'platform': t.number(p.platformNet)}),
-                  style: tooHigh ? small?.copyWith(color: Theme.of(context).colorScheme.error) : small,
-                ),
-                if (p.maxPrice != null) Text(t.t('post.priceMax', {'max': t.number(p.maxPrice)}), style: small),
-              ],
+            return Text(
+              tooHigh
+                  ? t.t('post.priceTooHigh', {'max': t.number(p.maxPrice)})
+                  : t.t('post.net', {'direct': t.number(p.directNet), 'platform': t.number(p.platformNet)}),
+              style: tooHigh ? small?.copyWith(color: Theme.of(context).colorScheme.error) : small,
             );
           },
         ),

@@ -18,6 +18,7 @@ import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
 import 'commission_hold_banner.dart';
 import 'offer_fields.dart';
+import '../common/wide_layout.dart';
 import 'referrer_providers.dart';
 
 /// The existing opportunity's id from an OPPORTUNITY_EXISTS error. The API only puts it in the message
@@ -159,6 +160,10 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
     final tx = ref.watch(taxonomyProvider).valueOrNull;
     final hold = ref.watch(postingHoldProvider);
 
+    // on a laptop (web app) two short fields share a row
+    Widget pair(Widget a, Widget b) => cardColumns(context) > 1
+        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 12), b]);
     Widget picker(String label, String value, VoidCallback onTap) => InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -281,7 +286,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               onChanged: (v) => setState(() => _skills = v),
             ),
             const SizedBox(height: 12),
-            picker(t.t('post.seniority'), _level == null ? '—' : t.t('seniority.$_level'), () async {
+            pair(picker(t.t('post.seniority'), _level == null ? '—' : t.t('seniority.$_level'), () async {
               final v = await showChoiceSheet<String>(
                 context,
                 title: t.t('post.seniority'),
@@ -292,7 +297,6 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               );
               if (v != null) setState(() => _level = v.isEmpty ? null : v);
             }),
-            const SizedBox(height: 12),
             picker(t.t('post.employmentType'), _employment == null ? '—' : t.t('employment.${_employment!.wire}'), () async {
               final v = await showChoiceSheet<EmploymentType?>(
                 context,
@@ -301,9 +305,9 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
                 selected: _employment,
               );
               if (v != null) setState(() => _employment = v);
-            }),
+            })),
             const SizedBox(height: 12),
-            picker(t.t('post.workMode'), _workMode == null ? '—' : t.t('workMode.${_workMode!.wire}'), () async {
+            pair(picker(t.t('post.workMode'), _workMode == null ? '—' : t.t('workMode.${_workMode!.wire}'), () async {
               final v = await showChoiceSheet<WorkMode?>(
                 context,
                 title: t.t('post.workMode'),
@@ -312,7 +316,6 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               );
               if (v != null) setState(() => _workMode = v);
             }),
-            const SizedBox(height: 12),
             InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () async {
@@ -339,7 +342,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
                 ),
                 child: Text(_deadline == null ? t.t('m.post.noDeadline') : t.date(_deadline, withTime: false)),
               ),
-            ),
+            )),
             const SizedBox(height: 12),
             TextFormField(
               controller: _location,

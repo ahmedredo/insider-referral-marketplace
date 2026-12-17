@@ -9,6 +9,7 @@ import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../chat/job_chats.dart';
 import '../common/widgets.dart';
+import '../common/wide_layout.dart';
 import 'request_providers.dart';
 
 /// The requests I sent as a job seeker ("My applications"), with Active / All chips. Lives inside the Requests tab.
@@ -100,6 +101,7 @@ class _RequestList extends ConsumerWidget {
       error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(myRequestsProvider)),
       data: (all) {
         final list = activeOnly ? all.where((r) => r.status.isActive).toList() : all;
+        final cols = cardColumns(context, minCard: 380, max: 2);
         return RefreshIndicator(
           onRefresh: refresh,
           child: list.isEmpty
@@ -118,9 +120,10 @@ class _RequestList extends ConsumerWidget {
               : ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsetsDirectional.all(16),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => RequestCard(list[i]),
+                  // on a laptop the cards sit in a grid
+                  itemCount: gridRows(list.length, cols),
+                  separatorBuilder: (_, _) => SizedBox(height: cols > 1 ? 16 : 12),
+                  itemBuilder: (_, i) => gridRow(list, i, cols, RequestCard.new),
                 ),
         );
       },
