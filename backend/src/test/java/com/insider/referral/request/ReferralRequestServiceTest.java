@@ -385,12 +385,12 @@ class ReferralRequestServiceTest {
     }
 
     @Test
-    void referredWithoutInterviewFor30DaysClosesAsNotSelectedWithoutRefund() {
+    void referredWithoutInterviewFor2MonthsClosesAsNotSelectedWithoutRefund() {
         ReferralRequest r = existing(1, RequestStatus.ACCEPTED);
         r.setExpiresAt(null);
         service.markReferred(REFERRER, 1L);
         assertThat(r.getStatus()).isEqualTo(RequestStatus.REFERRED);
-        assertThat(r.getExpiresAt()).isEqualTo(NOW.plus(Duration.ofDays(30)));
+        assertThat(r.getExpiresAt()).isEqualTo(NOW.plus(Duration.ofDays(60)));
 
         service.closeReferredWithoutInterview(1L);           // not due yet
         assertThat(r.getStatus()).isEqualTo(RequestStatus.REFERRED);
@@ -408,9 +408,16 @@ class ReferralRequestServiceTest {
     }
 
     @Test
-    void theJobSeekerCanNoLongerCloseAReferralThemselves() {
-        assertThatThrownBy(() -> RequestStateMachine.next(RequestStatus.REFERRED, RequestEvent.MARK_NOT_SELECTED, ActorType.CANDIDATE))
-                .isInstanceOf(ApiException.class);
+    void theJobSeekerSayingTheyWereRejectedClosesItWithoutTellingTheReferrer() {
+        ReferralRequest r = existing(1, RequestStatus.REFERRED);
+        clearInvocations(notifications);
+        service.seekerWasRejected(CANDIDATE, 1L);
+        assertThat(r.getStatus()).isEqualTo(RequestStatus.NOT_SELECTED);
+        verifyNoInteractions(notifications);
+        verify(points, never()).refund(anyLong(), anyInt());
+        // only from "referred": once there's an interview the fee is due
+        existing(2, RequestStatus.INTERVIEW_SCHEDULED);
+        assertThatThrownBy(() -> service.seekerWasRejected(CANDIDATE, 2L)).isInstanceOf(ApiException.class);
     }
 
     @Test

@@ -202,7 +202,7 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
               error: (_, _) => const SizedBox.shrink(),
               data: (p) => p.locked
                   ? NoticeBanner(
-                      t.t('m.points.lockedReq'),
+                      t.t(p.lockedByQuestion ? 'm.points.lockedQuestionReq' : 'm.points.lockedReq'),
                       tone: Tone.warn,
                       icon: Icons.lock_outline_rounded,
                       actionLabel: p.lockedRequestId == null ? null : t.t('m.points.payNow'),

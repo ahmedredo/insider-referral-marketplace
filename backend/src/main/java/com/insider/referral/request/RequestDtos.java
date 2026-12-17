@@ -45,8 +45,12 @@ public final class RequestDtos {
                               Instant chatStartedAt,
                               /** A completed request's chat stays open until then (null: it follows the status). */
                               Instant chatOpenUntil,
-                              /** For the referrer: ask now "Still planning to refer?" / "Any news from HR?" (more time). */
-                              boolean askToExtend) {}
+                              /** For the referrer: ask now "Still planning to refer?" (more time). */
+                              boolean askToExtend,
+                              /** For the job seeker: "Any news from the company?" is waiting for their answer. */
+                              boolean statusCheck,
+                              /** When that unanswered question starts stopping new requests (paid referrals; null if never). */
+                              Instant statusCheckLocksAt) {}
 
     /** History entries never expose actor ids (would de-anonymize referrers). */
     public record HistoryEntry(RequestStatus fromStatus, RequestStatus toStatus, ActorType actorType,

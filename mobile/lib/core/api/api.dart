@@ -289,6 +289,10 @@ class Api {
   Future<RequestView> markInterview(int id) => _request(_dio.post('$_b/requests/$id/interview'));
   Future<RequestView> confirmInterview(int id) => _request(_dio.post('$_b/requests/$id/interview/confirm'));
 
+  /// The job seeker answers "Any news from the company?": INTERVIEW, NOT_YET or REJECTED.
+  Future<RequestView> answerStatusCheck(int id, String answer) =>
+      _request(_dio.post('$_b/requests/$id/status-check', data: {'answer': answer}));
+
   Future<RequestView> _request(Future<Response<dynamic>> r) => _call(r, (d) => RequestView.fromJson(_j(d)));
 
   // ---- notifications & devices

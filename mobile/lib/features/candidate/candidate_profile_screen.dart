@@ -263,7 +263,7 @@ class _PointsCard extends ConsumerWidget {
                       info: [t.t('m.points.info'), if (p.nextResetAt != null) t.t('m.points.nextReset', {'t': t.date(p.nextResetAt)})].join('\n\n'),
                     ),
                     if (p.locked) ...[
-                      Text(t.t('m.points.lockedShort'), style: TextStyle(color: context.colors.warn, fontWeight: FontWeight.w600)),
+                      Text(t.t(p.lockedByQuestion ? 'm.points.lockedQuestionShort' : 'm.points.lockedShort'), style: TextStyle(color: context.colors.warn, fontWeight: FontWeight.w600)),
                       if (p.lockedRequestId != null)
                         TextButton.icon(
                           style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),

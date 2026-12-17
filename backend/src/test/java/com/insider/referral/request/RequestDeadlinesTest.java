@@ -15,7 +15,7 @@ import com.insider.referral.notification.NotificationService;
 import com.insider.referral.settings.SettingKey;
 import com.insider.referral.settings.SettingsService;
 
-/** More time for an accepted / referred request: one period at a time, asked near the end, never past the maximum. */
+/** More time for an accepted request: one period at a time, asked near the end, never past the maximum. */
 class RequestDeadlinesTest {
     private final Instant now = Instant.parse("2026-12-16T10:00:00Z");
     private final RequestStatusHistoryRepository history = mock(RequestStatusHistoryRepository.class);
@@ -25,7 +25,7 @@ class RequestDeadlinesTest {
 
     {
         for (SettingKey k : new SettingKey[]{SettingKey.ACCEPTED_TIMEOUT_DAYS, SettingKey.ACCEPTED_MAX_DAYS,
-                SettingKey.REFERRED_TIMEOUT_DAYS, SettingKey.REFERRED_MAX_DAYS, SettingKey.EXTEND_ASK_DAYS_BEFORE}) {
+                SettingKey.REFERRED_TIMEOUT_DAYS, SettingKey.EXTEND_ASK_DAYS_BEFORE}) {
             when(settings.getInt(k)).thenReturn(Integer.parseInt(k.defaultValue()));
         }
     }
@@ -48,15 +48,16 @@ class RequestDeadlinesTest {
         r.setExpiresAt(now.plus(Duration.ofDays(10)));
         assertThat(deadlines.extendedDeadline(r)).isNull();
         assertThat(deadlines.askNow(r)).isFalse();
-
-        ReferralRequest referred = request(RequestStatus.REFERRED, now.minus(Duration.ofDays(117)), now.plus(Duration.ofDays(2)));
-        assertThat(deadlines.extendedDeadline(referred)).isEqualTo(now.plus(Duration.ofDays(3)));
     }
 
     @Test
     void otherStepsAreNeverExtended() {
         assertThat(deadlines.askNow(request(RequestStatus.UNDER_REVIEW, now.minus(Duration.ofDays(1)), now.plus(Duration.ofHours(2))))).isFalse();
         assertThat(deadlines.askNow(request(RequestStatus.INTERVIEW_SCHEDULED, now.minus(Duration.ofDays(1)), null))).isFalse();
+        // referred: 2 months, no extensions (the job seeker is asked every week instead)
+        ReferralRequest referred = request(RequestStatus.REFERRED, now.minus(Duration.ofDays(57)), now.plus(Duration.ofDays(2)));
+        assertThat(deadlines.extendedDeadline(referred)).isNull();
+        assertThat(deadlines.askNow(referred)).isFalse();
     }
 
     private ReferralRequest request(RequestStatus status, Instant since, Instant expiresAt) {

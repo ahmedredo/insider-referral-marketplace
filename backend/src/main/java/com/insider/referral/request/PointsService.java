@@ -36,8 +36,10 @@ public class PointsService {
     static final String IN_FORCE_TODAY = "points.daily.inForceToday";
 
     /** {@code locked}: an unpaid interview holds the points; {@code lockedRequestId} is the request to pay for. */
-    public record PointsBalance(int balance, int dailyAllowance, Instant nextResetAt, boolean locked, Long lockedRequestId) {
-        public PointsBalance(int balance, int dailyAllowance, Instant nextResetAt) { this(balance, dailyAllowance, nextResetAt, false, null); }
+    /** @param lockReason PAYMENT (an interview to confirm or pay) or STATUS_CHECK (an unanswered "Any news?"); null when not locked */
+    public record PointsBalance(int balance, int dailyAllowance, Instant nextResetAt, boolean locked, Long lockedRequestId,
+                                String lockReason) {
+        public PointsBalance(int balance, int dailyAllowance, Instant nextResetAt) { this(balance, dailyAllowance, nextResetAt, false, null, null); }
     }
 
     private final CandidateProfileRepository profiles;
@@ -58,8 +60,16 @@ public class PointsService {
         // never "10 of 5": a balance given before a change still reads as a whole day's points
         int daily = Math.max(dailyAllowance(), p.getPointsBalance());
         Long unpaid = unpaidInterview(candidateId);
-        if (unpaid != null) return new PointsBalance(0, daily, nextResetAt(), true, unpaid);
+        if (unpaid != null) return new PointsBalance(0, daily, nextResetAt(), true, unpaid, "PAYMENT");
+        Long unanswered = unansweredStatusCheck(candidateId);
+        if (unanswered != null) return new PointsBalance(0, daily, nextResetAt(), true, unanswered, "STATUS_CHECK");
         return new PointsBalance(p.getPointsBalance(), daily, nextResetAt());
+    }
+
+    /** A paid referral whose "Any news?" question has gone unanswered too long (see {@link StatusChecks}), or null. */
+    public Long unansweredStatusCheck(Long candidateId) {
+        Instant askedBefore = Instant.now(clock).minus(java.time.Duration.ofHours(settings.getInt(SettingKey.STATUS_CHECK_ANSWER_HOURS)));
+        return requests.statusCheckLockRequestIds(candidateId, askedBefore).stream().findFirst().orElse(null);
     }
 
     /** The request whose unpaid interview locks the points, or null. */
@@ -74,6 +84,10 @@ public class PointsService {
         if (unpaidInterview(candidateId) != null) {
             throw new ApiException(HttpStatus.CONFLICT, "POINTS_LOCKED_PAYMENT_DUE",
                     "Pay for your interview and attach the proof to use your points again");
+        }
+        if (unansweredStatusCheck(candidateId) != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "STATUS_CHECK_UNANSWERED",
+                    "Answer our question about your referral (did you get an interview?) to send new requests");
         }
         CandidateProfile p = lockedProfile(candidateId);
         if (p.getPointsBalance() < cost) {

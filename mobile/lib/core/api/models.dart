@@ -391,7 +391,7 @@ class Interest {
 }
 
 class PointsBalance {
-  const PointsBalance({required this.balance, required this.dailyAllowance, this.nextResetAt, this.locked = false, this.lockedRequestId});
+  const PointsBalance({required this.balance, required this.dailyAllowance, this.nextResetAt, this.locked = false, this.lockedRequestId, this.lockReason});
 
   final int balance;
   final int dailyAllowance;
@@ -403,12 +403,18 @@ class PointsBalance {
   /// The request whose payment unlocks the points.
   final int? lockedRequestId;
 
+  /// PAYMENT (an interview to confirm or pay) or STATUS_CHECK (an unanswered "Any news from the company?").
+  final String? lockReason;
+
+  bool get lockedByQuestion => locked && lockReason == 'STATUS_CHECK';
+
   factory PointsBalance.fromJson(Json j) => PointsBalance(
     balance: _int(j['balance']),
     dailyAllowance: _int(j['dailyAllowance']),
     nextResetAt: _dt(j['nextResetAt']),
     locked: j['locked'] == true,
     lockedRequestId: _intN(j['lockedRequestId']),
+    lockReason: j['lockReason'] as String?,
   );
 }
 
@@ -1122,6 +1128,8 @@ class RequestView {
     this.chatStartedAt,
     this.chatOpenUntil,
     this.askToExtend = false,
+    this.statusCheck = false,
+    this.statusCheckLocksAt,
   });
 
   final int id, offerId;
@@ -1154,6 +1162,12 @@ class RequestView {
   /// For the referrer: ask now "Still planning to refer?" / "Any news from HR?" (more time). Not a status.
   final bool askToExtend;
 
+  /// For the job seeker: "Any news from the company?" is waiting for their answer.
+  final bool statusCheck;
+
+  /// When that unanswered question stops new requests (paid referrals; null: never).
+  final DateTime? statusCheckLocksAt;
+
   /// The signed-in user received this request (they review it), rather than sent it.
   bool get viewedAsReferrer => viewerSide == 'REFERRER';
 
@@ -1181,6 +1195,8 @@ class RequestView {
     chatStartedAt: _dt(j['chatStartedAt']),
     chatOpenUntil: _dt(j['chatOpenUntil']),
     askToExtend: j['askToExtend'] == true,
+    statusCheck: j['statusCheck'] == true,
+    statusCheckLocksAt: _dt(j['statusCheckLocksAt']),
   );
 }
 
