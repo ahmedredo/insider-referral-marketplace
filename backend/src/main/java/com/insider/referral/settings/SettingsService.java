@@ -96,6 +96,18 @@ public class SettingsService {
                 }
                 yield s;
             }
+            case SOCIAL_INSTAGRAM_URL -> {
+                if (!s.isEmpty() && !s.matches("https://(www\\.)?instagram\\.com/[^\\s]{1,200}")) {
+                    throw ApiException.badRequest("INVALID_INSTAGRAM_URL", "Paste the Instagram page link, e.g. https://www.instagram.com/prolink");
+                }
+                yield s;
+            }
+            case SOCIAL_FACEBOOK_URL -> {
+                if (!s.isEmpty() && !s.matches("https://((www|m)\\.)?(facebook|fb)\\.com/[^\\s]{1,200}")) {
+                    throw ApiException.badRequest("INVALID_FACEBOOK_URL", "Paste the Facebook page link, e.g. https://www.facebook.com/prolink");
+                }
+                yield s;
+            }
             default -> v;
         };
     }

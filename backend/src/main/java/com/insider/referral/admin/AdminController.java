@@ -41,7 +41,8 @@ public class AdminController {
                         BigDecimal gmv, BigDecimal revenueCollected, BigDecimal commissionOutstanding,
                         long openReports, long pendingVerifications,
                         // the admin's to-do list: each is a queue on one admin page
-                        long accountsToReview, long paymentsToConfirm, long payoutsToSend, long proofsToCheck) {}
+                        long accountsToReview, long paymentsToConfirm, long payoutsToSend, long proofsToCheck,
+                        long openFeedback) {}
 
     private final UserAdminService users;
     private final UserRepository userRepo;
@@ -53,11 +54,14 @@ public class AdminController {
     private final ReportRepository reports;
     private final VerificationRequestRepository verifications;
     private final AdminAccessService adminAccess;
+    private final com.insider.referral.feedback.FeedbackRepository feedback;
 
     public AdminController(UserAdminService users, UserRepository userRepo, BlacklistRepository blacklist,
                            OpportunityRepository opportunities, ReferralRequestRepository requests,
                            PaymentRepository payments, CommissionDueRepository commissions, ReportRepository reports,
-                           VerificationRequestRepository verifications, AdminAccessService adminAccess) {
+                           VerificationRequestRepository verifications, AdminAccessService adminAccess,
+                           com.insider.referral.feedback.FeedbackRepository feedback) {
+        this.feedback = feedback;
         this.adminAccess = adminAccess;
         this.users = users;
         this.userRepo = userRepo;
@@ -144,7 +148,8 @@ public class AdminController {
                 userRepo.countByApprovalStatusAndRoleNot(com.insider.referral.user.User.Approval.PENDING, com.insider.referral.user.Role.ADMIN),
                 payments.countByStatusAndMode(Payment.Status.MARKED_PAID, com.insider.referral.profile.ReferrerProfile.PayoutMode.PLATFORM),
                 payments.countByStatusAndMode(Payment.Status.CONFIRMED, com.insider.referral.profile.ReferrerProfile.PayoutMode.PLATFORM),
-                commissions.countByStatus(CommissionDue.Status.PROOF_UPLOADED));
+                commissions.countByStatus(CommissionDue.Status.PROOF_UPLOADED),
+                feedback.countByStatus(com.insider.referral.feedback.Feedback.Status.OPEN));
     }
 
     private static Map<String, Long> toMap(List<Object[]> rows) {

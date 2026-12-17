@@ -365,6 +365,18 @@ class Api {
   );
   Future<Report> disputeInterview(int requestId, {String? description}) =>
       _call(_dio.post('$_b/requests/$requestId/interview/dispute', data: _q({'description': description})), (d) => Report.fromJson(_j(d)));
+
+  // ---- help and feedback (settings)
+  /// [kind]: PROBLEM, SUGGESTION or OTHER. [platform]: ios, android or web.
+  Future<void> sendFeedback(String kind, String message, {int? screenshotFileId, String? platform}) => _void(
+    _dio.post('$_b/feedback', data: _q({'kind': kind, 'message': message, 'screenshotFileId': screenshotFileId, 'platform': platform})),
+  );
+
+  /// Our Instagram and Facebook pages ("Follow us"), as the admins set them; a missing one is not shown.
+  Future<({String? instagram, String? facebook})> publicLinks() => _call(_dio.get('$_b/public/links'), (d) {
+    final j = _j(d);
+    return (instagram: j['instagram'] as String?, facebook: j['facebook'] as String?);
+  });
 }
 
 /// Request option: never answer a 401 on this call with a token refresh.

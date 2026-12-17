@@ -66,6 +66,7 @@ String? notificationTarget(AppNotification n) => n.link?.replaceFirst(RegExp(r'/
     return (Icons.payments_rounded, 'm.notif.kind.payment');
   }
   if (type.startsWith('NEW_OPPORTUNITY') || type.startsWith('OPPORTUNITY')) return (Icons.work_rounded, 'm.notif.kind.job');
+  if (type == 'FEEDBACK_REPLY') return (Icons.support_agent_rounded, 'm.notif.kind.feedback');
   if (type.startsWith('REPORT')) return (Icons.flag_rounded, 'm.notif.kind.report');
   if (type.startsWith('ACCOUNT') || type.startsWith('VERIFICATION') || type.startsWith('LINKEDIN')) {
     return (Icons.verified_user_rounded, 'm.notif.kind.account');

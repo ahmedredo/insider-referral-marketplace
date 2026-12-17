@@ -36,7 +36,11 @@ public enum SettingKey {
     /** As InstaPay shows the platform account, e.g. INSIDER R**** */
     PLATFORM_INSTAPAY_NAME("payment.platformInstapayName", ""),
     /** InstaPay's payment link for the platform account (https://ipn.eg/...): opens InstaPay with us as the receiver. */
-    PLATFORM_INSTAPAY_LINK("payment.platformInstapayLink", "");
+    PLATFORM_INSTAPAY_LINK("payment.platformInstapayLink", ""),
+    /** Our Instagram page (https://www.instagram.com/...): "Follow us" in the app's settings; hidden while empty. */
+    SOCIAL_INSTAGRAM_URL("social.instagramUrl", ""),
+    /** Our Facebook page (https://www.facebook.com/...): "Follow us" in the app's settings; hidden while empty. */
+    SOCIAL_FACEBOOK_URL("social.facebookUrl", "");
 
     private final String key;
     private final String defaultValue;

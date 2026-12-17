@@ -21,6 +21,8 @@ public final class NotificationTexts {
             Map.entry(NotificationType.ADMIN_ACCOUNT_TO_REVIEW, new Text("Accounts to review", "Accounts waiting for review: {count}. Latest: {name}.")),
             Map.entry(NotificationType.ADMIN_VERIFICATION_TO_REVIEW, new Text("LinkedIn checks to review", "LinkedIn checks waiting: {count}. Latest: {name} ({company}).")),
             Map.entry(NotificationType.ADMIN_NEW_REPORT, new Text("New reports", "Open reports to look at: {count}. Latest on request #{requestId}.")),
+            Map.entry(NotificationType.ADMIN_NEW_FEEDBACK, new Text("New feedback", "Problems and suggestions to read: {count}.")),
+            Map.entry(NotificationType.FEEDBACK_REPLY, new Text("We replied to your message", "Our team replied: {reply}")),
             Map.entry(NotificationType.ADMIN_PAYMENT_TO_CONFIRM, new Text("Payments to confirm", "Payments to confirm on the platform account: {count}. Latest: {amount} EGP for request #{requestId}.")),
             Map.entry(NotificationType.ADMIN_SKILL_TO_REVIEW, new Text("New skills to review", "New skills people added: {count}. Latest: {name}. Approve, merge into an existing one, or delete.")),
             Map.entry(NotificationType.ADMIN_COMMISSION_TO_CONFIRM, new Text("Commissions to confirm", "Commission proofs to check: {count}. Latest: {amount} EGP for request #{requestId}.")),

@@ -43,10 +43,14 @@ public enum NotificationType {
     ACCOUNT_UNBLOCKED,
     /** The other side opened a report on a request you're part of. */
     REPORT_OPENED,
+    /** An admin answered the problem or suggestion the person sent from settings ({reply}). */
+    FEEDBACK_REPLY,
     // ---- to admins: new work waiting (grouped while unread) ----
     ADMIN_ACCOUNT_TO_REVIEW,
     ADMIN_VERIFICATION_TO_REVIEW,
     ADMIN_NEW_REPORT,
+    /** Someone sent a problem or a suggestion from the app's settings. */
+    ADMIN_NEW_FEEDBACK,
     ADMIN_PAYMENT_TO_CONFIRM,
     ADMIN_COMMISSION_TO_CONFIRM,
     /** Someone added a skill that isn't in the list yet. */
