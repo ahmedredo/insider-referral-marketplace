@@ -232,7 +232,8 @@ public class ReferralRequestService {
         if (commissionGate.hasOverdueCommission(referrerId)) {
             throw ApiException.conflict("COMMISSION_OVERDUE", "Settle your overdue commission before accepting new requests");
         }
-        if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, actor, null, null);
+        // straight from "requested": one alert for the decision, not a second one for opening it
+        if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, actor, null, null, false);
         apply(r, RequestEvent.ACCEPT, actor, null, null);
         r.setPayoutMode(profile.getPayoutMode());
         offer.setAcceptedCount(offer.getAcceptedCount() + 1);
@@ -248,7 +249,8 @@ public class ReferralRequestService {
         }
         Actor actor = Actor.referrer(referrerId);
         ReferralRequest r = lockOwned(requestId, actor);
-        if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, actor, null, null);
+        // straight from "requested": one alert for the decision, not a second one for opening it
+        if (r.getStatus() == RequestStatus.REQUESTED) apply(r, RequestEvent.OPEN, actor, null, null, false);
         r.setRejectionReason(body.reason());
         String note = body.feedback() == null || body.feedback().isBlank() ? null
                 : com.insider.referral.chat.ContactMasker.mask(body.feedback().strip());

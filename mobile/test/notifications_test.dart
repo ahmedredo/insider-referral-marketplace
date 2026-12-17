@@ -44,6 +44,10 @@ void main() {
     expect(notificationText(n('SOMETHING_NEW', {}), en), en.t('notif.default'));
     expect(notificationTarget(n('PAYMENT_DUE', {'link': '/requests/42/payment'})), '/requests/42', reason: 'payment is on the request page');
     expect(notificationTarget(n('NEW_CHAT_MESSAGE', {'link': '/requests/42/chat'})), '/requests/42/chat');
+    // chat: who wrote, by the side you're on; older alerts without it keep the count text
+    expect(notificationText(n('NEW_CHAT_MESSAGE', {'variant': 'REFERRER', 'count': 2}), en), 'A job seeker wrote to you.');
+    expect(notificationText(n('NEW_CHAT_MESSAGE', {'variant': 'SEEKER', 'count': 1}), en), 'Your referrer wrote to you.');
+    expect(notificationText(n('NEW_CHAT_MESSAGE', {'count': 3}), en), 'New messages (3)');
     // our reply to a problem or suggestion opens "Your messages", also alerts sent before it carried the link
     expect(notificationTarget(n('FEEDBACK_REPLY', {'reply': 'Fixed'})), '/settings/messages');
     expect(n('FEEDBACK_REPLY', {'reply': 'Fixed'}).type, 'FEEDBACK_REPLY');

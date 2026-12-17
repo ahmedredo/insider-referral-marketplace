@@ -31,12 +31,13 @@ public class NotificationDispatcher {
     private final PushSender push;
     private final DeviceTokenRepository devices;
     private final UserRepository users;
+    private final NotificationRepository notifications;
     private final boolean mailEnabled;
     private final String mailFrom;
     private final String webBaseUrl;
 
     public NotificationDispatcher(SimpMessagingTemplate ws, ObjectProvider<JavaMailSender> mail, PushSender push,
-                                  DeviceTokenRepository devices, UserRepository users,
+                                  DeviceTokenRepository devices, UserRepository users, NotificationRepository notifications,
                                   @Value("${app.mail.enabled:false}") boolean mailEnabled,
                                   @Value("${app.mail.from:no-reply@insider-referral.local}") String mailFrom,
                                   @Value("${app.web.base-url:http://localhost:4200}") String webBaseUrl) {
@@ -45,6 +46,7 @@ public class NotificationDispatcher {
         this.push = push;
         this.devices = devices;
         this.users = users;
+        this.notifications = notifications;
         this.mailEnabled = mailEnabled;
         this.mailFrom = mailFrom;
         this.webBaseUrl = webBaseUrl.replaceAll("/+$", "");
@@ -74,6 +76,10 @@ public class NotificationDispatcher {
         data.put("type", e.type().name());
         data.put("notificationId", String.valueOf(e.notificationId()));
         if (link != null) data.put("link", link.toString());
+        Object collapse = e.payload().get("collapse");
+        if (collapse != null) data.put("collapse", collapse.toString());
+        // the number on the app icon: everything still unread (alerts, and chats with unread messages)
+        data.put("badge", String.valueOf(notifications.countByUserIdAndReadAtIsNull(e.userId())));
         // one buzz per thing until it's read: more chat messages or job alerts a moment later only update it
         if (e.repeat()) return;
         devices.findByUserId(e.userId()).forEach(d -> {
@@ -86,9 +92,8 @@ public class NotificationDispatcher {
             }
         });
 
-        // Email only for what matters even when you're away (NotificationChannels.EMAIL); everything else stays in
-        // the app and on the phone. Only confirmed addresses (Google ones are): a typo must not send someone else
-        // our emails. Username accounts have no email and get in-app + push only.
+        // Email: none today (NotificationChannels.EMAIL is empty), everything comes to the phone and the app. Kept so a
+        // type can be switched back on; only confirmed addresses (a typo must not send someone else our emails).
         if (mailEnabled && NotificationChannels.emails(e.type()) && user.isEmailVerified() && user.getEmail() != null
                 && !user.getEmail().isBlank()) {
             JavaMailSender sender = mail.getIfAvailable();
@@ -106,5 +111,21 @@ public class NotificationDispatcher {
                 log.warn("Email failed for user {}", e.userId(), ex);
             }
         }
+    }
+
+    /** Something was read: update the number on the iPhone app icon (Android counts its own notifications). */
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void unreadChanged(NotificationService.UnreadChanged e) {
+        int badge = (int) notifications.countByUserIdAndReadAtIsNull(e.userId());
+        devices.findByUserId(e.userId()).stream().filter(d -> d.getPlatform() == DeviceToken.Platform.IOS).forEach(d -> {
+            try {
+                push.sendBadge(d.getToken(), badge);
+            } catch (PushSender.InvalidTokenException ex) {
+                devices.delete(d);
+            } catch (RuntimeException ex) {
+                log.warn("Badge update failed for device {}", d.getId(), ex);
+            }
+        });
     }
 }

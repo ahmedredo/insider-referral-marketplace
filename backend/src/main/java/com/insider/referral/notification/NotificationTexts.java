@@ -67,7 +67,21 @@ public final class NotificationTexts {
             NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunities at your company",
                     "{count} new opportunities at {company}. Latest: {title}. Set your consultation fee to offer referrals."));
 
+    /** Chat, by who it is for (variant) and whether there are more than one unread (.MANY). */
+    private static final Map<String, Text> CHAT = Map.of(
+            "REFERRER", new Text("New message", "A job seeker sent you a message about {job}. Open ProLink to reply."),
+            "REFERRER.MANY", new Text("New message", "A job seeker sent you a message about {job}. Open ProLink to reply."),
+            "SEEKER", new Text("New message from your referrer", "Your referrer sent you a message about {job}."),
+            "SEEKER.MANY", new Text("New messages from your referrer", "Your referrer sent you {count} new messages about {job}."),
+            "PLATFORM", new Text("Message from ProLink", "The ProLink team sent a message about {job}."),
+            "PLATFORM.MANY", new Text("Messages from ProLink", "The ProLink team sent {count} messages about {job}."));
+
     private static Text text(NotificationType type, Map<String, Object> payload) {
+        if (type == NotificationType.NEW_CHAT_MESSAGE && payload != null && payload.get("variant") != null) {
+            boolean many = payload.get("count") instanceof Number c && c.intValue() > 1;
+            Text chat = CHAT.get(payload.get("variant") + (many ? ".MANY" : ""));
+            if (chat != null) return chat;
+        }
         if (payload != null && "MANY".equals(payload.get("variant")) && MANY.containsKey(type)) return MANY.get(type);
         return TEXTS.get(type);
     }
