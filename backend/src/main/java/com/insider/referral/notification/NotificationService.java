@@ -112,9 +112,19 @@ public class NotificationService {
      */
     @Transactional
     public void notifyGrouped(Long userId, NotificationType type, String groupKey, Map<String, Object> payload) {
+        notifyGrouped(userId, type, groupKey, payload, QUIET_FOR, false);
+    }
+
+    /**
+     * @param quietFor while the previous one is unread and was updated less than this long ago, no new buzz
+     * @param quiet    no buzz or banner at all (only the lists update), e.g. a referrer who hasn't opened earlier messages
+     */
+    @Transactional
+    public void notifyGrouped(Long userId, NotificationType type, String groupKey, Map<String, Object> payload,
+                              java.time.Duration quietFor, boolean quiet) {
         Notification n = repo.findFirstByUserIdAndGroupKeyAndReadAtIsNullOrderByIdDesc(userId, groupKey).orElse(null);
         Instant now = Instant.now(clock);
-        boolean repeat = n != null && n.getCreatedAt() != null && n.getCreatedAt().isAfter(now.minus(QUIET_FOR));
+        boolean repeat = quiet || (n != null && n.getCreatedAt() != null && n.getCreatedAt().isAfter(now.minus(quietFor)));
         int count = 1;
         if (n != null) {
             try {
@@ -147,8 +157,11 @@ public class NotificationService {
 
     @Transactional
     public void markGroupRead(Long userId, String groupKey) {
-        repo.markGroupRead(userId, groupKey, Instant.now(clock));
+        if (repo.markGroupRead(userId, groupKey, Instant.now(clock)) > 0) events.publishEvent(new UnreadChanged(userId));
     }
+
+    /** Something was read: the number on the app icon goes down (sent to iPhones after the transaction commits). */
+    public record UnreadChanged(Long userId) {}
 
     /**
      * New work for the admins (an account to review, a report, a payment to confirm). One notification per kind
@@ -232,9 +245,14 @@ public class NotificationService {
     @Transactional
     public void markRead(Long userId, Long id) {
         Notification n = repo.findByIdAndUserId(id, userId).orElseThrow(() -> ApiException.notFound("Notification"));
-        if (n.getReadAt() == null) n.setReadAt(Instant.now(clock));
+        if (n.getReadAt() == null) {
+            n.setReadAt(Instant.now(clock));
+            events.publishEvent(new UnreadChanged(userId));
+        }
     }
 
     @Transactional
-    public void markAllRead(Long userId) { repo.markAllRead(userId, Instant.now(clock)); }
+    public void markAllRead(Long userId) {
+        if (repo.markAllRead(userId, Instant.now(clock)) > 0) events.publishEvent(new UnreadChanged(userId));
+    }
 }

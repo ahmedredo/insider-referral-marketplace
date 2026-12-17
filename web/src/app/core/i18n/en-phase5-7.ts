@@ -154,6 +154,9 @@ export const EN_5_7: Record<string, string> = {
   'reason.SEEKER_REJECTED': 'The job seeker said the company turned them down',
 
   'notif.NEW_CHAT_MESSAGE': 'New messages ({count})',
+  'notif.NEW_CHAT_MESSAGE.REFERRER': 'A job seeker wrote to you.',
+  'notif.NEW_CHAT_MESSAGE.SEEKER': 'Your referrer wrote to you.',
+  'notif.NEW_CHAT_MESSAGE.PLATFORM': 'The ProLink team wrote to you.',
   'notif.PAYMENT_REMINDER': 'Reminder: the {amount} EGP consultation fee is still due.',
   'notif.PAYMENT_MARKED_PAID': "The job seeker says they sent the {amount} EGP consultation fee. Please check and confirm.",
   'notif.PAYMENT_CONFIRMED': "The consultation fee is confirmed. Thank you!",

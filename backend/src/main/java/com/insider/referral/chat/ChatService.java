@@ -164,8 +164,25 @@ public class ChatService {
         };
         for (Long recipient : recipients) {
             // one notification per conversation while unread ("3 new messages"), cleared when the chat is read
-            notifications.notifyGrouped(recipient, NotificationType.NEW_CHAT_MESSAGE, groupKey(requestId),
-                    Map.of("requestId", requestId, "fromPlatform", admin, "link", "/requests/" + requestId + "/chat"));
+            boolean toReferrer = recipient.equals(r.getReferrerId());
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("requestId", requestId);
+            payload.put("fromPlatform", admin);
+            payload.put("link", "/requests/" + requestId + "/chat");
+            payload.put("variant", admin ? "PLATFORM" : toReferrer ? "REFERRER" : "SEEKER");
+            if (toReferrer) {
+                // A referrer hears about messages once: while any message from a job seeker is still unread, more
+                // messages (from them or other job seekers) only update the lists. All of them share one entry in
+                // the phone's notification list.
+                payload.put("collapse", "chat-referrer");
+                boolean unreadBefore = messages.unreadTotal(recipient, false) > 1; // this message is already counted
+                notifications.notifyGrouped(recipient, NotificationType.NEW_CHAT_MESSAGE, groupKey(requestId), payload,
+                        SEEKER_CHAT_QUIET_FOR, unreadBefore);
+            } else {
+                // The job seeker hears about every message; several within a minute buzz once.
+                notifications.notifyGrouped(recipient, NotificationType.NEW_CHAT_MESSAGE, groupKey(requestId), payload,
+                        SEEKER_CHAT_QUIET_FOR, false);
+            }
             events.publishEvent(new ChatMessageSent(recipient, toDto(m, r, recipient, 0)));
         }
         events.publishEvent(new AdminChatSent(toDto(m, r, null, 0, true)));
@@ -357,6 +374,9 @@ public class ChatService {
     }
 
     static String groupKey(Long requestId) { return "chat:" + requestId; }
+
+    /** Messages to the job seeker this soon after the last one they haven't read yet don't buzz again. */
+    static final java.time.Duration SEEKER_CHAT_QUIET_FOR = java.time.Duration.ofMinutes(1);
 
     private static ChatMessageDto toDto(ChatMessage m, ReferralRequest r, Long viewerId, long otherRead) {
         return toDto(m, r, viewerId, otherRead, false);
