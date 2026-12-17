@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../app/router.dart';
@@ -46,9 +47,13 @@ class _NotificationPopupHostState extends ConsumerState<NotificationPopupHost> {
     super.dispose();
   }
 
+  /// The page on screen: the last one pushed (e.g. a chat opened from the Requests tab), else the tab's own page.
   String? _location() {
     try {
-      return ref.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+      final config = ref.read(routerProvider).routerDelegate.currentConfiguration;
+      if (config.isEmpty) return null;
+      final last = config.last;
+      return last is ImperativeRouteMatch ? last.matches.uri.path : config.uri.path;
     } catch (_) {
       return null;
     }
