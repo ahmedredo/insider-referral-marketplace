@@ -45,7 +45,7 @@ import { AdminCounts } from './admin-shell.component';
               <button class="secondary" [disabled]="busy() === f.feedback.id" (click)="done(f.feedback.id)">{{ 'adm.feedback.done' | t }}</button>
             </div>
           } @else if (f.feedback.reply) {
-            <div class="notice small" style="margin:0"><strong>{{ 'adm.feedback.yourReply' | t }}</strong> <span class="user-text">{{ f.feedback.reply }}</span></div>
+            <div class="notice small" style="margin:0"><strong>{{ 'adm.feedback.yourReply' | t }}</strong>&nbsp;<span class="user-text">{{ f.feedback.reply }}</span></div>
           }
         </div>
       }
