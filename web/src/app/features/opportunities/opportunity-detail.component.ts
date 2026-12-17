@@ -83,8 +83,7 @@ import { LinkedinState } from '../../core/api.models';
             <h3>{{ 'post.join' | t }}</h3>
             <app-posting-hold />
             <div class="row">
-              <label>{{ 'post.price' | t }} <input type="number" min="0" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"
-                                                   [readonly]="joinFee() === 0"></label>
+              <label>{{ 'post.price' | t }} <input type="number" min="0" [(ngModel)]="join.price" name="jp" (ngModelChange)="loadPreview()"></label>
               <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" [(ngModel)]="join.capacity" name="jc"></label>
             </div>
             <label class="inline"><input type="checkbox" [checked]="joinFee() === 0" (change)="setJoinNoFee($any($event.target).checked)">

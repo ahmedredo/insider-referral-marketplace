@@ -92,8 +92,7 @@ function fee(v: unknown): number | undefined {
         </div>
         <label>{{ 'post.description' | t }} <textarea formControlName="description"></textarea></label>
         <div class="row">
-          <label>{{ 'post.price' | t }} <input type="number" min="0" formControlName="price" (input)="loadPreview()"
-                                               [readonly]="form.controls.price.value === 0"></label>
+          <label>{{ 'post.price' | t }} <input type="number" min="0" formControlName="price" (input)="loadPreview()"></label>
           <label>{{ 'post.capacity' | t }} <input type="number" min="1" max="500" formControlName="capacity"></label>
         </div>
         <label class="inline"><input type="checkbox" [checked]="form.controls.price.value === 0" (change)="setNoFee($any($event.target).checked)">

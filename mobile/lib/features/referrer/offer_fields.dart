@@ -79,7 +79,6 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
             Expanded(
               child: TextFormField(
                 controller: widget.price,
-                enabled: !_free,
                 keyboardType: TextInputType.number,
                 inputFormatters: digits,
                 textDirection: TextDirection.ltr,
