@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
+import '../../app/shells.dart' show WideFrame;
+import 'welcome_art.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/google_auth.dart';
 import '../../core/auth/google_web_button.dart';
@@ -68,11 +70,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         actions: const [ThemeToggleButton(), SettingsAction()],
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(24, 32, 24, 24),
+        child: WelcomeBody(
+          center: false,
           children: [
-            const Center(child: BrandMark(size: 64)),
-            const SizedBox(height: 24),
+            if (!WideFrame.isWide(context)) ...[
+              WelcomeArt(height: (MediaQuery.sizeOf(context).height * .29).clamp(100.0, 280.0)),
+              const SizedBox(height: 24),
+            ],
             Semantics(
               header: true,
               child: Text(t.t('auth.loginTitle'), textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
@@ -178,7 +182,10 @@ class _GoogleG extends StatelessWidget {
         colors: [Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853), Color(0xFF4285F4), Color(0xFFEA4335)],
         stops: [0, .25, .5, .75, 1],
       ).createShader(r),
-      child: const Text('G', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white, height: 1)),
+      child: const Text(
+        'G',
+        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white, height: 1),
+      ),
     ),
   );
 }

@@ -21,7 +21,7 @@ import { Realtime } from './core/realtime.service';
       background: var(--header-bg); backdrop-filter: saturate(160%) blur(10px); -webkit-backdrop-filter: saturate(160%) blur(10px);
       border-block-end: 1px solid var(--line);
     }
-    .bar { max-width: 1180px; margin-inline: auto; padding: .55rem 1rem; display: flex; align-items: center; gap: .75rem; min-height: 60px; }
+    .bar { max-width: 1240px; margin-inline: auto; padding: .8rem clamp(1rem, 4vw, 3rem); display: flex; align-items: center; gap: .75rem; min-height: 72px; }
     .logo { display: inline-flex; align-items: center; gap: .55rem; font-weight: 700; font-size: 1.02rem; color: var(--text); white-space: nowrap; }
     .logo:hover { text-decoration: none; }
     /* a hairline keeps the navy tile visible on the dark header */
@@ -44,7 +44,7 @@ import { Realtime } from './core/realtime.service';
     .iconbtn svg { width: 20px; height: 20px; }
     .count {
       position: absolute; top: 3px; inset-inline-end: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-      background: var(--bad); color: #fff; font-size: .68rem; font-weight: 700; display: grid; place-items: center;
+      background: #b42318; color: #fff; font-size: .68rem; font-weight: 700; display: grid; place-items: center;
       box-shadow: 0 0 0 2px var(--surface);
     }
     .account { position: relative; }
@@ -66,6 +66,15 @@ import { Realtime } from './core/realtime.service';
     }
     .menu a:hover, .menu button:hover:not(:disabled) { background: var(--surface-2); text-decoration: none; }
     .menu .danger-item { color: var(--bad); }
+    .sections { display: flex; margin-inline-start: auto; gap: 1rem; }
+    .sections + .tools { margin-inline-start: 1rem; }
+    .open { white-space: nowrap; border-radius: 999px; margin-inline-start: .6rem; padding-inline: 1.25rem; }
+    @media (max-width: 800px) {
+      .sections { display: none; }
+      .sections + .tools { margin-inline-start: auto; }
+      .bar { padding-block: .55rem; min-height: 62px; }
+      .open { font-size: .85rem; padding-inline: .95rem; margin-inline-start: .2rem; }
+    }
     .burger { display: none; }
     .drawer { display: none; }
     @keyframes pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -79,9 +88,12 @@ import { Realtime } from './core/realtime.service';
       }
       .drawer nav { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; }
       .drawer nav a { padding: .65rem .75rem; }
+      .drawer a { white-space: normal; }
     }
     @media (max-width: 480px) {
-      .logo .name { display: none; }
+      .bar { gap: .25rem; }
+      .open { padding-inline: .75rem; }
+      .burger + .logo .name { display: none; }
     }
   `],
   template: `
@@ -96,10 +108,15 @@ import { Realtime } from './core/realtime.service';
         }
         <a class="logo" routerLink="/" [attr.aria-label]="'app.name' | t"><app-logo [size]="30" /><span class="name">{{ 'app.name' | t }}</span></a>
 
-        <!-- the website is the app download page plus the admin area: only admins get links -->
         @if (admin()) {
           <nav class="main" [attr.aria-label]="'nav.menu' | t">
             <ng-container *ngTemplateOutlet="links" />
+          </nav>
+        } @else {
+          <nav class="sections" [attr.aria-label]="'nav.menu' | t">
+            <a routerLink="/" fragment="why">{{ 'dl.whyTitle' | t }}</a>
+            <a routerLink="/" fragment="steps">{{ 'landing.how' | t }}</a>
+            <a routerLink="/" fragment="download">{{ 'home.appsTitle' | t }}</a>
           </nav>
         }
 
@@ -138,6 +155,10 @@ import { Realtime } from './core/realtime.service';
                 </div>
               }
             </div>
+          } @else {
+            <a class="btn open" href="/app/">{{ 'dl.open' | t }}
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6h12v12"/></svg>
+            </a>
           }
         </div>
       </div>

@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../core/preferences.dart';
+import '../../app/shells.dart' show WideFrame;
+import '../common/brand.dart';
 import '../common/widgets.dart';
+import 'welcome_art.dart';
 
 /// Three slides, first launch only. Ends on "Sign up" / "Log in".
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -45,9 +48,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return StickyActionScaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        actions: [
-          if (!last) TextButton(onPressed: () => _finish(Paths.login), child: Text(t.t('m.onb.skip'))),
-        ],
+        title: const BrandLogo(),
+        actions: [if (!last) TextButton(onPressed: () => _finish(Paths.login), child: Text(t.t('m.onb.skip')))],
       ),
       body: Column(
         children: [
@@ -58,28 +60,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onPageChanged: (i) => setState(() => _page = i),
               itemBuilder: (_, i) {
                 final (icon, title, text) = slides[i];
-                return SingleChildScrollView(
-                  padding: const EdgeInsetsDirectional.fromSTEB(28, 24, 28, 24),
-                  child: Column(
-                    children: [
-                      CircleAvatar(
-                        radius: 64,
-                        backgroundColor: theme.colorScheme.primaryContainer,
-                        child: Icon(icon, size: 64, color: theme.colorScheme.onPrimaryContainer),
+                final artHeight = (MediaQuery.sizeOf(context).height * .32).clamp(110.0, 300.0);
+                return WelcomeBody(
+                  children: [
+                    if (i == 0 && !WideFrame.isWide(context))
+                      WelcomeArt(height: artHeight)
+                    else
+                      RoleArt(
+                        icon: icon,
+                        detail: [Icons.arrow_upward_rounded, Icons.search_rounded, Icons.verified_outlined][i],
+                        height: artHeight,
                       ),
-                      const SizedBox(height: 32),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-                        ),
+                    const SizedBox(height: 28),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 16),
-                      Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      text,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
                 );
               },
             ),
@@ -116,9 +123,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 OutlinedButton(onPressed: () => _finish(Paths.login), child: Text(t.t('nav.login'))),
               ],
             )
-          : FilledButton(
+          : FilledButton.icon(
+              icon: const Icon(Icons.arrow_forward_rounded),
+              iconAlignment: IconAlignment.end,
               onPressed: () => _pages.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
-              child: Text(t.t('common.next')),
+              label: Text(t.t('common.next')),
             ),
     );
   }

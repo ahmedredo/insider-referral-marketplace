@@ -477,7 +477,7 @@ class _Bubble extends ConsumerWidget {
         ? colors.bubblePlatform
         : colors.surface;
     final fg = m.mine && !m.deleted ? colors.brandInk : colors.text;
-    final metaColor = m.mine && !m.deleted ? colors.brandInk.withValues(alpha: .75) : colors.muted;
+    final metaColor = m.mine && !m.deleted ? colors.brandInk.withValues(alpha: .88) : colors.muted;
     final meta = theme.textTheme.labelSmall?.copyWith(color: metaColor, fontSize: 11);
     const r = Radius.circular(18), tail = Radius.circular(6);
     final radius = platform
@@ -497,9 +497,9 @@ class _Bubble extends ConsumerWidget {
           ? AlignmentDirectional.centerEnd
           : AlignmentDirectional.centerStart,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+        constraints: BoxConstraints(maxWidth: (MediaQuery.sizeOf(context).width * .82).clamp(0.0, 520.0)),
         child: Padding(
-          padding: EdgeInsetsDirectional.only(top: firstOfRun ? 6 : 1.5, bottom: lastOfRun ? 2 : 0),
+          padding: EdgeInsetsDirectional.only(top: firstOfRun ? 10 : 2, bottom: lastOfRun ? 2 : 0),
           child: Material(
             color: bg,
             elevation: m.mine || m.deleted || platform ? 0 : .5,
@@ -512,7 +512,7 @@ class _Bubble extends ConsumerWidget {
               borderRadius: radius,
               onLongPress: onLongPress,
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 6),
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -531,7 +531,7 @@ class _Bubble extends ConsumerWidget {
                       )
                     else ...[
                       if (m.body != null)
-                        Text(m.body!, textDirection: textDirOf(m.body!), style: theme.textTheme.bodyLarge?.copyWith(color: fg, height: 1.35)),
+                        Text(m.body!, textDirection: textDirOf(m.body!), style: theme.textTheme.bodyLarge?.copyWith(color: fg, height: 1.45)),
                       if (m.attachmentFileId != null)
                         Padding(
                           padding: const EdgeInsetsDirectional.only(top: 4),
@@ -555,7 +555,7 @@ class _Bubble extends ConsumerWidget {
                                 children: [
                                   Icon(Icons.insert_drive_file_outlined, size: 18, color: fg),
                                   const SizedBox(width: 6),
-                                  Text(t.t('chat.attachment'), style: theme.textTheme.labelLarge?.copyWith(color: fg)),
+                                  Flexible(child: Text(t.t('chat.attachment'), style: theme.textTheme.labelLarge?.copyWith(color: fg))),
                                 ],
                               ),
                             ),
@@ -565,8 +565,9 @@ class _Bubble extends ConsumerWidget {
                     const SizedBox(height: 3),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      widthFactor: 1,
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           if (m.editedAt != null && !m.deleted) ...[Text(t.t('chat.edited'), style: meta), const SizedBox(width: 4)],
                           Text(t.time(m.createdAt), style: meta),

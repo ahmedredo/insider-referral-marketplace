@@ -12,8 +12,11 @@ import { SkeletonComponent } from '../../shared/shared';
   standalone: true,
   imports: [RouterLink, TranslatePipe, SkeletonComponent],
   styles: [`
-    .kpis { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+    .kpis { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
     .kpi .v { font-size: 1.6rem; font-weight: 700; }
+    .kpi { display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }
+    a.kpi .v { color: var(--brand); }
+    .track { height: 8px; background: var(--surface-3); border-radius: 4px; }
     .bar { height: 8px; border-radius: 4px; background: var(--brand); }
     td.num { text-align: end; font-variant-numeric: tabular-nums; }
   `],
@@ -49,7 +52,7 @@ import { SkeletonComponent } from '../../shared/shared';
             <h3>{{ 'req.title' | t }}</h3>
             <table><tbody>
               @for (r of rows(x.requests, 'status.'); track r.label) {
-                <tr><td>{{ r.label }}</td><td style="width:40%"><div class="bar" [style.width.%]="r.pct"></div></td><td class="num">{{ r.n }}</td></tr>
+                <tr><td>{{ r.label }}</td><td style="width:40%"><div class="track"><div class="bar" [style.width.%]="r.pct"></div></div></td><td class="num">{{ r.n }}</td></tr>
               }
             </tbody></table>
           </section>

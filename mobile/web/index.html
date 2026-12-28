@@ -7,7 +7,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="ProLink: ask people who work at a company to refer you, or refer job seekers to your company.">
-  <meta name="theme-color" content="#0F766E">
+  <meta name="theme-color" content="#006C62">
 
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,10 +18,11 @@
   <title>ProLink</title>
   <link rel="manifest" href="manifest.json">
   <style>
-    html, body { margin: 0; height: 100%; background: #F4F6F9; }
-    @media (prefers-color-scheme: dark) { html, body { background: #0B1220; } }
+    html, body { margin: 0; height: 100%; background: #F5F8F8; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0C1524; } }
     #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
     #loading img { width: 72px; height: 72px; border-radius: 16px; animation: pulse 1.2s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { #loading img { animation: none; } }
     @keyframes pulse { 50% { opacity: .55; transform: scale(.96); } }
   </style>
 </head>

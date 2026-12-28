@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { AdminIconComponent } from './admin-icon.component';
 import { Api } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
@@ -14,10 +15,10 @@ import { GoogleButtonComponent } from '../auth/google-sign-in';
 @Component({
   selector: 'app-admin-door',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslatePipe, GoogleButtonComponent],
+  imports: [AdminIconComponent, ReactiveFormsModule, TranslatePipe, GoogleButtonComponent],
   styles: [`
     :host { display: grid; place-items: center; min-height: calc(100vh - 140px); padding: 1.5rem; }
-    .door { width: min(420px, 100%); display: flex; flex-direction: column; gap: 1.1rem; padding: 2rem 1.75rem; }
+    .door { width: min(440px, 100%); min-width: 0; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 1.1rem; padding: clamp(1.2rem, 4vw, 2.3rem); }
     .badge-lock { width: 3rem; height: 3rem; border-radius: 14px; display: grid; place-items: center; font-size: 1.4rem;
       background: var(--brand-soft); color: var(--brand-soft-ink); }
     h1 { margin: 0; font-size: 1.45rem; }
@@ -27,7 +28,7 @@ import { GoogleButtonComponent } from '../auth/google-sign-in';
   template: `
     @if (open()) {
       <section class="card door">
-        <div class="badge-lock" aria-hidden="true">🔐</div>
+        <div class="badge-lock" aria-hidden="true"><app-admin-icon name="shield" /></div>
         <div>
           <h1>{{ 'door.title' | t }}</h1>
           <p class="muted small" style="margin:.3rem 0 0">{{ 'door.text' | t }}</p>

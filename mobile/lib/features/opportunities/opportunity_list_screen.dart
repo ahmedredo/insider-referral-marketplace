@@ -13,6 +13,7 @@ import '../common/sheets.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
+import '../common/company_badge.dart';
 import 'job_search_bar.dart';
 import 'opportunity_badges.dart';
 import 'opportunity_providers.dart';
@@ -29,6 +30,7 @@ class OpportunityListScreen extends ConsumerStatefulWidget {
 
 class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
   final _scroll = ScrollController();
+  final _filters = ScrollController();
   late final _search = TextEditingController(text: ref.read(opportunityFilterProvider).q);
   Timer? _debounce;
 
@@ -44,6 +46,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
   void dispose() {
     _debounce?.cancel();
     _scroll.dispose();
+    _filters.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -144,7 +147,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
             child: JobSearchBar(
               controller: _search,
               onChanged: _onSearch,
@@ -161,67 +164,84 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
           ),
           SizedBox(
             // grows with the phone's font size, so the chips never get cut
-            height: 52 + 14 * (MediaQuery.textScalerOf(context).scale(14) / 14 - 1).clamp(0, 2),
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 8),
-              children: [
-                if (!f.isEmpty || _search.text.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ActionChip(
-                      avatar: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: Text(t.t('m.opp.reset')),
-                      tooltip: t.t('m.opp.clearFilters'),
-                      onPressed: _reset,
+            height: 56 + 14 * (MediaQuery.textScalerOf(context).scale(14) / 14 - 1).clamp(0, 2),
+            child: Scrollbar(
+              controller: _filters,
+              thumbVisibility: cols > 1,
+              thickness: 4,
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: ListView(
+                  controller: _filters,
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 7),
+                  children: [
+                    if (!f.isEmpty || _search.text.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: ActionChip(
+                          avatar: const Icon(Icons.restart_alt_rounded, size: 18),
+                          label: Text(t.t('m.opp.reset')),
+                          tooltip: t.t('m.opp.clearFilters'),
+                          onPressed: _reset,
+                        ),
+                      ),
+                    if (f.skill != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: InputChip(
+                          label: Text(t.t('tx.skillFilter', {'skill': f.skill})),
+                          selected: true,
+                          showCheckmark: false,
+                          onDeleted: () => _set(f.copyWith(skill: () => null)),
+                        ),
+                      ),
+                    _FilterChip(
+                      label: professionLabel(tx, f.profession, t) ?? t.t('tx.anyProfession'),
+                      active: !f.profession.isAny,
+                      onTap: () => _pickProfession(t),
                     ),
-                  ),
-                if (f.skill != null)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: InputChip(
-                      label: Text(t.t('tx.skillFilter', {'skill': f.skill})),
-                      selected: true,
-                      showCheckmark: false,
-                      onDeleted: () => _set(f.copyWith(skill: () => null)),
+                    _FilterChip(
+                      label: f.industry == null ? t.t('tx.anyIndustry') : (tx?.industryName(f.industry) ?? f.industry!),
+                      active: f.industry != null,
+                      onTap: () => _pickIndustry(t),
                     ),
-                  ),
-                _FilterChip(
-                  label: professionLabel(tx, f.profession, t) ?? t.t('tx.anyProfession'),
-                  active: !f.profession.isAny,
-                  onTap: () => _pickProfession(t),
+                    _FilterChip(
+                      label: f.seniority == null ? t.t('opp.allSeniority') : t.t('seniority.${f.seniority}'),
+                      active: f.seniority != null,
+                      onTap: () => _pickLevel(t),
+                    ),
+                    _FilterChip(
+                      label: f.company?.name ?? t.t('candidate.anyCompany'),
+                      active: f.company != null,
+                      onTap: () => _pickCompany(t),
+                    ),
+                    _FilterChip(
+                      label: f.workMode == null ? t.t('tx.anyWorkMode') : t.t('workMode.${f.workMode!.wire}'),
+                      active: f.workMode != null,
+                      onTap: () => _pickWorkMode(t),
+                    ),
+                    _FilterChip(
+                      label: f.employmentType == null ? t.t('tx.anyEmployment') : t.t('employment.${f.employmentType!.wire}'),
+                      active: f.employmentType != null,
+                      onTap: () => _pickEmployment(t),
+                    ),
+                    _FilterChip(
+                      label: f.location.isEmpty ? t.t('opp.location') : t.city(f.location),
+                      active: f.location.isNotEmpty,
+                      onTap: () => _pickLocation(t),
+                    ),
+                  ],
                 ),
-                _FilterChip(
-                  label: f.industry == null ? t.t('tx.anyIndustry') : (tx?.industryName(f.industry) ?? f.industry!),
-                  active: f.industry != null,
-                  onTap: () => _pickIndustry(t),
-                ),
-                _FilterChip(
-                  label: f.seniority == null ? t.t('opp.allSeniority') : t.t('seniority.${f.seniority}'),
-                  active: f.seniority != null,
-                  onTap: () => _pickLevel(t),
-                ),
-                _FilterChip(label: f.company?.name ?? t.t('candidate.anyCompany'), active: f.company != null, onTap: () => _pickCompany(t)),
-                _FilterChip(
-                  label: f.workMode == null ? t.t('tx.anyWorkMode') : t.t('workMode.${f.workMode!.wire}'),
-                  active: f.workMode != null,
-                  onTap: () => _pickWorkMode(t),
-                ),
-                _FilterChip(
-                  label: f.employmentType == null ? t.t('tx.anyEmployment') : t.t('employment.${f.employmentType!.wire}'),
-                  active: f.employmentType != null,
-                  onTap: () => _pickEmployment(t),
-                ),
-                _FilterChip(
-                  label: f.location.isEmpty ? t.t('opp.location') : t.city(f.location),
-                  active: f.location.isNotEmpty,
-                  onTap: () => _pickLocation(t),
-                ),
-              ],
+              ),
             ),
           ),
           // "For you": the person's own categories, unless they picked a profession above
-          if (f.profession.isAny) _ForYouStrip(forYou: f.forYou, onChanged: (v) => _set(f.copyWith(forYou: v))),
+          if (f.profession.isAny)
+            _ForYouStrip(
+              forYou: f.forYou,
+              onChanged: (v) => _set(f.copyWith(forYou: v)),
+            ),
           if (f.skill != null) _SkillHint(f.skill!, onPick: (s) => _set(f.copyWith(skill: () => s))),
           Expanded(
             child: feed.when(
@@ -293,8 +313,8 @@ class _FilterChip extends StatelessWidget {
         button: true,
         selected: active,
         child: Material(
-          color: active ? c.brandSoft : c.surface2,
-          shape: StadiumBorder(side: BorderSide(color: active ? c.brand.withValues(alpha: .5) : c.line)),
+          color: active ? c.brandSoft : c.surface,
+          shape: StadiumBorder(side: BorderSide(color: active ? c.brand.withValues(alpha: .7) : c.lineStrong)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -336,16 +356,31 @@ class OpportunityCard extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsetsDirectional.all(16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(o.companyName, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 4),
-              Text(
-                o.title,
-                textDirection: textDirOf(o.title),
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              Row(
+                children: [
+                  CompanyBadge(o.companyName),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          o.title,
+                          textDirection: textDirOf(o.title),
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(o.companyName, style: theme.textTheme.bodyMedium?.copyWith(color: context.colors.muted)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right_rounded, color: context.colors.muted, size: 20),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -358,18 +393,33 @@ class OpportunityCard extends ConsumerWidget {
                       children: [
                         Icon(Icons.place_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 2),
-                        Text(t.city(o.location!), style: theme.textTheme.bodySmall),
+                        Flexible(child: Text(t.city(o.location!), style: theme.textTheme.bodySmall)),
                       ],
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                t.dots([
-                  o.openOffers == 1 ? t.t('opp.referrersOne') : t.t('opp.referrers', {'n': t.number(o.openOffers)}),
-                  t.date(o.createdAt, withTime: false),
-                ]),
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              const Divider(height: 24),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.people_outline_rounded, size: 18, color: context.colors.brand),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          o.openOffers == 1 ? t.t('opp.referrersOne') : t.t('opp.referrers', {'n': t.number(o.openOffers)}),
+                          style: theme.textTheme.bodySmall?.copyWith(color: context.colors.brand, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(t.date(o.createdAt, withTime: false), style: theme.textTheme.bodySmall),
+                ],
               ),
             ],
           ),
@@ -460,23 +510,29 @@ class _ForYouStrip extends ConsumerWidget {
       child: Semantics(
         button: true,
         selected: on,
-        child: GestureDetector(
-          onTap: on ? null : onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsetsDirectional.symmetric(vertical: 8),
-            decoration: BoxDecoration(color: on ? c.brand : Colors.transparent, borderRadius: BorderRadius.circular(999)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 16, color: on ? c.brandInk : c.muted),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: theme.textTheme.labelLarge?.copyWith(color: on ? c.brandInk : c.muted, fontWeight: FontWeight.w700),
-                ),
-              ],
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: on ? null : onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsetsDirectional.symmetric(vertical: 8),
+              decoration: BoxDecoration(color: on ? c.brand : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 16, color: on ? c.brandInk : c.muted),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.labelLarge?.copyWith(color: on ? c.brandInk : c.muted, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

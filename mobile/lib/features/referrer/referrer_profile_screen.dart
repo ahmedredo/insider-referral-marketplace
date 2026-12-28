@@ -124,9 +124,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               payoutMode: _payout == widget.p.payoutMode ? null : _payout,
               // a cleared number is sent as '' so the server can say direct payout needs one
               instapayNumber: _instapay.text.trim() == (widget.p.instapayNumber ?? '') ? null : _instapay.text.trim(),
-              instapayName: _cleanInstapayName.isEmpty || _cleanInstapayName == (widget.p.instapayName ?? '')
-                  ? null
-                  : _cleanInstapayName,
+              instapayName: _cleanInstapayName.isEmpty || _cleanInstapayName == (widget.p.instapayName ?? '') ? null : _cleanInstapayName,
             ),
           );
       hapticSuccess();
@@ -159,36 +157,38 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           padding: const EdgeInsetsDirectional.all(16),
           children: [
             // who you are first: photo (tap to change), name, company check; then which side of the app you're on
-            Row(
-              children: [
-                _PhotoButton(
-                  fileId: p.photoFileId,
-                  busy: _photoBusy,
-                  onTap: _upload,
-                  fallback: Text(_name.text.trim().isEmpty ? '?' : _name.text.trim().characters.first),
-                  tooltip: t.t('ref.realPhoto'),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t.dots([p.roleTitle, p.companyName]),
-                        style: theme.textTheme.titleSmall,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    _PhotoButton(
+                      fileId: p.photoFileId,
+                      busy: _photoBusy,
+                      onTap: _upload,
+                      fallback: Text(_name.text.trim().isEmpty ? '?' : _name.text.trim().characters.first),
+                      tooltip: t.t('ref.realPhoto'),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t.dots([p.roleTitle, p.companyName]), style: theme.textTheme.titleMedium),
+                          const SizedBox(height: 6),
+                          p.verified
+                              ? ToneChip('✓ ${t.t('opp.verified')}', Tone.good)
+                              : ActionChip(
+                                  avatar: Icon(Icons.verified_user_outlined, size: 18, color: c.warn),
+                                  label: Text(t.t('ref.verifyNow')),
+                                  onPressed: () => context.push(Paths.referrerVerification),
+                                ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
-                      p.verified
-                          ? ToneChip('✓ ${t.t('opp.verified')}', Tone.good)
-                          : ActionChip(
-                              avatar: Icon(Icons.verified_user_outlined, size: 18, color: c.warn),
-                              label: Text(t.t('ref.verifyNow')),
-                              onPressed: () => context.push(Paths.referrerVerification),
-                            ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
             if (banner != null) ...[const SizedBox(height: 12), NoticeBanner(banner)],
             const SizedBox(height: 16),
@@ -303,7 +303,9 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   ListTile(
                     leading: Icon(Icons.visibility_outlined, color: c.brand),
                     title: Text(t.t('ref.displayMode')),
-                    subtitle: Text(p.displayMode == DisplayMode.anonymous ? t.dots([t.t('m.privacy.anonymous'), p.nickname]) : t.t('m.privacy.public')),
+                    subtitle: Text(
+                      p.displayMode == DisplayMode.anonymous ? t.dots([t.t('m.privacy.anonymous'), p.nickname]) : t.t('m.privacy.public'),
+                    ),
                     trailing: Icon(Icons.chevron_right_rounded, color: c.faint),
                     onTap: () => context.push(Paths.privacy),
                   ),
@@ -367,7 +369,11 @@ class _PhotoButton extends StatelessWidget {
               bottom: -2,
               child: Container(
                 padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle, border: Border.all(color: c.bg, width: 2)),
+                decoration: BoxDecoration(
+                  color: c.brand,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.bg, width: 2),
+                ),
                 child: busy
                     ? SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2, color: c.brandInk))
                     : Icon(Icons.photo_camera_rounded, size: 14, color: c.brandInk),
@@ -394,18 +400,26 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: Container(
         padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 8, 12),
-        decoration: BoxDecoration(color: c.surface2, borderRadius: AppRadius.md, border: Border.all(color: c.line)),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: AppRadius.md,
+          border: Border.all(color: c.line),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(icon, size: 18, color: c.brand),
             const SizedBox(height: 6),
             Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+            ),
           ],
         ),
       ),
     );
   }
 }
-

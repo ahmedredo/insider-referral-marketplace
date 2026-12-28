@@ -49,20 +49,20 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get mutedSoft => surface2;
 
   static const light = AppColors(
-    bg: Color(0xFFF4F6F9),
+    bg: Color(0xFFF5F8F8),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFF0F2F6),
-    surface3: Color(0xFFE7EAF0),
-    text: Color(0xFF111827),
-    muted: Color(0xFF5B6475),
-    faint: Color(0xFF8A93A3),
-    line: Color(0xFFE3E7EE),
-    lineStrong: Color(0xFFCFD5DF),
-    brand: Color(0xFF0F766E),
-    brandHover: Color(0xFF0B5F58),
+    surface2: Color(0xFFEDF3F3),
+    surface3: Color(0xFFE1E9EB),
+    text: Color(0xFF102035),
+    muted: Color(0xFF506175),
+    faint: Color(0xFF637387),
+    line: Color(0xFFDCE5E8),
+    lineStrong: Color(0xFFB5C4CB),
+    brand: Color(0xFF006C62),
+    brandHover: Color(0xFF00574F),
     brandInk: Color(0xFFFFFFFF),
-    brandSoft: Color(0xFFE3F3F0),
-    brandSoftInk: Color(0xFF0B5F58),
+    brandSoft: Color(0xFFD7F5ED),
+    brandSoftInk: Color(0xFF00574F),
     good: Color(0xFF15803D),
     goodSoft: Color(0xFFE3F5EA),
     bad: Color(0xFFB42318),
@@ -72,26 +72,26 @@ class AppColors extends ThemeExtension<AppColors> {
     warn: Color(0xFF9A5B00),
     warnSoft: Color(0xFFFFF3DC),
     star: Color(0xFFF5A524),
-    bubble: Color(0xFFEEF1F5),
-    bubbleMine: Color(0xFFDCEFEB),
+    bubble: Color(0xFFEDF3F6),
+    bubbleMine: Color(0xFFCFF4EB),
     bubblePlatform: Color(0xFFFFF3DC),
   );
 
   static const dark = AppColors(
-    bg: Color(0xFF0B1220),
-    surface: Color(0xFF111A2B),
-    surface2: Color(0xFF172236),
-    surface3: Color(0xFF1F2C44),
-    text: Color(0xFFE7EBF2),
-    muted: Color(0xFFA1ABBD),
-    faint: Color(0xFF7D889C),
-    line: Color(0xFF24314A),
-    lineStrong: Color(0xFF33425F),
-    brand: Color(0xFF2CC5B2),
-    brandHover: Color(0xFF4FD6C5),
-    brandInk: Color(0xFF04201C),
-    brandSoft: Color(0x242CC5B2), // rgba(44,197,178,.14)
-    brandSoftInk: Color(0xFF6FE0D1),
+    bg: Color(0xFF0C1524),
+    surface: Color(0xFF141F31),
+    surface2: Color(0xFF1D2C41),
+    surface3: Color(0xFF293952),
+    text: Color(0xFFF5F8FC),
+    muted: Color(0xFFB4C3D4),
+    faint: Color(0xFF97A9C0),
+    line: Color(0xFF29394F),
+    lineStrong: Color(0xFF475B74),
+    brand: Color(0xFF50E1C5),
+    brandHover: Color(0xFF80ECD6),
+    brandInk: Color(0xFF052724),
+    brandSoft: Color(0x2150E1C5),
+    brandSoftInk: Color(0xFF73EDD5),
     good: Color(0xFF4ADE80),
     goodSoft: Color(0x214ADE80), // .13
     bad: Color(0xFFF87171),
@@ -101,8 +101,8 @@ class AppColors extends ThemeExtension<AppColors> {
     warn: Color(0xFFFBBF24),
     warnSoft: Color(0x21FBBF24), // .13
     star: Color(0xFFFBBF24),
-    bubble: Color(0xFF1B2740),
-    bubbleMine: Color(0xFF133A39),
+    bubble: Color(0xFF22334B),
+    bubbleMine: Color(0xFF144641),
     bubblePlatform: Color(0xFF3A2F12),
   );
 
@@ -125,12 +125,12 @@ class AppColors extends ThemeExtension<AppColors> {
   );
 
   static final referDark = dark.copyWith(
-    brand: const Color(0xFF8B85FF),
-    brandHover: const Color(0xFFA5A0FF),
+    brand: const Color(0xFFADA6FF),
+    brandHover: const Color(0xFFC9C3FF),
     brandInk: const Color(0xFF120F3A),
-    brandSoft: const Color(0x248B85FF), // .14
-    brandSoftInk: const Color(0xFFB9B5FF),
-    bubbleMine: const Color(0xFF27244A),
+    brandSoft: const Color(0x24ADA6FF), // .14
+    brandSoftInk: const Color(0xFFCECAFF),
+    bubbleMine: const Color(0xFF363363),
   );
 
   @override
@@ -204,11 +204,11 @@ extension AppColorsX on BuildContext {
   AppColors get colors => Theme.of(this).extension<AppColors>()!;
 }
 
-/// Shapes from the web: --radius-sm 8 (inputs, buttons), --radius 12 (cards), --radius-lg 16 (dialogs, sheets).
+/// Shared radii for controls, cards, and modal surfaces.
 abstract final class AppRadius {
-  static const sm = BorderRadius.all(Radius.circular(8));
-  static const md = BorderRadius.all(Radius.circular(12));
-  static const lg = BorderRadius.all(Radius.circular(16));
+  static const sm = BorderRadius.all(Radius.circular(12));
+  static const md = BorderRadius.all(Radius.circular(18));
+  static const lg = BorderRadius.all(Radius.circular(24));
 }
 
 /// Arabic letters join, so any letter spacing breaks words apart; it is zero in every style.
@@ -283,11 +283,10 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
   // the website uses Inter's normal spacing; Material's defaults space body and label text out
   final inter = fonts ? GoogleFonts.interTextTheme(plain) : plain;
   TextStyle? tight(TextStyle? s) => s?.copyWith(letterSpacing: 0);
-  // web: h1 1.65rem/700, h2 1.25rem/650, h3 1.05rem/650, body 15px, labels .88rem/600, line-height 1.55
   final sized = inter.copyWith(
-    headlineSmall: inter.headlineSmall?.copyWith(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.2, height: 1.25),
-    titleLarge: inter.titleLarge?.copyWith(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -.15, height: 1.25),
-    titleMedium: tight(inter.titleMedium)?.copyWith(fontSize: 16.5, fontWeight: FontWeight.w600, height: 1.3),
+    headlineSmall: inter.headlineSmall?.copyWith(fontSize: 27, fontWeight: FontWeight.w700, letterSpacing: -.7, height: 1.25),
+    titleLarge: inter.titleLarge?.copyWith(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -.4, height: 1.25),
+    titleMedium: tight(inter.titleMedium)?.copyWith(fontSize: 17, fontWeight: FontWeight.w600, height: 1.3),
     titleSmall: tight(inter.titleSmall)?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
     bodyLarge: tight(inter.bodyLarge)?.copyWith(fontSize: 15.5, height: 1.55),
     bodyMedium: tight(inter.bodyMedium)?.copyWith(fontSize: 14.5, height: 1.55),
@@ -319,7 +318,7 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700, color: c.text),
+      titleTextStyle: text.titleMedium?.copyWith(fontSize: 19, fontWeight: FontWeight.w700, color: c.text),
       iconTheme: IconThemeData(color: c.muted),
       actionsIconTheme: IconThemeData(color: c.muted),
       shape: Border(bottom: BorderSide(color: c.line)),
@@ -356,8 +355,8 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
       style: FilledButton.styleFrom(
         backgroundColor: c.brand,
         foregroundColor: c.brandInk,
-        disabledBackgroundColor: c.brand.withValues(alpha: .5),
-        disabledForegroundColor: c.brandInk.withValues(alpha: .8),
+        disabledBackgroundColor: c.surface3,
+        disabledForegroundColor: c.muted,
         minimumSize: buttonSize,
         padding: buttonPadding,
         textStyle: text.labelLarge,
@@ -410,7 +409,7 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
       labelStyle: text.labelLarge?.copyWith(fontSize: 13.5, color: c.text),
       secondaryLabelStyle: text.labelLarge?.copyWith(fontSize: 13.5, color: c.brandSoftInk),
       checkmarkColor: c.brandSoftInk,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
+      shape: const StadiumBorder(),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.brand : null),
@@ -470,12 +469,12 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
       backgroundColor: c.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      height: 68,
-      indicatorColor: c.brandSoft,
-      indicatorShape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
+      height: 72,
+      indicatorColor: c.brand,
+      indicatorShape: const StadiumBorder(),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.brandSoftInk : c.muted, size: 22),
+        (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.brandInk : c.muted, size: 23),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => text.labelMedium?.copyWith(color: s.contains(WidgetState.selected) ? c.brandSoftInk : c.muted, fontWeight: FontWeight.w600),
@@ -488,7 +487,7 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
       dividerColor: c.line,
       labelStyle: text.labelLarge,
     ),
-    badgeTheme: BadgeThemeData(backgroundColor: c.bad, textColor: Colors.white),
+    badgeTheme: BadgeThemeData(backgroundColor: c.bad, textColor: dark ? c.bg : Colors.white),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(color: c.text, borderRadius: AppRadius.sm),
       textStyle: TextStyle(color: c.bg),

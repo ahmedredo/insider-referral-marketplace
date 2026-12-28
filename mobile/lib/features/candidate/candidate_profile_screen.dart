@@ -184,7 +184,7 @@ class _NameCardState extends ConsumerState<_NameCard> {
             const SizedBox(height: 16),
             TextField(
               controller: _name,
-              decoration: InputDecoration(labelText: t.t('auth.fullName'), helperText: t.t('cand.realNameHint')),
+              decoration: InputDecoration(labelText: t.t('auth.fullName'), helperText: t.t('cand.realNameHint'), helperMaxLines: 4),
             ),
             if (changed) ...[
               const SizedBox(height: 8),
@@ -197,7 +197,7 @@ class _NameCardState extends ConsumerState<_NameCard> {
               ),
             ],
             if (me != null) ...[
-              const SizedBox(height: 12),
+              const Divider(height: 24),
               Row(
                 children: [
                   Expanded(child: Ltr(me.email ?? '@${me.username}', style: Theme.of(context).textTheme.bodySmall)),

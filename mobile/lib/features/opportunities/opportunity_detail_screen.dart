@@ -13,6 +13,7 @@ import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../chat/job_chats.dart';
 import '../common/widgets.dart';
+import '../common/company_badge.dart';
 import '../referrer/join_card.dart';
 import '../referrer/referrer_providers.dart';
 import 'follow_company.dart';
@@ -128,8 +129,12 @@ class _JobCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(o.companyName, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 4),
+            Row(children: [
+              CompanyBadge(o.companyName),
+              const SizedBox(width: 12),
+              Expanded(child: Text(o.companyName, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
+            ]),
+            const SizedBox(height: 14),
             Semantics(
               header: true,
               child: Text(
@@ -201,8 +206,8 @@ class _JobCard extends ConsumerWidget {
               ),
             ],
             if ((o.description ?? '').isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(t.t('opp.description'), style: theme.textTheme.titleSmall),
+              const Divider(height: 30),
+              Text(t.t('opp.description'), style: theme.textTheme.titleMedium),
               const SizedBox(height: 4),
               Text(o.description!, textDirection: textDirOf(o.description!)),
             ],
@@ -275,17 +280,16 @@ class ReferrerOfferCard extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (r.verifiedProfile) ToneChip('✓ ${t.t('opp.verified')}', Tone.good),
-              ],
-            ),
+            if (r.verifiedProfile) ...[
+              const SizedBox(height: 10),
+              ToneChip('✓ ${t.t('opp.verified')}', Tone.good),
+            ],
             const SizedBox(height: 8),
-            Text(t.t('opp.track', {'referred': t.number(stats.referralsSent), 'interviews': t.number(stats.reachedInterview)})),
+            Row(children: [
+              Icon(Icons.insights_rounded, size: 18, color: context.colors.muted),
+              const SizedBox(width: 8),
+              Expanded(child: Text(t.t('opp.track', {'referred': t.number(stats.referralsSent), 'interviews': t.number(stats.reachedInterview)}))),
+            ]),
             if (stats.avgResponseMinutes != null) ...[
               const SizedBox(height: 8),
               Text(t.t('opp.responseTime', {'t': responseTime(stats.avgResponseMinutes!, t)}), style: theme.textTheme.bodySmall),

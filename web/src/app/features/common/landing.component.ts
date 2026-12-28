@@ -16,139 +16,83 @@ type Store = 'play' | 'apple';
   selector: 'app-landing',
   standalone: true,
   imports: [TranslatePipe, NgTemplateOutlet, LogoComponent, RouterLink],
-  styles: [`
-    :host { display: block; }
-    .wrap { max-width: 1120px; margin-inline: auto; padding: 1.25rem 1rem 0; }
-
-    .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 2.5rem; align-items: center;
-      padding: 3.2rem 2.4rem; border-radius: 28px; border: 1px solid var(--line); overflow: hidden;
-      background: radial-gradient(900px 380px at 100% -20%, var(--brand-soft), transparent 70%),
-                  radial-gradient(700px 320px at -10% 120%, var(--info-soft), transparent 70%), var(--surface); }
-    .app-id { display: flex; align-items: center; gap: .8rem; }
-    .app-id app-logo { border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 10px 24px -10px var(--brand); }
-    .app-id strong { display: block; font-size: 1.05rem; }
-    .app-id div span { color: var(--muted); font-size: .85rem; }
-    .hero h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.08; letter-spacing: -.03em; margin: 1.3rem 0 .9rem; }
-    .hero .lead { font-size: 1.12rem; color: var(--muted); margin: 0 0 1.8rem; max-width: 540px; }
-    .free { margin-top: .9rem; color: var(--muted); font-size: .85rem; }
-
-    .stores { display: flex; flex-wrap: wrap; gap: .7rem; }
-    .store { display: inline-flex; align-items: center; gap: .7rem; padding: .6rem 1.15rem .6rem .9rem; min-width: 190px; border-radius: 14px;
-      background: #111; color: #fff; border: 1px solid #333; text-decoration: none; transition: transform .12s, box-shadow .12s; }
-    .store:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 0 10px 24px rgb(0 0 0 / .22); }
-    .store svg { width: 30px; height: 30px; flex: none; }
-    .store small { display: block; font-size: .68rem; opacity: .8; line-height: 1.1; }
-    .store strong { display: block; font-size: 1.15rem; line-height: 1.15; letter-spacing: -.01em; }
-
-    .phone { justify-self: center; width: 270px; aspect-ratio: 9 / 18.5; border-radius: 38px; padding: 12px; background: #0f172a;
-      box-shadow: 0 30px 60px -20px rgb(15 23 42 / .45); transform: rotate(3deg); }
-    .screen { height: 100%; border-radius: 28px; background: var(--bg); padding: 1.1rem .8rem; display: flex; flex-direction: column; gap: .6rem; overflow: hidden; }
-    .notch { width: 72px; height: 6px; border-radius: 99px; background: var(--line); align-self: center; margin-bottom: .3rem; }
-    .mini { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .7rem .75rem; font-size: .78rem; display: flex; flex-direction: column; gap: .3rem; }
-    .mini b { font-size: .86rem; }
-    .pill { align-self: flex-start; font-size: .68rem; font-weight: 700; padding: .12rem .5rem; border-radius: 99px; }
-    .pill.good { background: var(--good-soft); color: var(--good); }
-    .pill.info { background: var(--info-soft); color: var(--info); }
-    .bubble { align-self: flex-start; max-width: 85%; background: var(--surface-2); border-radius: 14px 14px 14px 4px; padding: .5rem .65rem; font-size: .76rem; }
-    .bubble.me { align-self: flex-end; background: var(--brand); color: var(--brand-ink); border-radius: 14px 14px 4px 14px; }
-
-    section.block { margin-top: 3.2rem; }
-    .block > h2 { font-size: clamp(1.35rem, 2.6vw, 1.8rem); letter-spacing: -.02em; margin: 0 0 1.4rem; text-align: center; }
-    .why { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
-    .why .card { display: flex; flex-direction: column; gap: .45rem; padding: 1.4rem; }
-    .why .ic { font-size: 1.7rem; }
-    .why p { margin: 0; color: var(--muted); font-size: .93rem; }
-
-    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; list-style: none; padding: 0; margin: 0; counter-reset: s; }
-    .steps li { counter-increment: s; display: flex; gap: .9rem; align-items: flex-start; padding: 1.3rem; }
-    .steps li::before { content: counter(s); flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center;
-      font-weight: 800; background: var(--brand); color: var(--brand-ink); }
-    .steps strong { display: block; margin-bottom: .2rem; }
-    .steps span { color: var(--muted); font-size: .92rem; }
-
-    .cta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem; align-items: center; padding: 2.2rem 2.4rem; border-radius: 28px;
-      background: linear-gradient(135deg, var(--brand), var(--brand-hover)); color: var(--brand-ink); }
-    .cta h2 { margin: 0 0 .35rem; font-size: clamp(1.35rem, 2.6vw, 1.8rem); color: inherit; text-align: start; }
-    .cta p { margin: 0; opacity: .9; }
-
-    .linkedin { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; padding: 1.3rem 1.6rem; }
-    .linkedin .who { display: flex; gap: .9rem; align-items: center; }
-    .in { width: 3rem; height: 3rem; border-radius: 10px; background: #0a66c2; color: #fff; font-weight: 800; font-size: 1.35rem;
-      display: grid; place-items: center; font-family: Arial, sans-serif; flex: none; }
-    .btn.li { background: #0a66c2; border-color: #0a66c2; color: #fff; }
-
-    footer { margin-top: 3.2rem; border-top: 1px solid var(--line); }
-    footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; justify-content: space-between; padding-block: 1.5rem 2rem; }
-    footer nav { display: flex; flex-wrap: wrap; gap: 1.2rem; }
-    footer a { color: var(--muted); font-size: .9rem; }
-
-    @media (max-width: 860px) {
-      .hero { grid-template-columns: 1fr; padding: 2.2rem 1.3rem; }
-      .phone { display: none; }
-      .cta { grid-template-columns: 1fr; padding: 1.7rem 1.3rem; }
-      .store { flex: 1 1 190px; justify-content: center; }
-    }
-  `],
+  styleUrl: './landing.component.scss',
   template: `
-    <div class="wrap">
-      <section class="hero">
-        <div>
-          <div class="app-id">
-            <app-logo [size]="56" />
-            <div><strong>{{ 'app.name' | t }}</strong><span>{{ 'app.sloganSub' | t }}</span></div>
-          </div>
-          <h1>{{ 'dl.title' | t }}</h1>
+    <main>
+      <section class="wrap hero">
+        <div class="intro">
+          <h1>{{ 'dl.title' | t }}<br>
+            <span>{{ 'dl.accent' | t }}
+              <svg viewBox="0 0 240 20" preserveAspectRatio="none" aria-hidden="true">
+                <path fill="currentColor" d="M1 15Q89 -5 231 6L239 10Q93 6 5 20Z"/>
+              </svg>
+            </span>
+          </h1>
           <p class="lead">{{ 'dl.lead' | t }}</p>
           <ng-container *ngTemplateOutlet="stores" />
           <p class="free">{{ 'dl.free' | t }}</p>
         </div>
-        <div class="phone" aria-hidden="true">
-          <div class="screen">
-            <span class="notch"></span>
-            <div class="mini"><span class="pill good">{{ 'status.REFERRED' | t }} ✓</span><b>{{ 'home.demo.job' | t }}</b><span class="muted">{{ 'home.demo.company' | t }}</span></div>
-            <div class="bubble">{{ 'home.demo.msg1' | t }}</div>
-            <div class="bubble me">{{ 'home.demo.msg2' | t }}</div>
-            <div class="mini"><span class="pill info">{{ 'status.UNDER_REVIEW' | t }}</span><b>{{ 'home.demo.job2' | t }}</b><span class="muted">{{ 'home.demo.company2' | t }}</span></div>
+        <img src="next-step.webp" width="1402" height="1122" fetchpriority="high" alt="">
+      </section>
+
+      <section id="why">
+        <div class="wrap">
+          <h2>{{ 'dl.whyTitle' | t }}</h2>
+          <div class="benefits">
+            @for (item of benefits; track item.name) {
+              <div>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="item.icon"/></svg>
+                <h3>{{ item.name | t }}</h3>
+                <p>{{ item.detail | t }}</p>
+              </div>
+            }
           </div>
         </div>
       </section>
 
-      <section class="block">
-        <h2>{{ 'dl.whyTitle' | t }}</h2>
-        <div class="why">
-          <div class="card"><span class="ic" aria-hidden="true">🛡️</span><strong>{{ 'landing.trust1' | t }}</strong><p>{{ 'home.trust1' | t }}</p></div>
-          <div class="card"><span class="ic" aria-hidden="true">💸</span><strong>{{ 'landing.trust2' | t }}</strong><p>{{ 'home.trust2' | t }}</p></div>
-          <div class="card"><span class="ic" aria-hidden="true">💬</span><strong>{{ 'dl.why3' | t }}</strong><p>{{ 'dl.why3Text' | t }}</p></div>
-        </div>
-      </section>
-
-      <section class="block">
-        <h2>{{ 'dl.stepsTitle' | t }}</h2>
-        <ol class="steps">
-          <li class="card"><div><strong>{{ 'dl.step1' | t }}</strong><span>{{ 'dl.step1Text' | t }}</span></div></li>
-          <li class="card"><div><strong>{{ 'dl.step2' | t }}</strong><span>{{ 'dl.step2Text' | t }}</span></div></li>
-          <li class="card"><div><strong>{{ 'dl.step3' | t }}</strong><span>{{ 'dl.step3Text' | t }}</span></div></li>
-        </ol>
-      </section>
-
-      <section class="block cta">
+      <section id="steps" class="wrap">
         <div>
-          <h2>{{ 'home.appsTitle' | t }}</h2>
-          <p>{{ 'dl.ctaText' | t }}</p>
+          <h2>{{ 'dl.stepsTitle' | t }}</h2>
+          <ol>
+            @for (n of [1, 2, 3]; track n) {
+              <li><h3>{{ 'dl.step' + n | t }}</h3><p>{{ 'dl.step' + n + 'Text' | t }}</p></li>
+            }
+          </ol>
         </div>
-        <ng-container *ngTemplateOutlet="stores" />
+        <div class="demo" aria-hidden="true">
+          <div class="sample card">
+            <div class="row"><app-logo [size]="30" /><strong>{{ 'home.demo.job' | t }}</strong>
+              <span class="badge" data-tone="good">✓ {{ 'status.REFERRED' | t }}</span></div>
+            <p>{{ 'home.demo.company' | t }}</p>
+            <div class="bubble">{{ 'home.demo.msg1' | t }}</div>
+            <div class="bubble mine">{{ 'home.demo.msg2' | t }}</div>
+          </div>
+          <div class="sample card">
+            <div class="row"><strong>{{ 'home.demo.job2' | t }}</strong><span class="badge">{{ 'status.UNDER_REVIEW' | t }}</span></div>
+            <p>{{ 'home.demo.company2' | t }}</p>
+          </div>
+        </div>
       </section>
 
-      @if (links.linkedin) {
-        <section class="block card linkedin">
-          <div class="who">
-            <span class="in" aria-hidden="true">in</span>
-            <div><strong>{{ 'home.linkedinTitle' | t }}</strong><div class="muted small">{{ 'home.linkedinText' | t }}</div></div>
+      <div class="wrap">
+        <section id="download">
+          <div>
+            <h2>{{ 'home.appsTitle' | t }}</h2>
+            <p>{{ 'dl.ctaText' | t }}</p>
           </div>
-          <a class="btn li" [href]="links.linkedin" target="_blank" rel="noopener">{{ 'home.linkedinFollow' | t }} ↗</a>
+          <ng-container *ngTemplateOutlet="stores" />
         </section>
-      }
-    </div>
+        @if (links.linkedin) {
+          <section class="linkedin">
+            <div class="who">
+              <span class="in" aria-hidden="true">in</span>
+              <div><strong>{{ 'home.linkedinTitle' | t }}</strong><div class="muted small">{{ 'home.linkedinText' | t }}</div></div>
+            </div>
+            <a class="btn li" [href]="links.linkedin" target="_blank" rel="noopener">{{ 'home.linkedinFollow' | t }} ↗</a>
+          </section>
+        }
+      </div>
+    </main>
 
     <footer>
       <div class="wrap">
@@ -178,15 +122,16 @@ type Store = 'play' | 'apple';
             </a>
           }
         }
-        <!-- the same app in the browser (phones and laptops) -->
-        <a class="store web" href="/app/" [attr.aria-label]="'home.useInBrowser' | t">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.7 3.8 6 3.8 9.5s-1.2 6.8-3.8 9.5c-2.6-2.7-3.8-6-3.8-9.5S9.4 5.2 12 2.5Z"/></svg>
-          <span><small>{{ 'home.orUse' | t }}</small><strong>{{ 'home.inBrowser' | t }}</strong></span>
-        </a>
+        <a class="browser" href="/app/">{{ 'home.useInBrowser' | t }} <span aria-hidden="true">→</span></a>
       </div>
     </ng-template>`,
 })
 export class LandingComponent {
+  readonly benefits = [
+    { name: 'dl.trust1', detail: 'home.trust1', icon: 'M12 2 3.5 5.5V11c0 6 5.5 10 8.5 11 3-1 8.5-5 8.5-11V5.5L12 2ZM8 12l3 3 5-6' },
+    { name: 'dl.trust2', detail: 'home.trust2', icon: 'M3 7V6a2 2 0 0 1 2-2h13v3M3 6v12a2 2 0 0 0 2 2h15V7H5Q3 7 3 6ZM21 11h-5a2.5 2.5 0 0 0 0 5h5z' },
+    { name: 'dl.chat', detail: 'dl.why3Text', icon: 'M21.5 11.5a9.5 9.5 0 0 1-14 8.4L2 22l1.8-5.5A9.5 9.5 0 1 1 21.5 11.5ZM8 10h8M8 14h5' },
+  ];
   i18n = inject(I18n);
   links = SITE_LINKS;
   year = new Date().getFullYear();

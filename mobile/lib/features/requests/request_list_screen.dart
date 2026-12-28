@@ -9,6 +9,7 @@ import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../chat/job_chats.dart';
 import '../common/widgets.dart';
+import '../common/company_badge.dart';
 import '../common/wide_layout.dart';
 import 'request_providers.dart';
 
@@ -54,18 +55,18 @@ class _MyRequestsBodyState extends ConsumerState<MyRequestsBody> {
                       button: true,
                       selected: _activeOnly == active,
                       child: Material(
-                        color: _activeOnly == active ? colors.brandSoft : Colors.transparent,
+                        color: _activeOnly == active ? colors.brand : Colors.transparent,
                         shape: const StadiumBorder(),
                         child: InkWell(
                           customBorder: const StadiumBorder(),
                           onTap: () => setState(() => _activeOnly = active),
                           child: Padding(
-                            padding: const EdgeInsetsDirectional.symmetric(vertical: 9),
+                            padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
                             child: Text(
                               label(active, key),
                               textAlign: TextAlign.center,
                               style: theme.textTheme.labelLarge?.copyWith(
-                                color: _activeOnly == active ? colors.brand : colors.muted,
+                                color: _activeOnly == active ? colors.brandInk : colors.muted,
                                 fontWeight: _activeOnly == active ? FontWeight.w700 : FontWeight.w500,
                               ),
                             ),
@@ -142,14 +143,6 @@ int? requestStep(RequestStatus s) => switch (s) {
 
 const _stepKeys = ['m.req.step.sent', 'm.req.step.accepted', 'm.req.step.referred', 'm.req.step.interview'];
 
-/// Two letters for a company's badge: "Asset Technology Group" -> "AT", "E&" -> "E&".
-String companyInitials(String name) {
-  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-  if (words.isEmpty) return '?';
-  if (words.length == 1) return words.first.characters.take(2).toString().toUpperCase();
-  return (words[0].characters.first + words[1].characters.first).toUpperCase();
-}
-
 /// One request: company badge, job title and company, status; a four-step progress bar; when it expires;
 /// then who it's with, the date and the price, and a chat button. A brand border when the chat has unread messages.
 class RequestCard extends ConsumerWidget {
@@ -184,39 +177,26 @@ class RequestCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // the status never takes more than a third of the card (very large phone fonts shrink it to fit)
-              LayoutBuilder(
-                builder: (context, size) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: colors.brandSoft, borderRadius: AppRadius.md),
-                      child: Text(
-                        companyInitials(company),
-                        style: theme.textTheme.labelLarge?.copyWith(color: colors.brandSoftInk, fontWeight: FontWeight.w700),
-                      ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CompanyBadge(company),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(r.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        if (company.isNotEmpty) Text(company, style: theme.textTheme.bodySmall),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(r.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                          if (company.isNotEmpty) Text(company, style: theme.textTheme.bodySmall?.copyWith(color: colors.muted)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: size.maxWidth / 3),
-                      child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.topEnd, child: StatusChip(r.status)),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right_rounded, color: colors.muted, size: 20),
+                ],
               ),
+              const SizedBox(height: 12),
+              StatusChip(r.status),
               if (step != null) ...[
                 const SizedBox(height: 14),
                 Row(
@@ -225,8 +205,8 @@ class RequestCard extends ConsumerWidget {
                       if (i > 1) const SizedBox(width: 5),
                       Expanded(
                         child: Container(
-                          height: 5,
-                          decoration: BoxDecoration(color: i <= step ? colors.brand : colors.line, borderRadius: BorderRadius.circular(3)),
+                          height: 6,
+                          decoration: BoxDecoration(color: i <= step ? colors.brand : colors.surface3, borderRadius: BorderRadius.circular(3)),
                         ),
                       ),
                     ],

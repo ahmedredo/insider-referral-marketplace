@@ -12,6 +12,7 @@ import '../../core/catalog.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
+import '../common/company_badge.dart';
 import '../common/sheets.dart';
 import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
@@ -163,14 +164,40 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
 
     // on a laptop (web app) two short fields share a row
     Widget pair(Widget a, Widget b) => cardColumns(context) > 1
-        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)])
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: 12),
+              Expanded(child: b),
+            ],
+          )
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 12), b]);
     Widget picker(String label, String value, VoidCallback onTap) => InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label, suffixIcon: const Icon(Icons.arrow_drop_down)),
-        child: Text(value),
+      child: Ink(
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          borderRadius: AppRadius.sm,
+          border: Border.all(color: context.colors.lineStrong),
+        ),
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 2),
+                  Text(value, style: theme.textTheme.bodyLarge),
+                ],
+              ),
+            ),
+            Icon(Icons.expand_more_rounded, color: context.colors.muted),
+          ],
+        ),
       ),
     );
 
@@ -185,17 +212,14 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
             if ((profile?.companyName ?? '').isNotEmpty) ...[
               Row(
                 children: [
-                  Icon(Icons.business_outlined, color: theme.colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Text(profile!.companyName!, style: theme.textTheme.titleMedium),
+                  CompanyBadge(profile!.companyName!),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(profile.companyName!, style: theme.textTheme.titleMedium)),
                 ],
               ),
               const SizedBox(height: 16),
             ],
-            if (hold != null) ...[
-              PostingHoldBanner(hold: hold),
-              const SizedBox(height: 16),
-            ],
+            if (hold != null) ...[PostingHoldBanner(hold: hold), const SizedBox(height: 16)],
             if (existing != null) ...[
               NoticeBanner(t.t('post.exists'), tone: Tone.info),
               const SizedBox(height: 8),
@@ -211,7 +235,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
             ],
             TextFormField(
               controller: _title,
-              decoration: InputDecoration(labelText: t.t('post.jobTitle')),
+              decoration: InputDecoration(labelText: t.t('post.jobTitle'), prefixIcon: const Icon(Icons.work_outline_rounded)),
               validator: (v) => (v ?? '').trim().isEmpty ? t.t('m.val.required') : null,
               textInputAction: TextInputAction.next,
             ),
@@ -232,6 +256,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
                 decoration: InputDecoration(
                   labelText: t.t('post.jobLink'),
                   hintText: 'https://',
+                  prefixIcon: const Icon(Icons.link_rounded),
                   helperText: t.t('post.dedupHint'),
                   helperMaxLines: 2,
                   errorText: fieldError(_error, 'jobLink', t),
@@ -245,7 +270,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            const SizedBox(height: 4),
+            const Divider(height: 28),
             InkWell(
               onTap: () async {
                 final v = await pickProfession(context, ref, allowField: false, selected: _profession);
@@ -287,63 +312,67 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               onChanged: (v) => setState(() => _skills = v),
             ),
             const SizedBox(height: 12),
-            pair(picker(t.t('post.seniority'), _level == null ? '—' : t.t('seniority.$_level'), () async {
-              final v = await showChoiceSheet<String>(
-                context,
-                title: t.t('post.seniority'),
-                options: [for (final s in seniorities) (s, t.t('seniority.$s'))],
-                selected: _level,
-                anyLabel: '—',
-                clearValue: '',
-              );
-              if (v != null) setState(() => _level = v.isEmpty ? null : v);
-            }),
-            picker(t.t('post.employmentType'), _employment == null ? '—' : t.t('employment.${_employment!.wire}'), () async {
-              final v = await showChoiceSheet<EmploymentType?>(
-                context,
-                title: t.t('post.employmentType'),
-                options: [for (final e in EmploymentType.values) (e, t.t('employment.${e.wire}'))],
-                selected: _employment,
-              );
-              if (v != null) setState(() => _employment = v);
-            })),
-            const SizedBox(height: 12),
-            pair(picker(t.t('post.workMode'), _workMode == null ? '—' : t.t('workMode.${_workMode!.wire}'), () async {
-              final v = await showChoiceSheet<WorkMode?>(
-                context,
-                title: t.t('post.workMode'),
-                options: [for (final m in WorkMode.values) (m, t.t('workMode.${m.wire}'))],
-                selected: _workMode,
-              );
-              if (v != null) setState(() => _workMode = v);
-            }),
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () async {
-                final today = DateTime.now();
-                final d = await showDatePicker(
-                  context: context,
-                  firstDate: DateTime(today.year, today.month, today.day),
-                  lastDate: today.add(const Duration(days: 365)),
-                  initialDate: _deadline ?? today.add(const Duration(days: 14)),
-                  helpText: t.t('m.post.pickDeadline'),
+            pair(
+              picker(t.t('post.seniority'), _level == null ? '—' : t.t('seniority.$_level'), () async {
+                final v = await showChoiceSheet<String>(
+                  context,
+                  title: t.t('post.seniority'),
+                  options: [for (final s in seniorities) (s, t.t('seniority.$s'))],
+                  selected: _level,
+                  anyLabel: '—',
+                  clearValue: '',
                 );
-                if (d != null) setState(() => _deadline = d);
-              },
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: '${t.t('post.deadline')} (${t.t('common.optional')})',
-                  suffixIcon: _deadline == null
-                      ? const Icon(Icons.event_outlined)
-                      : IconButton(
-                          tooltip: t.t('m.post.noDeadline'),
-                          icon: const Icon(Icons.close),
-                          onPressed: () => setState(() => _deadline = null),
-                        ),
+                if (v != null) setState(() => _level = v.isEmpty ? null : v);
+              }),
+              picker(t.t('post.employmentType'), _employment == null ? '—' : t.t('employment.${_employment!.wire}'), () async {
+                final v = await showChoiceSheet<EmploymentType?>(
+                  context,
+                  title: t.t('post.employmentType'),
+                  options: [for (final e in EmploymentType.values) (e, t.t('employment.${e.wire}'))],
+                  selected: _employment,
+                );
+                if (v != null) setState(() => _employment = v);
+              }),
+            ),
+            const SizedBox(height: 12),
+            pair(
+              picker(t.t('post.workMode'), _workMode == null ? '—' : t.t('workMode.${_workMode!.wire}'), () async {
+                final v = await showChoiceSheet<WorkMode?>(
+                  context,
+                  title: t.t('post.workMode'),
+                  options: [for (final m in WorkMode.values) (m, t.t('workMode.${m.wire}'))],
+                  selected: _workMode,
+                );
+                if (v != null) setState(() => _workMode = v);
+              }),
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () async {
+                  final today = DateTime.now();
+                  final d = await showDatePicker(
+                    context: context,
+                    firstDate: DateTime(today.year, today.month, today.day),
+                    lastDate: today.add(const Duration(days: 365)),
+                    initialDate: _deadline ?? today.add(const Duration(days: 14)),
+                    helpText: t.t('m.post.pickDeadline'),
+                  );
+                  if (d != null) setState(() => _deadline = d);
+                },
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: '${t.t('post.deadline')} (${t.t('common.optional')})',
+                    suffixIcon: _deadline == null
+                        ? const Icon(Icons.event_outlined)
+                        : IconButton(
+                            tooltip: t.t('m.post.noDeadline'),
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(() => _deadline = null),
+                          ),
+                  ),
+                  child: Text(_deadline == null ? t.t('m.post.noDeadline') : t.date(_deadline, withTime: false)),
                 ),
-                child: Text(_deadline == null ? t.t('m.post.noDeadline') : t.date(_deadline, withTime: false)),
               ),
-            )),
+            ),
             const SizedBox(height: 12),
             // the same list as the jobs filter, so the job is found under its city
             picker('${t.t('opp.location')} (${t.t('common.optional')})', _location == null ? '—' : t.city(_location!), () async {
@@ -357,7 +386,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               maxLines: 8,
               decoration: InputDecoration(labelText: '${t.t('post.description')} (${t.t('common.optional')})', alignLabelWithHint: true),
             ),
-            const SizedBox(height: 16),
+            const Divider(height: 36),
             PriceCapacityFields(price: _price, capacity: _capacity, mode: _mode, onMode: (m) => setState(() => _mode = m)),
           ],
         ),

@@ -17,6 +17,14 @@ const STATUSES = new Set<string>(['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFE
   selector: 'app-notifications',
   standalone: true,
   imports: [TranslatePipe, StatusBadgeComponent],
+  styles: [`
+    .narrow { max-width: 720px; }
+    .item { text-align: start; color: inherit; display: block; width: 100%; white-space: normal; height: auto; font-weight: 450; }
+    .item:hover { border-color: var(--brand); box-shadow: var(--shadow); }
+    .item.fresh { border-inline-start: 4px solid var(--brand); font-weight: 600; }
+    .subject { font-weight: 700; margin-bottom: .3rem; }
+    .meta { margin-top: .6rem; gap: .5rem; }
+  `],
   template: `
     <main class="container narrow stack">
       <div class="row spread">
@@ -25,11 +33,11 @@ const STATUSES = new Set<string>(['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFE
       </div>
       @if (rows().length === 0) { <div class="empty"><span class="icon" aria-hidden="true">📭</span><span>{{ 'common.empty' | t }}</span></div> }
       @for (r of rows(); track r.n.id) {
-        <button class="card" style="text-align:start;color:inherit;display:block;width:100%;white-space:normal;height:auto"
+        <button class="card item" [class.fresh]="!r.n.readAt"
                 [style.background]="r.n.readAt ? 'var(--surface)' : 'var(--brand-soft)'" (click)="open(r)">
-          @if (r.subject) { <div style="font-weight:700;margin-bottom:.2rem">💼 {{ r.subject }}</div> }
+          @if (r.subject) { <div class="subject">{{ r.subject }}</div> }
           <div>{{ r.text }}</div>
-          <div class="row" style="gap:.5rem;margin-top:.4rem;align-items:center">
+          <div class="row meta">
             @if (r.status) { <app-status [status]="r.status" /> }
             <span class="muted small">{{ i18n.date(r.n.createdAt) }}</span>
           </div>

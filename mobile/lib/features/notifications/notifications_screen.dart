@@ -151,7 +151,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
   void _markSeen(List<AppNotification>? list) {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (!_visible || list == null || (lifecycle != null && lifecycle != AppLifecycleState.resumed)) return;
-    final unread = [for (final n in list) if (!n.read) n.id];
+    final unread = [
+      for (final n in list)
+        if (!n.read) n.id,
+    ];
     if (unread.isEmpty) return;
     _fresh.addAll(unread);
     if (_marking) return;
@@ -211,11 +214,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> with 
                   padding: const EdgeInsetsDirectional.all(16),
                   itemCount: list.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) => _NotificationTile(
-                    list[i],
-                    fresh: !list[i].read || _fresh.contains(list[i].id),
-                    onTap: () => _open(list[i]),
-                  ),
+                  itemBuilder: (_, i) =>
+                      _NotificationTile(list[i], fresh: !list[i].read || _fresh.contains(list[i].id), onTap: () => _open(list[i])),
                 ),
         ),
       ),
@@ -243,10 +243,13 @@ class _NotificationTile extends ConsumerWidget {
       button: target != null,
       label: fresh ? t.t('m.notif.new') : null,
       child: Material(
-        color: fresh ? colors.brandSoft : theme.colorScheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.lg, side: BorderSide(color: fresh ? colors.brand.withValues(alpha: .35) : colors.line)),
+        color: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.md,
+          side: BorderSide(color: fresh ? colors.brand.withValues(alpha: .65) : colors.line),
+        ),
         child: InkWell(
-          borderRadius: AppRadius.lg,
+          borderRadius: AppRadius.md,
           onTap: target == null ? null : onTap,
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 12),
@@ -256,7 +259,7 @@ class _NotificationTile extends ConsumerWidget {
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(color: fresh ? colors.brand : colors.surface2, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: fresh ? colors.brand : colors.surface2, borderRadius: AppRadius.sm),
                   child: Icon(icon, size: 20, color: fresh ? colors.brandInk : colors.muted),
                 ),
                 const SizedBox(width: 12),
@@ -267,12 +270,19 @@ class _NotificationTile extends ConsumerWidget {
                       Row(
                         children: [
                           Expanded(
+                            flex: 2,
                             child: Text(
                               t.t(kind),
-                              style: theme.textTheme.labelMedium?.copyWith(color: fresh ? colors.brandSoftInk : colors.muted, fontWeight: FontWeight.w700),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: fresh ? colors.brandSoftInk : colors.muted,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                          Text(notificationAge(n.createdAt, t), style: theme.textTheme.labelSmall?.copyWith(color: colors.muted)),
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: Text(notificationAge(n.createdAt, t), style: theme.textTheme.bodySmall),
+                          ),
                         ],
                       ),
                       if (subject != null) ...[
@@ -285,7 +295,7 @@ class _NotificationTile extends ConsumerWidget {
                               child: Text(
                                 subject,
                                 key: const ValueKey('notif-subject'),
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                               ),

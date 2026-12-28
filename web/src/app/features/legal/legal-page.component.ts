@@ -23,38 +23,57 @@ import { LegalDoc, PRIVACY, TERMS } from './legal-content';
     ul { padding-inline-start: 1.2rem; }
     li { margin: .3rem 0; }
     .other { margin-top: 2.6rem; padding-top: 1.2rem; border-top: 1px solid var(--line); display: flex; gap: 1.2rem; flex-wrap: wrap; }
+    section { border-top: 1px solid var(--line); padding-block: .75rem 1rem; }
+    section h2 { margin-top: .8rem; color: var(--brand-soft-ink); }
+    article { overflow-wrap: anywhere; }
+    nav.toc li::marker { color: var(--brand); font-weight: 600; }
+    nav.toc a:hover { color: var(--brand); }
+    @media (min-width: 1040px) {
+      article { max-width: 1140px; display: grid; grid-template-columns: 260px 1fr; column-gap: 4rem; padding-top: 3.5rem; }
+      article > * { grid-column: 2; }
+      nav.toc {
+        grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 96px; align-self: start;
+        margin: 0; padding: 1.4rem; font-size: .9rem; max-height: calc(100dvh - 120px); overflow: auto;
+      }
+      nav.toc ol { columns: 1; }
+      nav.toc li { padding-block: .21rem; }
+      .intro { margin-bottom: 2rem; }
+    }
     @media (max-width: 600px) { nav.toc ol { columns: 1; } }
   `],
   template: `
     @let d = doc();
     <article>
-      <h1>{{ d.title }}</h1>
-      <p class="updated">Last updated: {{ d.updated }}</p>
-      <p class="intro" [innerHTML]="fill(d.intro)"></p>
-
+      <div>
+        <h1>{{ d.title }}</h1>
+        <p class="updated">Last updated: {{ d.updated }}</p>
+        <p class="intro" [innerHTML]="fill(d.intro)"></p>
+      </div>
       <nav class="toc" aria-label="Contents">
         <strong>Contents</strong>
         <ol>
           @for (s of d.sections; track s.id) { <li><a [href]="'#' + s.id" (click)="jump($event, s.id)">{{ title(s.heading) }}</a></li> }
         </ol>
       </nav>
+      <div>
 
-      @for (s of d.sections; track s.id) {
-        <section [id]="s.id">
-          <h2>{{ s.heading }}</h2>
-          @for (b of s.blocks; track $index) {
-            @if (isList(b)) {
-              <ul>@for (item of b; track $index) { <li [innerHTML]="fill(item)"></li> }</ul>
-            } @else {
-              <p [innerHTML]="fill(b)"></p>
+        @for (s of d.sections; track s.id) {
+          <section [id]="s.id">
+            <h2>{{ s.heading }}</h2>
+            @for (b of s.blocks; track $index) {
+              @if (isList(b)) {
+                <ul>@for (item of b; track $index) { <li [innerHTML]="fill(item)"></li> }</ul>
+              } @else {
+                <p [innerHTML]="fill(b)"></p>
+              }
             }
-          }
-        </section>
-      }
+          </section>
+        }
 
-      <div class="other">
-        @if (kind() === 'privacy') { <a routerLink="/terms">Terms of Use →</a> } @else { <a routerLink="/privacy">Privacy Policy →</a> }
-        <a routerLink="/">ProLink home</a>
+        <div class="other">
+          @if (kind() === 'privacy') { <a routerLink="/terms">Terms of Use →</a> } @else { <a routerLink="/privacy">Privacy Policy →</a> }
+          <a routerLink="/">ProLink home</a>
+        </div>
       </div>
     </article>`,
 })

@@ -86,27 +86,32 @@ class MessageView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = context.colors;
-    // web `.empty`: dashed outline, muted icon and text, one action
     final box = Center(
       child: Padding(
         padding: const EdgeInsetsDirectional.all(16),
-        child: CustomPaint(
-          painter: _DashedBorder(color: c.lineStrong, radius: 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
           child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 36),
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 34, color: c.muted.withValues(alpha: .75), semanticLabel: ''),
-                const SizedBox(height: 10),
+                ExcludeSemantics(
+                  child: CircleAvatar(
+                    radius: 40,
+                    backgroundColor: c.brandSoft,
+                    child: Icon(icon, size: 36, color: c.brandSoftInk),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 Text(
                   text,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(color: c.muted),
+                  style: theme.textTheme.bodyLarge?.copyWith(color: c.text, fontWeight: FontWeight.w500),
                 ),
                 if (actionLabel != null && onAction != null) ...[
                   const SizedBox(height: 16),
-                  OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+                  FilledButton(onPressed: onAction, child: Text(actionLabel!)),
                 ],
               ],
             ),
@@ -126,31 +131,6 @@ class MessageView extends StatelessWidget {
             ),
     );
   }
-}
-
-/// Dashed rounded outline (the website's empty states).
-class _DashedBorder extends CustomPainter {
-  _DashedBorder({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
-    for (final metric in path.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 9) {
-        canvas.drawPath(metric.extractPath(d, d + 5), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorder old) => old.color != color || old.radius != radius;
 }
 
 /// Short success vibration.
@@ -309,11 +289,25 @@ class NoticeBanner extends StatelessWidget {
       liveRegion: true,
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: bg, borderRadius: AppRadius.sm),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: AppRadius.sm,
+          border: Border.all(color: fg.withValues(alpha: .18)),
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon ?? (tone == Tone.bad ? Icons.error_outline : Icons.info_outline), color: fg, size: 20),
+            Icon(
+              icon ??
+                  switch (tone) {
+                    Tone.good => Icons.check_circle_outline_rounded,
+                    Tone.warn => Icons.warning_amber_rounded,
+                    Tone.bad => Icons.error_outline_rounded,
+                    _ => Icons.info_outline_rounded,
+                  },
+              color: fg,
+              size: 20,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -334,7 +328,17 @@ class NoticeBanner extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(actionLabel!, style: TextStyle(color: fg, fontWeight: FontWeight.w700, decoration: TextDecoration.underline, decorationColor: fg)),
+                              Flexible(
+                                child: Text(
+                                  actionLabel!,
+                                  style: TextStyle(
+                                    color: fg,
+                                    fontWeight: FontWeight.w700,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: fg,
+                                  ),
+                                ),
+                              ),
                               const SizedBox(width: 4),
                               Icon(Icons.arrow_forward_rounded, size: 16, color: fg),
                             ],
@@ -388,6 +392,7 @@ class FileAvatar extends ConsumerWidget {
       child: CircleAvatar(
         radius: size / 2,
         backgroundColor: theme.colorScheme.primaryContainer,
+        foregroundColor: theme.colorScheme.onPrimaryContainer,
         foregroundImage: url == null ? null : NetworkImage(url.toString()),
         child: fallback ?? Icon(Icons.person_outline, size: size / 2),
       ),
@@ -419,18 +424,23 @@ class PhotoPickerRow extends ConsumerWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        FileAvatar(fileId: fileId, size: 56, fallback: fallback, label: title),
-        const SizedBox(width: 12),
+        FileAvatar(fileId: fileId, size: 64, fallback: fallback, label: title),
+        const SizedBox(width: 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: theme.textTheme.titleSmall),
+              Text(title, style: theme.textTheme.titleMedium),
               Text(hint, style: theme.textTheme.bodySmall),
+              TextButton.icon(
+                onPressed: busy ? null : onPick,
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                label: Text(t.t('m.ref.choosePhoto')),
+              ),
             ],
           ),
         ),
-        TextButton(onPressed: busy ? null : onPick, child: Text(t.t('m.ref.choosePhoto'))),
       ],
     );
   }

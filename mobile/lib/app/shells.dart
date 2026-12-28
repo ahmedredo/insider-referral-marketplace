@@ -10,6 +10,7 @@ import '../core/preferences.dart';
 import '../core/theme/app_theme.dart';
 import '../core/app_mode.dart';
 import '../features/auth/account_banner.dart';
+import '../features/auth/welcome_art.dart';
 import '../features/chat/job_chats.dart';
 import '../features/common/brand.dart';
 import '../features/notifications/notifications_screen.dart';
@@ -166,8 +167,9 @@ class WideFrame extends ConsumerWidget {
         final signedIn = ref.watch(meProvider) != null && !Paths.entry.contains(path) && !Paths.guest.contains(path);
         final media = MediaQuery.of(context);
         final width = media.size.width;
+        final showArt = !signedIn && {Paths.onboarding, Paths.login, Paths.register}.contains(path);
         final page = math.min(
-          width,
+          showArt ? (width - 64) * .52 : width,
           !signedIn
               ? entryWidth
               : _widePage(path)
@@ -175,7 +177,7 @@ class WideFrame extends ConsumerWidget {
               : readingWidth,
         );
         // signed out: a card in the middle of the window, like a website's sign-in box
-        final height = signedIn ? media.size.height - _barHeight : math.min(media.size.height - 48, 700.0);
+        final height = math.max(0.0, signedIn ? media.size.height - _barHeight : math.min(media.size.height - 48, 720.0));
         final theme = Theme.of(context);
         final c = context.colors;
         Widget content = _WideScope(
@@ -184,7 +186,8 @@ class WideFrame extends ConsumerWidget {
             // page headers sit on the page like a website's headings, not as a bar of their own
             child: Theme(
               data: theme.copyWith(
-                appBarTheme: theme.appBarTheme.copyWith(backgroundColor: c.bg, shape: const Border()),
+                scaffoldBackgroundColor: signedIn ? c.bg : c.surface,
+                appBarTheme: theme.appBarTheme.copyWith(backgroundColor: signedIn ? c.bg : c.surface, shape: const Border()),
               ),
               child: child,
             ),
@@ -192,18 +195,30 @@ class WideFrame extends ConsumerWidget {
         );
         if (!signedIn) {
           return ColoredBox(
-            color: c.surface2,
+            color: c.bg,
             child: Center(
-              child: Container(
-                width: page,
-                height: height,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: c.bg,
-                  border: Border.all(color: c.line),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: content,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showArt)
+                    SizedBox(
+                      width: page * .92,
+                      height: height,
+                      child: const Padding(padding: EdgeInsetsDirectional.only(end: 48), child: WelcomeArt()),
+                    ),
+                  Container(
+                    width: page,
+                    height: height,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      border: Border.all(color: c.line),
+                      borderRadius: AppRadius.lg,
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .09), blurRadius: 36, offset: const Offset(0, 12))],
+                    ),
+                    child: content,
+                  ),
+                ],
               ),
             ),
           );
@@ -262,7 +277,7 @@ class _TopBar extends ConsumerWidget {
                   onTap: () => ref.read(routerProvider).go(tabPaths[all.first.$1]),
                   child: const Padding(padding: EdgeInsets.all(6), child: BrandLogo(size: 28)),
                 ),
-                const SizedBox(width: 28),
+                const Spacer(),
                 for (final d in all)
                   _TopNavItem(
                     icon: navIcon(ref, t, d.$1, d.$1 == branch ? d.$3 : d.$2),

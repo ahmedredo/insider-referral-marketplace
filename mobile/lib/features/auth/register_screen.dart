@@ -207,7 +207,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return StickyActionScaffold(
       appBar: _appBar(),
       body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 22, 18, 24),
         children: [
           Semantics(header: true, child: Text(t.t('signup.title'), style: theme.textTheme.headlineSmall)),
           const SizedBox(height: 6),
@@ -268,7 +268,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         key: _form,
         autovalidateMode: _tried ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
         child: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 24),
+          padding: const EdgeInsetsDirectional.fromSTEB(18, 22, 18, 24),
           children: [
             Semantics(header: true, child: Text(t.t('signup.title'), style: theme.textTheme.headlineSmall)),
             const SizedBox(height: 16),
@@ -403,7 +403,8 @@ class ChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final theme = Theme.of(context);
-    final tile = dense ? 40.0 : 52.0;
+    final compact = dense || MediaQuery.sizeOf(context).width < 380;
+    final tile = compact ? 36.0 : 44.0;
     return Semantics(
       selected: selected,
       inMutuallyExclusiveGroup: true,
@@ -414,10 +415,7 @@ class ChoiceCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? c.brandSoft : c.surface,
           borderRadius: AppRadius.lg,
-          border: Border.all(color: selected ? c.brand : c.line, width: selected ? 2 : 1),
-          boxShadow: selected
-              ? [BoxShadow(color: c.brand.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 6))]
-              : const [],
+          border: Border.all(color: selected ? c.brand : c.lineStrong, width: 1.5),
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -428,9 +426,9 @@ class ChoiceCard extends StatelessWidget {
               onTap();
             },
             child: Padding(
-              padding: EdgeInsetsDirectional.all(dense ? 12 : 18),
+              padding: EdgeInsetsDirectional.all(compact ? 12 : 16),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnimatedContainer(
                     duration: _speed,
@@ -442,7 +440,7 @@ class ChoiceCard extends StatelessWidget {
                     ),
                     child: Icon(icon, size: tile * .52, color: selected ? c.brandInk : c.brand),
                   ),
-                  SizedBox(width: dense ? 12 : 16),
+                  SizedBox(width: compact ? 10 : 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

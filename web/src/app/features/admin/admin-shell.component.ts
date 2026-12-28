@@ -2,6 +2,7 @@ import { Component, DestroyRef, Injectable, OnInit, computed, inject, signal } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { debounceTime, filter, interval, merge, startWith } from 'rxjs';
+import { AdminIcon, AdminIconComponent } from './admin-icon.component';
 import { Api } from '../../core/api.service';
 import { AdminStats } from '../../core/api.models';
 import { I18n, TranslatePipe } from '../../core/i18n/i18n.service';
@@ -17,17 +18,17 @@ export class AdminCounts {
 }
 
 /** One thing waiting for an admin: how many, what it is, and the page that handles it. */
-interface Todo { key: string; n: number; icon: string; link: string; query?: Record<string, string>; }
+interface Todo { key: string; n: number; icon: AdminIcon; link: string; query?: Record<string, string>; }
 
 function todos(s: AdminStats): Todo[] {
   return [
-    { key: 'accounts', n: s.accountsToReview, icon: '👤', link: '/admin/users', query: { approval: 'PENDING' } },
-    { key: 'companies', n: s.pendingVerifications, icon: '🏢', link: '/admin/verifications' },
-    { key: 'reports', n: s.openReports, icon: '🚩', link: '/admin/reports' },
-    { key: 'feedback', n: s.openFeedback, icon: '💬', link: '/admin/feedback' },
-    { key: 'payments', n: s.paymentsToConfirm, icon: '💳', link: '/admin/payments', query: { tab: 'toConfirm' } },
-    { key: 'payouts', n: s.payoutsToSend, icon: '📤', link: '/admin/payments', query: { tab: 'payouts' } },
-    { key: 'proofs', n: s.proofsToCheck, icon: '🧾', link: '/admin/payments', query: { tab: 'commissions' } },
+    { key: 'accounts', n: s.accountsToReview, icon: 'person', link: '/admin/users', query: { approval: 'PENDING' } },
+    { key: 'companies', n: s.pendingVerifications, icon: 'building', link: '/admin/verifications' },
+    { key: 'reports', n: s.openReports, icon: 'flag', link: '/admin/reports' },
+    { key: 'feedback', n: s.openFeedback, icon: 'message', link: '/admin/feedback' },
+    { key: 'payments', n: s.paymentsToConfirm, icon: 'card', link: '/admin/payments', query: { tab: 'toConfirm' } },
+    { key: 'payouts', n: s.payoutsToSend, icon: 'send', link: '/admin/payments', query: { tab: 'payouts' } },
+    { key: 'proofs', n: s.proofsToCheck, icon: 'receipt', link: '/admin/payments', query: { tab: 'commissions' } },
   ];
 }
 
@@ -38,59 +39,59 @@ function todos(s: AdminStats): Todo[] {
 @Component({
   selector: 'app-admin-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
+  imports: [AdminIconComponent, RouterOutlet, RouterLink, RouterLinkActive, TranslatePipe],
   styles: [`
     .shell { max-width: 1320px; margin-inline: auto; padding: 1.25rem 1rem 3rem; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-    aside { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 1.1rem; padding: 1rem .7rem; }
+    aside { position: sticky; top: 90px; max-height: calc(100dvh - 110px); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 1.1rem; padding: 1rem .7rem; }
     .group { display: flex; flex-direction: column; gap: .1rem; }
     .group h2 { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 .6rem .35rem; font-weight: 700; }
     aside a { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; border-radius: 9px; color: var(--text); font-weight: 550; font-size: .92rem; }
     aside a:hover { background: var(--surface-2); text-decoration: none; }
-    aside a.active { background: var(--brand-soft); color: var(--brand-soft-ink); }
-    aside a .ic { width: 1.4rem; text-align: center; flex: none; }
+    aside a.active { background: var(--brand-soft); color: var(--brand-soft-ink); font-weight: 700; box-shadow: inset 3px 0 var(--brand); }
     aside a .n { margin-inline-start: auto; min-width: 1.4rem; padding: 0 .45rem; border-radius: 999px; font-size: .74rem; font-weight: 700;
-      text-align: center; background: var(--warn); color: #fff; line-height: 1.35rem; }
+      text-align: center; background: var(--warn-soft); color: var(--warn); line-height: 1.35rem; }
     .main { min-width: 0; }
     @media (max-width: 900px) {
-      .shell { grid-template-columns: 1fr; gap: .75rem; padding-top: .75rem; }
-      aside { position: static; flex-direction: row; overflow-x: auto; padding: .4rem; gap: .25rem; scrollbar-width: none; }
+      .shell { grid-template-columns: minmax(0, 1fr); gap: .75rem; padding-top: .75rem; }
+      aside { position: static; max-height: none; flex-direction: row; overflow-x: auto; padding: .4rem; gap: .25rem; scrollbar-width: thin; }
       .group { flex-direction: row; gap: .25rem; }
       .group h2 { display: none; }
-      aside a { white-space: nowrap; }
+      aside a { white-space: nowrap; min-height: 44px; }
+      aside a.active { box-shadow: inset 0 -3px var(--brand); }
     }
   `],
   template: `
     <div class="shell">
       <aside class="card" [attr.aria-label]="'adm.nav' | t">
         <div class="group">
-          <a routerLink="/admin" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active"><span class="ic">🏠</span>{{ 'adm.home' | t }}
+          <a routerLink="/admin" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active"><app-admin-icon name="home" />{{ 'adm.home' | t }}
             @if (total() > 0) { <span class="n">{{ total() }}</span> }</a>
         </div>
         <div class="group">
           <h2>{{ 'adm.group.todo' | t }}</h2>
-          <a routerLink="/admin/verifications" routerLinkActive="active"><span class="ic">🏢</span>{{ 'adm.nav.companies' | t }}
+          <a routerLink="/admin/verifications" routerLinkActive="active"><app-admin-icon name="building" />{{ 'adm.nav.companies' | t }}
             @if (s()?.pendingVerifications) { <span class="n">{{ s()!.pendingVerifications }}</span> }</a>
-          <a routerLink="/admin/reports" routerLinkActive="active"><span class="ic">🚩</span>{{ 'adm.nav.reports' | t }}
+          <a routerLink="/admin/reports" routerLinkActive="active"><app-admin-icon name="flag" />{{ 'adm.nav.reports' | t }}
             @if (s()?.openReports) { <span class="n">{{ s()!.openReports }}</span> }</a>
-          <a routerLink="/admin/feedback" routerLinkActive="active"><span class="ic">💬</span>{{ 'adm.nav.feedback' | t }}
+          <a routerLink="/admin/feedback" routerLinkActive="active"><app-admin-icon name="message" />{{ 'adm.nav.feedback' | t }}
             @if (s()?.openFeedback) { <span class="n">{{ s()!.openFeedback }}</span> }</a>
-          <a routerLink="/admin/payments" routerLinkActive="active"><span class="ic">💳</span>{{ 'adm.nav.payments' | t }}
+          <a routerLink="/admin/payments" routerLinkActive="active"><app-admin-icon name="card" />{{ 'adm.nav.payments' | t }}
             @if (money() > 0) { <span class="n">{{ money() }}</span> }</a>
         </div>
         <div class="group">
           <h2>{{ 'adm.group.manage' | t }}</h2>
-          <a routerLink="/admin/users" routerLinkActive="active"><span class="ic">👥</span>{{ 'adm.nav.people' | t }}
+          <a routerLink="/admin/users" routerLinkActive="active"><app-admin-icon name="people" />{{ 'adm.nav.people' | t }}
             @if (s()?.accountsToReview) { <span class="n">{{ s()!.accountsToReview }}</span> }</a>
-          <a routerLink="/admin/companies" routerLinkActive="active"><span class="ic">🏷️</span>{{ 'adm.nav.companyList' | t }}</a>
-          <a routerLink="/admin/categories" routerLinkActive="active"><span class="ic">🗂️</span>{{ 'adm.nav.categories' | t }}</a>
-          <a routerLink="/admin/skills" routerLinkActive="active"><span class="ic">🧩</span>{{ 'adm.nav.skills' | t }}</a>
-          <a routerLink="/admin/blacklist" routerLinkActive="active"><span class="ic">⛔</span>{{ 'adm.nav.blacklist' | t }}</a>
-          <a routerLink="/admin/stats" routerLinkActive="active"><span class="ic">📈</span>{{ 'adm.nav.numbers' | t }}</a>
+          <a routerLink="/admin/companies" routerLinkActive="active"><app-admin-icon name="briefcase" />{{ 'adm.nav.companyList' | t }}</a>
+          <a routerLink="/admin/categories" routerLinkActive="active"><app-admin-icon name="folder" />{{ 'adm.nav.categories' | t }}</a>
+          <a routerLink="/admin/skills" routerLinkActive="active"><app-admin-icon name="skills" />{{ 'adm.nav.skills' | t }}</a>
+          <a routerLink="/admin/blacklist" routerLinkActive="active"><app-admin-icon name="blocked" />{{ 'adm.nav.blacklist' | t }}</a>
+          <a routerLink="/admin/stats" routerLinkActive="active"><app-admin-icon name="stats" />{{ 'adm.nav.numbers' | t }}</a>
         </div>
         <div class="group">
           <h2>{{ 'adm.group.settings' | t }}</h2>
-          <a routerLink="/admin/admins" routerLinkActive="active"><span class="ic">🛡️</span>{{ 'adm.nav.admins' | t }}</a>
-          <a routerLink="/admin/settings" routerLinkActive="active"><span class="ic">⚙️</span>{{ 'adm.nav.settings' | t }}</a>
+          <a routerLink="/admin/admins" routerLinkActive="active"><app-admin-icon name="shield" />{{ 'adm.nav.admins' | t }}</a>
+          <a routerLink="/admin/settings" routerLinkActive="active"><app-admin-icon name="settings" />{{ 'adm.nav.settings' | t }}</a>
         </div>
       </aside>
       <div class="main admin-main"><router-outlet /></div>
@@ -119,21 +120,23 @@ export class AdminShellComponent implements OnInit {
 @Component({
   selector: 'app-admin-home',
   standalone: true,
-  imports: [RouterLink, TranslatePipe, SkeletonComponent],
+  imports: [AdminIconComponent, RouterLink, TranslatePipe, SkeletonComponent],
   styles: [`
-    .hello h1 { margin: 0; font-size: 1.6rem; }
-    .todos { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
-    .todo { display: flex; gap: .9rem; align-items: center; color: inherit; padding: 1rem 1.1rem; border-inline-start: 4px solid var(--warn); }
+    .hello { padding: 1.6rem; background: var(--brand-soft); border-radius: var(--radius); }
+    .hello h1 { margin: 0; color: var(--brand-soft-ink); }
+    .todos { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+    .todo { display: flex; gap: .9rem; align-items: center; color: inherit; padding: 1.1rem; }
     .todo:hover { text-decoration: none; border-color: var(--brand); box-shadow: var(--shadow-lg, 0 6px 20px rgb(0 0 0 / .08)); }
-    .todo .ic { font-size: 1.5rem; width: 2.8rem; height: 2.8rem; border-radius: 12px; background: var(--warn-soft); display: grid; place-items: center; flex: none; }
+    .todo .ic { font-size: 1.5rem; width: 2.8rem; height: 2.8rem; border-radius: 12px; background: var(--brand-soft); color: var(--brand-soft-ink); display: grid; place-items: center; flex: none; }
     .todo .n { font-size: 1.7rem; font-weight: 800; line-height: 1; }
     .todo .what { font-weight: 650; }
     .todo .why { color: var(--muted); font-size: .82rem; }
     .todo .go { margin-inline-start: auto; color: var(--brand); font-weight: 700; }
     .done { display: flex; gap: 1rem; align-items: center; padding: 1.4rem; background: var(--good-soft); color: var(--good); border-color: transparent; }
     .done .big { font-size: 2rem; }
-    .kpis { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-    .kpi .v { font-size: 1.45rem; font-weight: 750; }
+    .kpis { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+    @media (max-width: 620px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi .v { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: .4rem; }
     h2 { font-size: 1.05rem; margin: .5rem 0 0; }
   `],
   template: `
@@ -148,7 +151,7 @@ export class AdminShellComponent implements OnInit {
           <div class="todos">
             @for (t of waiting(); track t.key) {
               <a class="card todo" [routerLink]="t.link" [queryParams]="t.query ?? {}">
-                <span class="ic" aria-hidden="true">{{ t.icon }}</span>
+                <span class="ic" aria-hidden="true"><app-admin-icon [name]="t.icon" /></span>
                 <span class="stack" style="gap:.15rem">
                   <span class="n">{{ t.n }}</span>
                   <span class="what">{{ 'adm.todo.' + t.key | t }}</span>

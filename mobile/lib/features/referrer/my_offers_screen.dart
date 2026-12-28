@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../chat/job_chats.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
+import '../common/company_badge.dart';
 import '../requests/request_providers.dart';
 import 'offer_fields.dart';
 import 'referrer_providers.dart';
@@ -166,6 +167,8 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                CompanyBadge(o.opportunity.companyName),
+                const SizedBox(width: 12),
                 Expanded(
                   child: InkWell(
                     onTap: () => context.push(Paths.opportunity(o.opportunity.id)),
@@ -178,13 +181,14 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
                     ),
                   ),
                 ),
-                ToneChip(t.t('offers.status.${o.status.wire}'), o.status == OfferStatus.open ? Tone.good : Tone.muted),
               ],
             ),
             const SizedBox(height: 12),
+            ToneChip(t.t('offers.status.${o.status.wire}'), o.status == OfferStatus.open ? Tone.good : Tone.muted),
+            const Divider(height: 24),
             Row(
               children: [
-                Text(t.price(o.price), style: theme.textTheme.titleSmall),
+                Text(t.price(o.price), style: theme.textTheme.titleMedium?.copyWith(color: context.colors.brand)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(t.t(_countKey, {'n': t.number(o.acceptedCount), 'cap': t.number(o.capacity)}), textAlign: TextAlign.end),

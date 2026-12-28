@@ -61,7 +61,10 @@ class SettingsScreen extends ConsumerWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 8),
               child: Semantics(
                 header: true,
-                child: Text(t.t(key).toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(color: c.muted, letterSpacing: t.isAr ? 0 : .8)),
+                child: Text(
+                  t.t(key).toUpperCase(),
+                  style: theme.textTheme.labelMedium?.copyWith(color: c.muted, letterSpacing: t.isAr ? 0 : 1.15),
+                ),
               ),
             ),
           Card(
@@ -69,7 +72,7 @@ class SettingsScreen extends ConsumerWidget {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, indent: 56, color: c.line), rows[i]],
+                for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, indent: 68, color: c.line), rows[i]],
               ],
             ),
           ),
@@ -79,7 +82,11 @@ class SettingsScreen extends ConsumerWidget {
 
     // [external]: opens another app or the browser
     Widget row(IconData icon, String title, {String? subtitle, VoidCallback? onTap, Color? color, bool external = false}) => ListTile(
-      leading: Icon(icon, color: color ?? c.brand),
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: color == null ? c.brandSoft : c.badSoft, borderRadius: AppRadius.sm),
+        child: Icon(icon, size: 20, color: color ?? c.brandSoftInk),
+      ),
       title: Text(title, style: color == null ? null : TextStyle(color: color)),
       subtitle: subtitle == null ? null : Text(subtitle),
       trailing: onTap == null || color != null
@@ -97,7 +104,7 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t.t('m.settings.title'))),
       body: ListView(
-        padding: const EdgeInsetsDirectional.only(top: 8, bottom: 24),
+        padding: const EdgeInsetsDirectional.only(top: 16, bottom: 24),
         children: [
           if (me != null)
             group(null, [
@@ -161,10 +168,18 @@ class SettingsScreen extends ConsumerWidget {
           ]),
           group('m.settings.help', [
             if (me != null) ...[
-              row(Icons.bug_report_outlined, t.t('m.settings.reportProblem'), subtitle: t.t('m.settings.reportProblemSub'),
-                  onTap: () => feedback(FeedbackKind.problem)),
-              row(Icons.lightbulb_outline_rounded, t.t('m.settings.suggest'), subtitle: t.t('m.settings.suggestSub'),
-                  onTap: () => feedback(FeedbackKind.suggestion)),
+              row(
+                Icons.bug_report_outlined,
+                t.t('m.settings.reportProblem'),
+                subtitle: t.t('m.settings.reportProblemSub'),
+                onTap: () => feedback(FeedbackKind.problem),
+              ),
+              row(
+                Icons.lightbulb_outline_rounded,
+                t.t('m.settings.suggest'),
+                subtitle: t.t('m.settings.suggestSub'),
+                onTap: () => feedback(FeedbackKind.suggestion),
+              ),
               ListTile(
                 leading: Icon(Icons.forum_outlined, color: c.brand),
                 title: Text(t.t('m.messages.title')),
@@ -178,19 +193,26 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 onTap: () async {
                   await context.push(Paths.myMessages);
-                  ref.invalidate(myMessagesProvider);   // the replies just read aren't new any more
+                  ref.invalidate(myMessagesProvider); // the replies just read aren't new any more
                 },
               ),
             ],
-            row(Icons.mail_outline_rounded, t.t('m.settings.contact'), subtitle: supportEmail, external: true,
-                onTap: () => launchUrl(Uri(scheme: 'mailto', path: supportEmail, query: 'subject=ProLink'))),
+            row(
+              Icons.mail_outline_rounded,
+              t.t('m.settings.contact'),
+              subtitle: supportEmail,
+              external: true,
+              onTap: () => launchUrl(Uri(scheme: 'mailto', path: supportEmail, query: 'subject=ProLink')),
+            ),
           ]),
           // our pages: LinkedIn (AppConfig.linkedinPageUrl), Instagram and Facebook (set by the admins)
           if (AppConfig.linkedinPageUrl.isNotEmpty || social?.instagram != null || social?.facebook != null)
             group('m.settings.followUs', [
-              if (social?.instagram != null) row(Icons.camera_alt_outlined, 'Instagram', external: true, onTap: () => open(social!.instagram!)),
+              if (social?.instagram != null)
+                row(Icons.camera_alt_outlined, 'Instagram', external: true, onTap: () => open(social!.instagram!)),
               if (social?.facebook != null) row(Icons.facebook_rounded, 'Facebook', external: true, onTap: () => open(social!.facebook!)),
-              if (AppConfig.linkedinPageUrl.isNotEmpty) row(Icons.work_outline_rounded, 'LinkedIn', external: true, onTap: () => open(AppConfig.linkedinPageUrl)),
+              if (AppConfig.linkedinPageUrl.isNotEmpty)
+                row(Icons.work_outline_rounded, 'LinkedIn', external: true, onTap: () => open(AppConfig.linkedinPageUrl)),
             ]),
         ],
       ),

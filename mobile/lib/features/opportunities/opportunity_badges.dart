@@ -12,7 +12,7 @@ class OpportunityBadges extends ConsumerWidget {
 
   final Opportunity o;
 
-  /// Detail page only: "Closed" / "Deleted" when the opportunity isn't open.
+  /// The detail page already has a tappable profession. Include status here instead.
   final bool showStatus;
 
   @override
@@ -24,7 +24,7 @@ class OpportunityBadges extends ConsumerWidget {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (o.specialization != null) ToneChip(t.category('spec', o.specialization!.code, o.specialization!.name), Tone.info),
+        if (!showStatus && o.specialization != null) ToneChip(t.category('spec', o.specialization!.code, o.specialization!.name), Tone.info),
         if (o.seniority != null) ToneChip(t.t('seniority.${o.seniority}'), Tone.muted),
         if (o.internal) ToneChip(t.t('opp.internal'), Tone.info),
         if (o.employmentType != null) ToneChip(t.t('employment.${o.employmentType!.wire}'), Tone.muted),

@@ -13,7 +13,7 @@ class SplashScreen extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: theme.colorScheme.primary,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Center(
         child: Semantics(
           label: t.t('m.splash.loading'),
@@ -24,12 +24,16 @@ class SplashScreen extends ConsumerWidget {
               const SizedBox(height: 18),
               Text(
                 t.t('app.name'),
-                style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.onPrimary, fontWeight: FontWeight.w700),
+                style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
-              Text(
-                t.t('app.slogan'),
-                style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onPrimary.withValues(alpha: .85)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  t.t('app.slogan'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
               ),
             ],
           ),

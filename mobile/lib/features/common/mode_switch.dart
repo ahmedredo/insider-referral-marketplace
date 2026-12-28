@@ -138,8 +138,8 @@ class _ModeTile extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
     final c = context.colors;
-    final fg = on ? c.brandInk : c.text;
-    final sub = on ? c.brandInk.withValues(alpha: .85) : c.muted;
+    final fg = on ? c.brandSoftInk : c.text;
+    final sub = on ? c.text : c.muted;
     const radius = BorderRadius.all(Radius.circular(18));
 
     return Semantics(
@@ -151,10 +151,9 @@ class _ModeTile extends ConsumerWidget {
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: on ? c.brand : c.surface2,
+          color: on ? c.brandSoft : c.surface,
           borderRadius: radius,
           border: Border.all(color: on ? c.brand : c.line, width: 1.5),
-          boxShadow: on ? [BoxShadow(color: c.brand.withValues(alpha: .30), blurRadius: 14, offset: const Offset(0, 4))] : const [],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -173,15 +172,15 @@ class _ModeTile extends ConsumerWidget {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: on ? c.brandInk.withValues(alpha: .18) : c.brandSoft,
+                          color: on ? c.brand : c.surface2,
                           shape: BoxShape.circle,
                         ),
                         child: busy
                             ? Padding(
                                 padding: const EdgeInsets.all(11),
-                                child: CircularProgressIndicator(strokeWidth: 2, color: on ? fg : c.brand),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: on ? c.brandInk : c.muted),
                               )
-                            : Icon(modeIcon(mode), size: 21, color: on ? fg : c.brand),
+                            : Icon(modeIcon(mode), size: 21, color: on ? c.brandInk : c.muted),
                       ),
                       const SizedBox(height: 10),
                       Text(
@@ -207,8 +206,8 @@ class _ModeTile extends ConsumerWidget {
                               key: const ValueKey('on'),
                               width: 22,
                               height: 22,
-                              decoration: BoxDecoration(color: c.brandInk, shape: BoxShape.circle),
-                              child: Icon(Icons.check_rounded, size: 15, color: c.brand),
+                              decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
+                              child: Icon(Icons.check_rounded, size: 15, color: c.brandInk),
                             )
                           : Container(
                               key: const ValueKey('off'),

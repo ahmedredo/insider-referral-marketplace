@@ -113,7 +113,7 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: strong ? theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700) : null,
+              style: strong ? theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700) : theme.textTheme.bodyMedium,
             ),
           ),
         ],
@@ -150,6 +150,7 @@ class _PaymentCardState extends ConsumerState<PaymentCard> {
                 ToneChip(t.t('pay.status.${p.status.wire}'), tone),
               ],
             ),
+            const Divider(height: 22),
             row(t.t('pay.amount'), t.money(p.amount), strong: true),
             row(t.t('pay.mode'), t.t('payout.${p.mode.wire}')),
             const SizedBox(height: 12),

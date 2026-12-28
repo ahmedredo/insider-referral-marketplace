@@ -73,17 +73,17 @@ class _JobSearchBarState extends ConsumerState<JobSearchBar> {
       curve: Curves.easeOut,
       constraints: const BoxConstraints(minHeight: 52),
       decoration: BoxDecoration(
-        color: focused ? c.surface : c.surface2,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: focused ? c.brand : c.line, width: focused ? 1.5 : 1),
-        boxShadow: [if (focused) BoxShadow(color: c.brand.withValues(alpha: .22), blurRadius: 16, spreadRadius: 1)],
+        color: c.surface,
+        borderRadius: AppRadius.md,
+        border: Border.all(color: focused ? c.brand : c.lineStrong, width: focused ? 1.5 : 1),
+        boxShadow: [if (focused) BoxShadow(color: c.brand.withValues(alpha: .14), blurRadius: 2, spreadRadius: 3)],
       ),
       child: Row(
         children: [
           const SizedBox(width: 16),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
-            child: Icon(Icons.search_rounded, key: ValueKey(focused), size: 22, color: focused ? c.brand : c.muted),
+            child: Icon(Icons.search_rounded, key: ValueKey(focused), size: 24, color: c.brand),
           ),
           const SizedBox(width: 10),
           Expanded(

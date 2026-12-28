@@ -127,17 +127,26 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
         ),
         if (widget.onMode != null) ...[
           const SizedBox(height: 12),
-          Text(t.t('capacity.how'), style: Theme.of(context).textTheme.titleSmall),
-          for (final m in CapacityMode.values)
-            RadioListTile<CapacityMode>(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              value: m,
-              groupValue: widget.mode ?? CapacityMode.total,
-              onChanged: (v) => widget.onMode!(v ?? CapacityMode.total),
-              title: Text(t.t('capacity.${m.apiName}', {'n': widget.capacity.text.isEmpty ? 'N' : widget.capacity.text})),
-              subtitle: Text(t.t('capacity.${m.apiName}.hint', {'n': widget.capacity.text.isEmpty ? 'N' : widget.capacity.text})),
+          Semantics(header: true, child: Text(t.t('capacity.how'), style: Theme.of(context).textTheme.titleMedium)),
+          const SizedBox(height: 8),
+          RadioGroup<CapacityMode>(
+            groupValue: widget.mode ?? CapacityMode.total,
+            onChanged: (v) => widget.onMode!(v ?? CapacityMode.total),
+            child: Column(
+              children: [
+                for (final m in CapacityMode.values)
+                  RadioListTile<CapacityMode>(
+                    contentPadding: const EdgeInsetsDirectional.only(end: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    tileColor: m == (widget.mode ?? CapacityMode.total) ? Theme.of(context).colorScheme.primaryContainer : null,
+                    dense: true,
+                    value: m,
+                    title: Text(t.t('capacity.${m.apiName}', {'n': widget.capacity.text.isEmpty ? 'N' : widget.capacity.text})),
+                    subtitle: Text(t.t('capacity.${m.apiName}.hint', {'n': widget.capacity.text.isEmpty ? 'N' : widget.capacity.text})),
+                  ),
+              ],
             ),
+          ),
         ],
         const SizedBox(height: 8),
         preview.when(
@@ -148,11 +157,28 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
             // a free referral needs no explanation: the box above says it
             if (_free || _previewPrice == 0) return const SizedBox.shrink();
             final tooHigh = p.maxPrice != null && (_previewPrice ?? 0) > p.maxPrice!;
-            return Text(
-              tooHigh
-                  ? t.t('post.priceTooHigh', {'max': t.number(p.maxPrice)})
-                  : t.t('post.net', {'direct': t.number(p.directNet), 'platform': t.number(p.platformNet)}),
-              style: tooHigh ? small?.copyWith(color: Theme.of(context).colorScheme.error) : small,
+            final scheme = Theme.of(context).colorScheme;
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: tooHigh ? scheme.errorContainer : scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(tooHigh ? Icons.error_outline : Icons.payments_outlined, color: tooHigh ? scheme.error : scheme.primary, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tooHigh
+                          ? t.t('post.priceTooHigh', {'max': t.number(p.maxPrice)})
+                          : t.t('post.net', {'direct': t.number(p.directNet), 'platform': t.number(p.platformNet)}),
+                      style: small?.copyWith(color: tooHigh ? scheme.error : scheme.onSurface),
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         ),
