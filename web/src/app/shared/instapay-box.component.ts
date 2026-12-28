@@ -35,7 +35,7 @@ import { Toast } from './shared';
 })
 export class InstapayBoxComponent {
   how = input<PaymentInstructions | undefined | null>();
-  /** The sentence above the number, e.g. "Send the consultation fee by InstaPay to the platform:". */
+  /** The sentence above the number, e.g. "Send the fee by InstaPay to the platform:". */
   intro = input.required<string>();
   private i18n = inject(I18n);
   private toast = inject(Toast);

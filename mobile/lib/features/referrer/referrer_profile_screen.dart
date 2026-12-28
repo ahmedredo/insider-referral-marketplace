@@ -174,7 +174,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        [p.roleTitle, p.companyName].whereType<String>().join(' · '),
+                        t.dots([p.roleTitle, p.companyName]),
                         style: theme.textTheme.titleSmall,
                       ),
                       const SizedBox(height: 6),
@@ -303,7 +303,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   ListTile(
                     leading: Icon(Icons.visibility_outlined, color: c.brand),
                     title: Text(t.t('ref.displayMode')),
-                    subtitle: Text(p.displayMode == DisplayMode.anonymous ? '${t.t('m.privacy.anonymous')} · ${p.nickname ?? ''}' : t.t('m.privacy.public')),
+                    subtitle: Text(p.displayMode == DisplayMode.anonymous ? t.dots([t.t('m.privacy.anonymous'), p.nickname]) : t.t('m.privacy.public')),
                     trailing: Icon(Icons.chevron_right_rounded, color: c.faint),
                     onTap: () => context.push(Paths.privacy),
                   ),

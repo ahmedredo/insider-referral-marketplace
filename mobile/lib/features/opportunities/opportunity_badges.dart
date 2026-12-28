@@ -24,7 +24,7 @@ class OpportunityBadges extends ConsumerWidget {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (o.specialization != null) ToneChip(o.specialization!.name, Tone.info),
+        if (o.specialization != null) ToneChip(t.category('spec', o.specialization!.code, o.specialization!.name), Tone.info),
         if (o.seniority != null) ToneChip(t.t('seniority.${o.seniority}'), Tone.muted),
         if (o.internal) ToneChip(t.t('opp.internal'), Tone.info),
         if (o.employmentType != null) ToneChip(t.t('employment.${o.employmentType!.wire}'), Tone.muted),

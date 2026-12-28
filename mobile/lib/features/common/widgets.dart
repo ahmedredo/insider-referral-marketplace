@@ -64,9 +64,12 @@ class Ltr extends StatelessWidget {
   final TextStyle? style;
 
   @override
-  Widget build(BuildContext context) => Directionality(
+  Widget build(BuildContext context) => Text(
+    text,
+    style: style,
     textDirection: TextDirection.ltr,
-    child: Text(text, style: style, textDirection: TextDirection.ltr),
+    // still lined up with the Arabic text around it
+    textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : null,
   );
 }
 

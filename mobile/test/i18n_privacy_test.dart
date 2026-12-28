@@ -7,22 +7,78 @@ import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/config.dart';
 import 'package:insider_referral/core/i18n/i18n.dart';
 import 'package:insider_referral/core/privacy.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 Map<String, String> _read(String file) =>
     (jsonDecode(File('assets/i18n/$file').readAsStringSync()) as Map<String, dynamic>).map((k, v) => MapEntry(k, '$v'));
 
 void main() {
-  final dicts = Dictionaries(en: _read('en.json'));
+  final dicts = Dictionaries(ar: _read('ar.json'), en: _read('en.json'));
   final en = I18n(Lang.en, dicts);
+  final ar = I18n(Lang.ar, dicts);
+
+  setUpAll(initializeDateFormatting);   // main() does this in the app
 
   group('translations', () {
-    test('English only, like the website: no Arabic dictionaries, no escaped characters', () {
-      expect(File('assets/i18n/ar.json').existsSync(), isFalse);
+    test('no escaped characters in the generated English file', () {
       expect(
         dicts.en.values.where((v) => RegExp(r'\u[0-9a-fA-F]{4}').hasMatch(v)),
         isEmpty,
         reason: 'sync_i18n.js must decode unicode escapes',
       );
+    });
+
+    test('everything the app shows has Arabic text (add new keys to assets/i18n/ar.json too)', () {
+      final source = [
+        for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) f.readAsStringSync(),
+      ].join('\n');
+      final literals = {for (final m in RegExp(r"'([a-zA-Z]\w*(?:\.\w+)+)'").allMatches(source)) m[1]!};
+      // keys built in code: 'status.${...}', 'm.j.now.$who'
+      final prefixes = {for (final m in RegExp(r"'([a-zA-Z]\w*\.[\w.]*)\$").allMatches(source)) m[1]!};
+      expect(prefixes.length, greaterThan(20), reason: 'the scan should find the built keys');
+      final shown = dicts.en.keys.where(
+        // cat.*: the website's category admin; the app's own cat.<kind>.<code> names are only in ar.json
+        (k) => !k.startsWith('cat.') && (literals.contains(k) || literals.contains(k.replaceFirst(RegExp(r'\.free$'), '')) || prefixes.any(k.startsWith)),
+      );
+      expect(shown.length, greaterThan(900));
+      expect(shown.where((k) => !dicts.ar.containsKey(k)).toList(), isEmpty);
+    });
+
+    test('Arabic texts keep the same {values} as the English ones, and no key is left over', () {
+      Set<String> values(String s) => {for (final m in RegExp(r'\{(\w+)\}').allMatches(s)) m[1]!};
+      final names = {'app.name', 'req.linkedin', 'setup.linkedinTitle', 'm.auth.linkedinHint'};
+      for (final MapEntry(:key, :value) in dicts.ar.entries) {
+        if (!names.contains(key)) expect(value, matches(RegExp('[\u0621-\u064A]')), reason: '$key is not Arabic');
+        if (key.startsWith('cat.')) continue;   // category names: the English ones come from the server
+        final base = dicts.en[key.split('#').first];
+        expect(base, isNotNull, reason: '$key is not an English key any more');
+        // a counted wording may spell the number out ("محترفان")
+        if (key.contains('#')) {
+          expect(values(base!), containsAll(values(value)), reason: key);
+        } else {
+          expect(values(value), values(base!), reason: key);
+        }
+      }
+    });
+
+    test('Arabic: right-to-left, counted nouns, 0-9 digits, English names isolated', () {
+      expect(ar.direction.name, 'rtl');
+      expect(Lang.parse(null), Lang.en);
+      expect(Lang.parse('ar'), Lang.ar);
+      expect([for (final n in [1, 2, 5, 11, 103]) ar.t('m.dur.minutes', {'n': ar.number(n)})],
+          ['دقيقة واحدة', 'دقيقتين', '5 دقائق', '11 دقيقة', '103 دقائق']);
+      expect(ar.t('opp.followCompany', {'company': 'Nokia'}), 'أخبرني بالوظائف الجديدة في \u2068Nokia\u2069');
+      expect(ar.money(1500), '1,500 ج.م');
+      final date = ar.date(DateTime(2026, 12, 28, 18, 5));
+      expect(date, contains('ديسمبر'));
+      expect(date, contains('28'));
+      expect(date, isNot(matches(RegExp('[\u0660-\u0669]'))));
+      expect(ar.list(['أ', 'ب']), 'أ، ب');
+      expect(ar.dots(['Nokia', null, '', '1 نوفمبر']), '\u2068Nokia\u2069 · \u20681 نوفمبر\u2069');
+      expect(en.dots(['Nokia', null, '1 Nov']), 'Nokia · 1 Nov');
+      expect(ar.category('field', 'engineering', 'Engineering'), 'الهندسة');
+      expect(ar.category('field', 'added-later', 'Added Later'), 'Added Later');
+      expect(en.category('field', 'engineering', 'Engineering'), 'Engineering');
     });
 
     test('generated files are up to date with the web dictionaries', () {

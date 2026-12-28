@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app.dart' show useGoogleFontsProvider;
 import '../../core/app_mode.dart';
+import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Gives a page the colour of the side I'm on there, whatever the app's mode: a request I review opened from a
@@ -16,7 +17,7 @@ class SideTheme extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (referring == (ref.watch(appModeProvider) == AppMode.referring)) return child;
-    final theme = buildTheme(Theme.of(context).brightness, fonts: ref.watch(useGoogleFontsProvider), referring: referring);
+    final theme = buildTheme(Theme.of(context).brightness, lang: ref.watch(langProvider), fonts: ref.watch(useGoogleFontsProvider), referring: referring);
     return AnimatedTheme(data: theme, child: child);
   }
 }

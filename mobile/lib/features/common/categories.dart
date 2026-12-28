@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import 'sheets.dart';
@@ -47,7 +48,7 @@ IconData categoryIcon(String code) => switch (code) {
 };
 
 /// "Software & IT, Design & Creative" for [codes], in the order given.
-String categoryNames(Taxonomy? tx, List<String> codes) => codes.map((c) => tx?.field(c)?.name ?? c).join(', ');
+String categoryNames(Taxonomy? tx, List<String> codes, I18n t) => t.list(codes.map((c) => tx?.field(c)?.name ?? c));
 
 /// "What's your line of work?": every main field as a big tile (icon, name, and a few of its specializations so
 /// people can tell which one is theirs). Pick up to five. Only whole fields are picked, never specializations.
@@ -129,7 +130,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       ],
     );
     if (tx.hasError) {
-      return Scaffold(appBar: appBar, body: ErrorView(error: tx.error!, onRetry: () => ref.invalidate(taxonomyProvider)));
+      return Scaffold(appBar: appBar, body: ErrorView(error: tx.error!, onRetry: () => reloadTaxonomy(ref)));
     }
     if (!tx.hasValue || _picked == null) {
       return Scaffold(appBar: appBar, body: const SkeletonList(count: 4, cardHeight: 90));
@@ -215,10 +216,10 @@ class _CategoryTile extends ConsumerWidget {
     final c = context.colors;
     final examples = field.specializations.take(3).map((s) => s.name).toList();
     final more = field.specializations.length - examples.length;
-    final hint = [
+    final hint = t.dots([
       ...examples,
       if (more > 0) t.t('m.cat.more'),
-    ].join(' · ');
+    ]);
     const radius = BorderRadius.all(Radius.circular(16));
     return Semantics(
       button: true,

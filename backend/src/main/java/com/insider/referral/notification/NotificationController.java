@@ -25,7 +25,7 @@ public class NotificationController {
         }
     }
 
-    public record DeviceTokenRequest(@NotBlank String token, @NotNull DeviceToken.Platform platform) {}
+    public record DeviceTokenRequest(@NotBlank String token, @NotNull DeviceToken.Platform platform, String lang) {}
 
     private final NotificationService notifications;
     private final DeviceTokenRepository devices;
@@ -64,7 +64,7 @@ public class NotificationController {
         notifications.markAllRead(me.id());
     }
 
-    /** Mobile apps register their FCM token after login. */
+    /** Mobile apps register their FCM token after login, and again when the person changes the app's language. */
     @PostMapping("/devices")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
@@ -73,6 +73,7 @@ public class NotificationController {
         t.setToken(body.token());
         t.setUserId(me.id()); // a token moves to whoever logged in last on that device
         t.setPlatform(body.platform());
+        t.setLang(DeviceToken.Lang.of(body.lang()));
         if (t.getCreatedAt() == null) t.setCreatedAt(Instant.now(clock));
         devices.save(t);
     }

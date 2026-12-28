@@ -11,8 +11,35 @@ import '../../core/theme/app_theme.dart';
 import 'sheets.dart';
 import 'widgets.dart';
 
-/// Job categories for every profession (cached on the server for 10 minutes; kept while the app runs).
-final taxonomyProvider = FutureProvider<Taxonomy>((ref) => ref.watch(apiProvider).taxonomy());
+/// The categories as the server names them (English).
+final _serverTaxonomyProvider = FutureProvider<Taxonomy>((ref) => ref.watch(apiProvider).taxonomy());
+
+/// Job categories for every profession, named in the app's language (cached on the server for 10 minutes; kept while
+/// the app runs).
+final taxonomyProvider = FutureProvider<Taxonomy>((ref) async {
+  final t = ref.watch(i18nProvider);
+  return _translate(await ref.watch(_serverTaxonomyProvider.future), t);
+});
+
+/// Loads the categories again after a failure.
+void reloadTaxonomy(WidgetRef ref) => ref.invalidate(_serverTaxonomyProvider);
+
+Taxonomy _translate(Taxonomy tx, I18n t) {
+  if (!t.isAr) return tx;
+  return Taxonomy(
+    fields: [
+      for (final f in tx.fields)
+        JobField(
+          code: f.code,
+          name: t.category('field', f.code, f.name),
+          serverName: f.name,
+          specializations: [for (final s in f.specializations) Label(s.code, t.category('spec', s.code, s.name), s.name)],
+        ),
+    ],
+    industries: [for (final i in tx.industries) Label(i.code, t.category('industry', i.code, i.name), i.name)],
+    seniorities: tx.seniorities,
+  );
+}
 
 /// A whole field ("All of Engineering") or one specialization. Both null = any profession.
 class Profession {
@@ -38,8 +65,19 @@ String? professionLabel(Taxonomy? tx, Profession p, I18n t) {
   return null;
 }
 
-/// Lower case without accents or extra spaces, for matching typed text against names.
-String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+/// Lower case without extra spaces, for matching typed text against names. Arabic letters people type
+/// interchangeably (أ إ آ ا, ة ه, ى ي) count as the same, and vowel marks are ignored.
+String _norm(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
+    .replaceAll(RegExp('[أإآ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+/// The typed text [q] is in the shown name or in the server's English one.
+bool _matches(String q, String name, String? serverName) => _norm(name).contains(q) || (serverName != null && _norm(serverName).contains(q));
 
 /// Searchable list of professions grouped by field. [allowField]: a whole field can be picked (filters, alerts);
 /// [anyLabel]: an "any profession" row (returns [Profession.any]). Null when dismissed.
@@ -107,10 +145,10 @@ class _ProfessionSheetState extends ConsumerState<_ProfessionSheet> {
 
     if (widget.anyLabel != null && q.isEmpty) rows.add(tile(widget.anyLabel!, Profession.any, header: true));
     for (final f in widget.tx.fields) {
-      final fieldHit = q.isEmpty || _norm(f.name).contains(q);
+      final fieldHit = q.isEmpty || _matches(q, f.name, f.serverName);
       final specs = [
         for (final s in f.specializations)
-          if (fieldHit || _norm(s.name).contains(q)) s,
+          if (fieldHit || _matches(q, s.name, s.serverName)) s,
       ];
       if (!fieldHit && specs.isEmpty) continue;
       final open = q.isNotEmpty || _open.contains(f.code);

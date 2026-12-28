@@ -331,7 +331,7 @@ class _InterestsCard extends ConsumerWidget {
       if (i.companyId != null) companies.where((c) => c.id == i.companyId).firstOrNull?.name ?? '#${i.companyId}',
       if (i.location != null) i.location!,
     ];
-    return parts.join(' · ');
+    return t.dots(parts);
   }
 
   Future<void> _change(BuildContext context, WidgetRef ref, Future<void> Function() action) async {

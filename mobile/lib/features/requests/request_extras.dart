@@ -86,7 +86,7 @@ class _ProofsCardState extends ConsumerState<ProofsCard> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(t.t('proof.type.${p.type.wire}')),
-                subtitle: Text('${t.t(p.mine ? 'chat.you' : 'actor.${p.uploadedByRole.wire}')} · ${t.date(p.createdAt)}'),
+                subtitle: Text(t.dots([t.t(p.mine ? 'chat.you' : 'actor.${p.uploadedByRole.wire}'), t.date(p.createdAt)])),
                 trailing: TextButton(
                   onPressed: () async {
                     try {

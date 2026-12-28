@@ -271,7 +271,7 @@ export class OpportunityDetailComponent implements OnInit {
   /** 0 is a free referral; empty means the default fee. */
   joinFee() { const p = this.join.price as unknown; return p === null || p === undefined || p === '' ? undefined : Number(p); }
   loadPreview() { this.api.payoutPreview(this.joinFee()).subscribe(p => this.preview.set(p)); }
-  /** "No consultation fee": the fee becomes 0; unticking puts the last fee back. */
+  /** "Free, no fee": the fee becomes 0; unticking puts the last fee back. */
   private lastJoinFee = 200;
   setJoinNoFee(free: boolean) {
     const now = this.joinFee();

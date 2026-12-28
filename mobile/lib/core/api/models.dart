@@ -646,18 +646,24 @@ class Company {
 
 /// A code with its display name, e.g. ("civil-engineering", "Civil Engineering").
 class Label {
-  const Label(this.code, this.name);
+  const Label(this.code, this.name, [this.serverName]);
 
   final String code, name;
+
+  /// The server's English name when [name] is translated, so a search finds both.
+  final String? serverName;
 
   static Label? fromJson(Object? j) => j is Map ? Label('${j['code'] ?? ''}', '${j['name'] ?? j['code'] ?? ''}') : null;
 }
 
 /// A field of work with its specializations (Engineering › Civil Engineering).
 class JobField {
-  const JobField({required this.code, required this.name, this.specializations = const []});
+  const JobField({required this.code, required this.name, this.serverName, this.specializations = const []});
 
   final String code, name;
+
+  /// See [Label.serverName].
+  final String? serverName;
   final List<Label> specializations;
 
   factory JobField.fromJson(Json j) => JobField(

@@ -56,7 +56,7 @@ class LinkedinHowTo extends StatelessWidget {
             border: Border.all(color: theme.colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Ltr(linkedinMessage(t, code), style: theme.textTheme.bodyMedium),
+          child: Text(linkedinMessage(t, code), style: theme.textTheme.bodyMedium),
         ),
       ],
     );

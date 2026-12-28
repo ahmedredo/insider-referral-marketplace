@@ -285,7 +285,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
                               child: TextButton.icon(
                                 onPressed: () => ref.read(opportunityFeedProvider.notifier).loadMore(),
                                 icon: const Icon(Icons.refresh),
-                                label: Text('${t.error(d.moreError!)} · ${t.t('m.common.retry')}'),
+                                label: Text(t.dots([t.error(d.moreError!), t.t('m.common.retry')])),
                               ),
                             );
                           }
@@ -392,7 +392,10 @@ class OpportunityCard extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${o.openOffers == 1 ? t.t('opp.referrersOne') : t.t('opp.referrers', {'n': t.number(o.openOffers)})} · ${t.date(o.createdAt, withTime: false)}',
+                t.dots([
+                  o.openOffers == 1 ? t.t('opp.referrersOne') : t.t('opp.referrers', {'n': t.number(o.openOffers)}),
+                  t.date(o.createdAt, withTime: false),
+                ]),
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],
@@ -426,7 +429,7 @@ class _SkillHint extends ConsumerWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (g.narrower.isNotEmpty)
-            Text(t.t('skills.includes', {'list': '${g.narrower.take(5).join(', ')}${g.narrower.length > 5 ? ' …' : ''}'}), style: muted),
+            Text(t.t('skills.includes', {'list': '${t.list(g.narrower.take(5))}${g.narrower.length > 5 ? ' …' : ''}'}), style: muted),
           if (others.isNotEmpty) ...[
             Text(t.t('skills.alsoTry'), style: muted),
             for (final s in others) ActionChip(label: Text(s), visualDensity: VisualDensity.compact, onPressed: () => onPick(s)),
@@ -533,7 +536,7 @@ class _ForYouStrip extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      categoryNames(tx, codes),
+                      categoryNames(tx, codes, t),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(color: c.muted),

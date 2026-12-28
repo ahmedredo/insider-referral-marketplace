@@ -10,7 +10,7 @@ String referrerLabel(PublicReferrer r, I18n i18n) {
   if (!r.anonymous) return name;
   if (name.isNotEmpty && !name.startsWith('Anonymous ')) return name;
   final role = r.roleTitle?.trim() ?? '';
-  return role.isEmpty ? i18n.t('opp.anonymous') : '${i18n.t('opp.anonymous')} · $role';
+  return role.isEmpty ? i18n.t('opp.anonymous') : i18n.dots([i18n.t('opp.anonymous'), role]);
 }
 
 /// Photo to show, or null. For anonymous referrers the server sends their nickname picture, never their real one.

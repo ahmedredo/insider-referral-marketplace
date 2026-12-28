@@ -20,6 +20,7 @@ class App extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fonts = ref.watch(useGoogleFontsProvider);
+    final lang = ref.watch(langProvider);
     // job hunting is teal, referring is indigo: switching the mode glides the whole app to the other colour
     final referring = ref.watch(appModeProvider) == AppMode.referring;
     return MaterialApp.router(
@@ -30,12 +31,12 @@ class App extends ConsumerWidget {
       // on a laptop-wide browser: side menu + a centred column (phones unchanged)
       builder: (context, child) =>
           IPhoneLayer(child: NotificationPopupHost(child: WideFrame(child: child ?? const SizedBox.shrink()))),
-      // English only, left-to-right, like the website
-      locale: Lang.en.locale,
-      supportedLocales: [Lang.en.locale],
+      // Arabic turns the whole app right-to-left through the localizations delegates
+      locale: lang.locale,
+      supportedLocales: [for (final l in Lang.values) l.locale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildTheme(Brightness.light, fonts: fonts, referring: referring),
-      darkTheme: buildTheme(Brightness.dark, fonts: fonts, referring: referring),
+      theme: buildTheme(Brightness.light, lang: lang, fonts: fonts, referring: referring),
+      darkTheme: buildTheme(Brightness.dark, lang: lang, fonts: fonts, referring: referring),
       themeAnimationDuration: const Duration(milliseconds: 450),
       themeAnimationCurve: Curves.easeOutCubic,
       themeMode: ref.watch(themeModeProvider),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../i18n/i18n.dart';
+
 /// Status tones shared with the web app (web/src/styles.scss): info / good / bad / warn / muted.
 /// Always shown together with a text label, never colour alone.
 enum Tone { info, good, bad, warn, muted }
@@ -209,9 +211,36 @@ abstract final class AppRadius {
   static const lg = BorderRadius.all(Radius.circular(16));
 }
 
-/// Material 3 theme built from the web tokens. Inter, like the website. [fonts] is off in tests (no network).
+/// Arabic letters join, so any letter spacing breaks words apart; it is zero in every style.
+TextTheme _arabicText(TextTheme t, bool fonts) {
+  TextStyle? face(TextStyle? s) {
+    final joined = s?.copyWith(letterSpacing: 0);
+    return fonts && joined != null ? GoogleFonts.ibmPlexSansArabic(textStyle: joined) : joined;
+  }
+
+  return TextTheme(
+    displayLarge: face(t.displayLarge),
+    displayMedium: face(t.displayMedium),
+    displaySmall: face(t.displaySmall),
+    headlineLarge: face(t.headlineLarge),
+    headlineMedium: face(t.headlineMedium),
+    headlineSmall: face(t.headlineSmall),
+    titleLarge: face(t.titleLarge),
+    titleMedium: face(t.titleMedium),
+    titleSmall: face(t.titleSmall),
+    bodyLarge: face(t.bodyLarge),
+    bodyMedium: face(t.bodyMedium),
+    bodySmall: face(t.bodySmall),
+    labelLarge: face(t.labelLarge),
+    labelMedium: face(t.labelMedium),
+    labelSmall: face(t.labelSmall),
+  );
+}
+
+/// Material 3 theme built from the web tokens. Inter, like the website; Arabic uses IBM Plex Sans Arabic (Inter has
+/// no Arabic letters). [fonts] is off in tests (no network).
 /// [referring]: the referring mode's indigo accent instead of teal.
-ThemeData buildTheme(Brightness brightness, {bool fonts = true, bool referring = false}) {
+ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = true, bool referring = false}) {
   final dark = brightness == Brightness.dark;
   final c = referring ? (dark ? AppColors.referDark : AppColors.referLight) : (dark ? AppColors.dark : AppColors.light);
 
@@ -255,7 +284,7 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true, bool referring =
   final inter = fonts ? GoogleFonts.interTextTheme(plain) : plain;
   TextStyle? tight(TextStyle? s) => s?.copyWith(letterSpacing: 0);
   // web: h1 1.65rem/700, h2 1.25rem/650, h3 1.05rem/650, body 15px, labels .88rem/600, line-height 1.55
-  final text = inter.copyWith(
+  final sized = inter.copyWith(
     headlineSmall: inter.headlineSmall?.copyWith(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.2, height: 1.25),
     titleLarge: inter.titleLarge?.copyWith(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -.15, height: 1.25),
     titleMedium: tight(inter.titleMedium)?.copyWith(fontSize: 16.5, fontWeight: FontWeight.w600, height: 1.3),
@@ -266,6 +295,7 @@ ThemeData buildTheme(Brightness brightness, {bool fonts = true, bool referring =
     labelLarge: tight(inter.labelLarge)?.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600),
     labelMedium: tight(inter.labelMedium)?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
   );
+  final text = lang == Lang.ar ? _arabicText(sized, fonts) : sized;
 
   OutlineInputBorder field(Color color, [double width = 1]) => OutlineInputBorder(
     borderRadius: AppRadius.sm,

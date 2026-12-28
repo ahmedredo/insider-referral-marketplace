@@ -1,10 +1,12 @@
-// Every screen on small phones, with large phone font sizes and with the keyboard open: no layout may overflow
+// Every screen in both languages on small phones, with large phone font sizes and with the keyboard open: no layout may overflow
 // (no yellow-black "OVERFLOWED" stripes) and no text field may be squeezed out of sight.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/auth/token_store.dart';
+import 'package:insider_referral/core/i18n/i18n.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'candidate_flows_test.dart' as cand;
 import 'referrer_flows_test.dart' as refr;
@@ -50,17 +52,19 @@ const referrerPages = [
 ];
 
 void main() {
-  for (final phone in phones) {
-    group(phone.name, () {
+  setUpAll(initializeDateFormatting);
+  for (final (lang, phone) in [for (final l in Lang.values) for (final p in phones) (l, p)]) {
+    group('${lang.name}, ${phone.name}', () {
       testWidgets('signed out', (tester) async {
-        await _check(tester, phone, FakeAdapter(withRefresh((o) async => (404, {'code': 'NOT_FOUND', 'message': ''}))), null, guestPages);
+        await _check(tester, lang, phone, FakeAdapter(withRefresh((o) async => (404, {'code': 'NOT_FOUND', 'message': ''}))), null, guestPages);
       });
       testWidgets('job seeker', (tester) async {
-        await _check(tester, phone, cand.Backend().adapter, signedInStore(), candidatePages);
+        await _check(tester, lang, phone, cand.Backend().adapter, signedInStore(), candidatePages);
       });
       testWidgets('referrer', (tester) async {
         await _check(
           tester,
+          lang,
           phone,
           refr.Backend().adapter,
           signedInStore(role: 'REFERRER', roles: ['CANDIDATE', 'REFERRER'])..referrerStatus = VerificationStatus.verified,
@@ -71,10 +75,10 @@ void main() {
   }
 }
 
-Future<void> _check(WidgetTester tester, Phone phone, FakeAdapter adapter, MemoryTokenStore? store, List<String> pages) async {
+Future<void> _check(WidgetTester tester, Lang lang, Phone phone, FakeAdapter adapter, MemoryTokenStore? store, List<String> pages) async {
   tester.platformDispatcher.textScaleFactorTestValue = phone.textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  final c = await pumpApp(tester, adapter: adapter, store: store, size: phone.size);
+  final c = await pumpApp(tester, adapter: adapter, store: store, lang: lang, size: phone.size);
   if (phone.keyboard > 0) {
     tester.view.viewInsets = FakeViewPadding(bottom: phone.keyboard);
     addTearDown(tester.view.resetViewInsets);

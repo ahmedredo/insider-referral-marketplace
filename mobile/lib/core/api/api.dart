@@ -307,8 +307,9 @@ class Api {
   );
   Future<void> markNotificationRead(int id) => _void(_dio.post('$_b/notifications/$id/read'));
   Future<void> markAllNotificationsRead() => _void(_dio.post('$_b/notifications/read-all'));
-  Future<void> registerDevice(String token, DevicePlatform platform) =>
-      _void(_dio.post('$_b/devices', data: {'token': token, 'platform': platform.wire}));
+  /// [lang] (en or ar) is the language this phone's push notifications come in.
+  Future<void> registerDevice(String token, DevicePlatform platform, String lang) =>
+      _void(_dio.post('$_b/devices', data: {'token': token, 'platform': platform.wire, 'lang': lang}));
   Future<void> unregisterDevice(String token) => _void(_dio.delete('$_b/devices/${Uri.encodeComponent(token)}'));
 
   // ---- chat & proofs

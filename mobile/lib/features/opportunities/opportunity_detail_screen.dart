@@ -153,7 +153,12 @@ class _JobCard extends ConsumerWidget {
                     ActionChip(
                       visualDensity: VisualDensity.compact,
                       tooltip: t.t('tx.moreLikeThis'),
-                      label: Text(o.field != null ? '${o.field!.name} › ${o.specialization!.name}' : o.specialization!.name),
+                      label: Text(
+                        [
+                          if (o.field != null) t.category('field', o.field!.code, o.field!.name),
+                          t.category('spec', o.specialization!.code, o.specialization!.name),
+                        ].join(' › '),
+                      ),
                       onPressed: () {
                         ref
                             .read(opportunityFilterProvider.notifier)
@@ -161,7 +166,7 @@ class _JobCard extends ConsumerWidget {
                         context.go(Paths.opportunities);
                       },
                     ),
-                  if (o.industry != null) Text(o.industry!.name, style: theme.textTheme.bodySmall),
+                  if (o.industry != null) Text(t.category('industry', o.industry!.code, o.industry!.name), style: theme.textTheme.bodySmall),
                 ],
               ),
             ],
@@ -266,7 +271,7 @@ class ReferrerOfferCard extends ConsumerWidget {
                     children: [
                       Text(label, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                       Text(
-                        [r.roleTitle, r.companyName].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+                        t.dots([r.roleTitle, r.companyName]),
                         style: theme.textTheme.bodySmall,
                       ),
                     ],

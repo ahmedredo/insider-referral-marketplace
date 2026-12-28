@@ -5,7 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Text for push notifications and emails (the web app renders in-app text itself).
+ * Text for push notifications and emails (the apps render in-app text themselves). This is the English; phones whose
+ * app is in Arabic get {@link ArabicNotificationTexts}. A new type or variant needs both.
  * Placeholders like {amount} are filled from the notification payload.
  */
 public final class NotificationTexts {
@@ -30,15 +31,15 @@ public final class NotificationTexts {
                     "Your account wasn't approved: {reasonLabel}. {note} Update your profile and ask for a review again.")),
             Map.entry(NotificationType.NEW_OPPORTUNITY_MATCH, new Text("A new opportunity for you", "{title} at {company}")),
             Map.entry(NotificationType.OPPORTUNITY_HANDED_OVER, new Text("You now manage a post", "The person who posted {title} stopped referring on it. It stays open, and you now manage it.")),
-            Map.entry(NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunity at your company", "{title} at {company}. Want to offer consultation and referrals for it? Set your consultation fee.")),
+            Map.entry(NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunity at your company", "{title} at {company}. Want to help someone get this job? Set your fee.")),
             Map.entry(NotificationType.NEW_REQUEST, new Text("New referral request", "Someone asked you to review their CV for {opportunityTitle}.")),
             Map.entry(NotificationType.REQUEST_STATUS_CHANGED, new Text("Request update", "{job}: {statusLine}")),
             Map.entry(NotificationType.REQUEST_EXPIRING_SOON, new Text("A request is about to expire", "The request for {job} expires in 24 hours. Please respond.")),
             Map.entry(NotificationType.NEW_CHAT_MESSAGE, new Text("New message", "New messages ({count}) about {job}.")),
-            Map.entry(NotificationType.PAYMENT_DUE, new Text("Consultation fee due", "Congrats on being selected for an interview! Your consultation fee of {amount} EGP is due for {job}. Your points are on hold until you pay it and attach the proof.")),
-            Map.entry(NotificationType.PAYMENT_REMINDER, new Text("Consultation fee reminder", "The {amount} EGP consultation fee is still due for {job}.")),
-            Map.entry(NotificationType.PAYMENT_MARKED_PAID, new Text("Consultation fee sent", "The candidate says they sent the {amount} EGP consultation fee for {job}. Please check and confirm.")),
-            Map.entry(NotificationType.PAYMENT_CONFIRMED, new Text("Consultation fee confirmed", "The consultation fee for {job} is confirmed. Thank you!")),
+            Map.entry(NotificationType.PAYMENT_DUE, new Text("Please pay the fee", "Congrats on being selected for an interview! Please pay the {amount} EGP fee for {job}. Your points are paused until you pay it and attach the proof.")),
+            Map.entry(NotificationType.PAYMENT_REMINDER, new Text("Fee reminder", "Please pay the {amount} EGP fee for {job}.")),
+            Map.entry(NotificationType.PAYMENT_MARKED_PAID, new Text("Fee sent", "The candidate says they sent the {amount} EGP fee for {job}. Please check and confirm.")),
+            Map.entry(NotificationType.PAYMENT_CONFIRMED, new Text("Fee confirmed", "The fee for {job} is confirmed. Thank you!")),
             Map.entry(NotificationType.PAYOUT_SENT, new Text("Your payout was sent", "{amount} EGP was sent to you (reference {reference}).")),
             Map.entry(NotificationType.COMMISSION_DUE, new Text("Commission due", "Platform commission of {amount} EGP is due. Send it to ProLink's InstaPay shown on your Commissions page, then upload the proof to keep posting opportunities.")),
             Map.entry(NotificationType.COMMISSION_OVERDUE, new Text("Commission overdue", "Your commission of {amount} EGP is overdue. You can't accept new requests until it's paid.")),
@@ -51,7 +52,7 @@ public final class NotificationTexts {
             Map.entry(NotificationType.INTERVIEW_PREP, new Text("Your job seeker got an interview", "The job seeker you referred for {job} got an interview. They can message you now: help them prepare.")),
             Map.entry(NotificationType.STATUS_CHECK, new Text("Any news from {company}?", "Did you get an interview for {opportunityTitle}? Tap to answer: interview, not yet, or rejected.")),
             Map.entry(NotificationType.STATUS_CHECK_REMINDER, new Text("Please answer: any news from {company}?", "Tell us about {opportunityTitle}. If you don't answer by tomorrow, you can't send new requests until you do.")),
-            Map.entry(NotificationType.INTERVIEW_CONFIRM_NEEDED, new Text("Did you get an interview?", "Your referrer says you got an interview for {job}. Open it and tell us what happened. Your points are on hold until you answer.")),
+            Map.entry(NotificationType.INTERVIEW_CONFIRM_NEEDED, new Text("Did you get an interview?", "Your referrer says you got an interview for {job}. Open it and tell us what happened. Your points are paused until you answer.")),
             Map.entry(NotificationType.NEW_PROOF, new Text("New proof", "A new proof was added to the request for {job}.")),
             Map.entry(NotificationType.VERIFICATION_APPROVED, new Text("You're verified", "Your profile is verified. You can now post opportunities and accept requests.")),
             Map.entry(NotificationType.VERIFICATION_REJECTED, new Text("Verification rejected", "Your verification was rejected: {reason}")),
@@ -65,7 +66,7 @@ public final class NotificationTexts {
             NotificationType.NEW_OPPORTUNITY_MATCH, new Text("New opportunities for you",
                     "{count} new opportunities match what you're looking for. Latest: {title} at {company}."),
             NotificationType.NEW_OPPORTUNITY_IN_COMPANY, new Text("New opportunities at your company",
-                    "{count} new opportunities at {company}. Latest: {title}. Set your consultation fee to offer referrals."));
+                    "{count} new opportunities at {company}. Latest: {title}. Set your fee to offer referrals."));
 
     /** Chat, by who it is for (variant) and whether there are more than one unread (.MANY). */
     private static final Map<String, Text> CHAT = Map.of(
@@ -108,7 +109,7 @@ public final class NotificationTexts {
             Map.entry("ACCEPTED", "Accepted. The referrer plans to refer the CV."),
             Map.entry("REFERRED", "The CV was referred to HR."),
             Map.entry("INTERVIEW_SCHEDULED", "Interview confirmed. Good luck!"),
-            Map.entry("PAID", "The consultation fee is paid."),
+            Map.entry("PAID", "The fee is paid."),
             Map.entry("COMPLETED", "Completed. This referral is all done."),
             Map.entry("REJECTED", "The referrer decided it isn't a match."),
             Map.entry("EXPIRED", "Expired. Time ran out before the next step."),
@@ -164,6 +165,15 @@ public final class NotificationTexts {
     public static String body(NotificationType type, Map<String, Object> payload) {
         Text t = text(type, payload);
         return t == null ? "" : fill(t.body(), payload == null ? Map.of() : payload);
+    }
+
+    /** In the phone's language. */
+    public static String title(NotificationType type, Map<String, Object> payload, DeviceToken.Lang lang) {
+        return lang == DeviceToken.Lang.AR ? ArabicNotificationTexts.title(type, payload) : title(type, payload);
+    }
+
+    public static String body(NotificationType type, Map<String, Object> payload, DeviceToken.Lang lang) {
+        return lang == DeviceToken.Lang.AR ? ArabicNotificationTexts.body(type, payload) : body(type, payload);
     }
 
     private static String fill(String template, Map<String, Object> payload) {
