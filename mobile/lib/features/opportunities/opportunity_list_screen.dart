@@ -127,35 +127,8 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
   }
 
   Future<void> _pickLocation(I18n t) async {
-    final c = TextEditingController(text: _f.location);
-    final v = await showModalBottomSheet<String>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(ctx).bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(t.t('opp.location'), style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 16),
-            TextField(
-              controller: c,
-              autofocus: true,
-              decoration: InputDecoration(hintText: t.t('m.opp.locationHint')),
-              textInputAction: TextInputAction.done,
-              onSubmitted: (s) => Navigator.pop(ctx, s),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(t.t('m.opp.apply'))),
-            TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(t.t('m.opp.anyLocation'))),
-          ],
-        ),
-      ),
-    );
-    c.dispose();
-    if (v != null) _set(_f.copyWith(location: v.trim()));
+    final v = await pickCity(context, selected: _f.location, anyLabel: t.t('opp.anyLocation'));
+    if (v != null) _set(_f.copyWith(location: v));
   }
 
   @override
@@ -240,7 +213,7 @@ class _OpportunityListScreenState extends ConsumerState<OpportunityListScreen> {
                   onTap: () => _pickEmployment(t),
                 ),
                 _FilterChip(
-                  label: f.location.isEmpty ? t.t('opp.location') : f.location,
+                  label: f.location.isEmpty ? t.t('opp.location') : t.city(f.location),
                   active: f.location.isNotEmpty,
                   onTap: () => _pickLocation(t),
                 ),
@@ -385,7 +358,7 @@ class OpportunityCard extends ConsumerWidget {
                       children: [
                         Icon(Icons.place_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 2),
-                        Text(o.location!, style: theme.textTheme.bodySmall),
+                        Text(t.city(o.location!), style: theme.textTheme.bodySmall),
                       ],
                     ),
                 ],

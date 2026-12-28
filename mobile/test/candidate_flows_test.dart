@@ -225,6 +225,48 @@ void main() {
     expect(find.text('Engineer 0'), findsOneWidget);
   });
 
+  testWidgets('opportunities: the location filter is a list of Egypt\'s cities with a search box', (tester) async {
+    final b = Backend();
+    final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
+    c.read(routerProvider).go('/opportunities');
+    await tester.pumpAndSettle();
+    Future<void> open(String chip) async {
+      final bar = find.descendant(
+        of: find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(find.descendant(of: bar, matching: find.text(chip)), 200, scrollable: bar.first);
+      await tester.tap(find.descendant(of: bar, matching: find.text(chip)));
+      await tester.pumpAndSettle();
+    }
+
+    await open(en.t('opp.location'));
+    expect(inSheet(find.text('Cairo')), findsOneWidget);
+    expect(inSheet(find.text('Giza')), findsOneWidget);
+    await tester.enterText(inSheet(find.byType(TextField)), 'الاسكندريه');
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text('Alexandria')), findsNothing, reason: 'the English app searches English names');
+    await tester.enterText(inSheet(find.byType(TextField)), 'alex');
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text('Cairo')), findsNothing);
+    await tester.tap(inSheet(find.text('Alexandria')));
+    await tester.pumpAndSettle();
+    expect(b.searches.last['location'], 'Alexandria');
+
+    // a place that isn't in the list
+    await open('Alexandria');
+    await tester.enterText(inSheet(find.byType(TextField)), 'Maadi');
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet(find.text(en.t('m.opp.useTyped', {'text': 'Maadi'}))));
+    await tester.pumpAndSettle();
+    expect(b.searches.last['location'], 'Maadi');
+
+    await open('Maadi');
+    await tester.tap(inSheet(find.text(en.t('opp.anyLocation'))));
+    await tester.pumpAndSettle();
+    expect(b.searches.last['location'], anyOf(isNull, isEmpty));
+  });
+
   testWidgets('opportunity detail: anonymous referrers never show their name, no referrer LinkedIn; no ratings; full offers', (tester) async {
     final b = Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());

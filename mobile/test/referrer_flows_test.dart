@@ -616,11 +616,18 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Senior Backend');
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobLink')), 'https://jobs.acme.com/1');
     await pickBackend(tester);
+    final where = find.text('${en.t('opp.location')} (${en.t('common.optional')})');
+    await tester.scrollUntilVisible(where, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(where);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Giza'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.post.submit')));
     await tester.pumpAndSettle();
 
     final sent = b.bodies['POST /opportunities'] as Map;
     expect(sent['title'], 'Senior Backend');
+    expect(sent['location'], 'Giza', reason: 'picked from the same cities as the jobs filter');
     expect(sent['specialization'], 'backend-development');
     expect(sent['price'], 200);
     expect(sent['capacity'], 10);

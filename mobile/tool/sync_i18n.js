@@ -25,7 +25,7 @@ function read(file) {
   return dict;
 }
 
-for (const [lang, files] of Object.entries({ en: ['en.ts', 'en-phase5-7.ts'] })) {
+for (const [lang, files] of Object.entries({ en: ['en.ts', 'en-phase5-7.ts', 'en-cities.ts'] })) {
   const merged = Object.assign({}, ...files.map(read));
   const extraFile = path.join(out, `${lang}.mobile.json`);
   if (fs.existsSync(extraFile)) Object.assign(merged, JSON.parse(fs.readFileSync(extraFile, 'utf8')));

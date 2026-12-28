@@ -87,6 +87,30 @@ class I18n {
   /// later have no translation here and keep the server's name.
   String category(String kind, String code, String name) => _dicts.of(lang)['cat.$kind.$code'] ?? name;
 
+  /// Egypt's cities: the English name (what jobs store and the server searches) and the name to show. The biggest
+  /// come first, as in the website's en-cities.ts; the rest are A to Z in this language.
+  late final List<({String name, String label})> cities = () {
+    final all = [
+      for (final MapEntry(:key, :value) in _dicts.en.entries)
+        if (key.startsWith('city.')) (name: value, label: _dicts.of(lang)[key] ?? value),
+    ];
+    final main = all.take(mainCities).toList();
+    final rest = all.skip(mainCities).toList();
+    if (isAr) rest.sort((a, b) => _alef(a.label).compareTo(_alef(b.label)));
+    return [...main, ...rest];
+  }();
+
+  /// How many of [cities] are the biggest ones, shown at the top.
+  static const mainCities = 15;
+
+  /// أ إ آ sort as ا.
+  static String _alef(String s) => s.replaceAll(RegExp('[أإآ]'), 'ا');
+
+  late final Map<String, String> _cityLabels = {for (final c in cities) c.name.toLowerCase(): c.label};
+
+  /// A job's location in this language when it's one of [cities]; anything else as it was typed.
+  String city(String location) => _cityLabels[location.trim().toLowerCase()] ?? location;
+
   /// "Backend Engineer · Nokia · 1 Nov 2026", without the empty parts. In Arabic each part is isolated: otherwise the
   /// day number of a date moves over to the English name before it.
   String dots(Iterable<String?> parts) =>
