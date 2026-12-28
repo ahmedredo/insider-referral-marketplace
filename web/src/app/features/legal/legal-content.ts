@@ -151,7 +151,7 @@ export const PRIVACY: LegalDoc = {
 
 export const TERMS: LegalDoc = {
   title: 'Terms of Use',
-  updated: UPDATED,
+  updated: '28 December 2026',
   intro:
     'These terms are the agreement between you and {operator} for using ProLink, the app and the website. ' +
     'By creating an account or using ProLink, you accept them. Please read them carefully.',
@@ -197,7 +197,7 @@ export const TERMS: LegalDoc = {
           'Your CV and profile must be truthful and your own.',
           'You send requests using points. Points are free, refill daily and cannot be bought, sold or exchanged for money.',
           'Tell the truth when you confirm whether you got an interview.',
-          'When your consultation fee becomes due, pay the agreed amount on time and upload the proof. Until you do, your points stay on hold.',
+          'When your consultation fee becomes due, pay the agreed amount on time and upload the proof. Until you do, your points stay paused.',
         ],
       ],
     },
@@ -206,6 +206,7 @@ export const TERMS: LegalDoc = {
       heading: '5. Consultation fees, payments and commission',
       blocks: [
         'The consultation fee is what the job seeker pays for the referrer\'s professional service: the CV review, guidance and referral to their company. It becomes due only if the job seeker is selected for an interview with that company, as confirmed in the app, so job seekers pay only when the service has led to an interview invitation. The fee pays for the professional service; it does not buy an interview, a job or a hiring decision.',
+        'In the app, on the website and in notifications, the consultation fee is simply called "the fee", and the consultation and referral service is called "help".',
         [
           'Payments are made by bank transfer (InstaPay), either directly to the referrer or through ProLink, as shown in the app. ProLink does not process card payments.',
           'ProLink charges referrers a commission on each paid consultation fee. The percentage is shown in the app before a referrer publishes an offer.',

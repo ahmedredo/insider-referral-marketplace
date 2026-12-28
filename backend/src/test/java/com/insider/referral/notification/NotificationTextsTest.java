@@ -33,7 +33,7 @@ class NotificationTextsTest {
         Map<String, Object> afterAccept = Map.of("requestId", 5, "from", "ACCEPTED", "to", "EXPIRED", "opportunityTitle", "QA", "company", "Valeo");
         assertThat(NotificationTexts.body(NotificationType.REQUEST_STATUS_CHANGED, afterAccept)).contains("wasn't referred in time");
         assertThat(NotificationTexts.body(NotificationType.PAYMENT_CONFIRMED, p))
-                .isEqualTo("The consultation fee for Backend Engineer at Vodafone is confirmed. Thank you!");
+                .isEqualTo("The fee for Backend Engineer at Vodafone is confirmed. Thank you!");
         // titles are filled too (the weekly question names the company)
         assertThat(NotificationTexts.title(NotificationType.STATUS_CHECK, p)).isEqualTo("Any news from Vodafone?");
     }

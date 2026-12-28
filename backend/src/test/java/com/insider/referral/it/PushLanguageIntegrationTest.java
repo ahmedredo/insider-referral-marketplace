@@ -26,12 +26,13 @@ import com.insider.referral.notification.NotificationService;
 import com.insider.referral.notification.NotificationType;
 import com.insider.referral.notification.PushSender;
 
-/** Each phone gets its push notifications in the language its app is in; older app versions don't say and get English. */
+/** (Request numbers no other test in the shared database reaches: a real one would add its job to the text.)
+ * Each phone gets its push notifications in the language its app is in; older app versions don't say and get English. */
 @SpringBootTest(properties = "app.accounts.auto-approve=true")
 @AutoConfigureMockMvc
 @Import(TestDatabase.class)
 class PushLanguageIntegrationTest {
-    static final String AR = "تم تأكيد رسوم الاستشارة", EN = "Consultation fee confirmed";
+    static final String AR = "تم تأكيد الرسوم", EN = "Fee confirmed";
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -49,7 +50,7 @@ class PushLanguageIntegrationTest {
         device(token, "pl-english", "en");
         device(token, "pl-old-app", null);
 
-        notifications.notify(user, NotificationType.PAYMENT_CONFIRMED, Map.of("requestId", 5));
+        notifications.notify(user, NotificationType.PAYMENT_CONFIRMED, Map.of("requestId", 900000005));
         sent("pl-arabic", AR);
         sent("pl-english", EN);
         sent("pl-old-app", EN);
@@ -59,7 +60,7 @@ class PushLanguageIntegrationTest {
         device(token, "pl-english", "ar");
         device(token, "pl-arabic", "en");
         device(token, "pl-old-app", "ar");
-        notifications.notify(user, NotificationType.PAYMENT_CONFIRMED, Map.of("requestId", 6));
+        notifications.notify(user, NotificationType.PAYMENT_CONFIRMED, Map.of("requestId", 900000006));
         sent("pl-english", AR);
         sent("pl-arabic", EN);
         sent("pl-old-app", AR);

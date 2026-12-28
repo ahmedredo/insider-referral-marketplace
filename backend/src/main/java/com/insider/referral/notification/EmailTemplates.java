@@ -33,7 +33,7 @@ final class EmailTemplates {
                 <h1 style="font-size:20px;margin:0 0 10px">%s</h1>
                 <p style="font-size:15px;line-height:1.6;margin:0">%s</p>%s
                 </td></tr></table>
-                <p style="color:#5d6472;font-size:12px;margin-top:16px">ProLink &middot; Career Consultation That Opens Doors.</p>
+                <p style="color:#5d6472;font-size:12px;margin-top:16px">ProLink &middot; Get help from people inside the company.</p>
                 </td></tr></table></body></html>"""
                 .formatted(title, body, button);
     }

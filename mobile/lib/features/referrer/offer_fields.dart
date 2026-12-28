@@ -31,7 +31,7 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
   Timer? _debounce;
   num? _previewPrice;
 
-  /// The fee to put back when "No consultation fee" is unticked.
+  /// The fee to put back when "Free, no fee" is unticked.
   String _lastFee = '200';
 
   bool get _free => widget.price.text.trim() == '0';
@@ -56,7 +56,7 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
   }
 
   void _priceChanged() {
-    setState(() {}); // the "No consultation fee" box follows the fee
+    setState(() {}); // the "Free, no fee" box follows the fee
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _previewPrice = num.tryParse(widget.price.text));

@@ -161,7 +161,7 @@ export class PostOpportunityComponent implements OnInit {
     if (this.form.controls.internal.value) link.disable(); else link.enable();
   }
 
-  /** "No consultation fee": the fee becomes 0; unticking puts the last fee back. */
+  /** "Free, no fee": the fee becomes 0; unticking puts the last fee back. */
   private lastFee = 200;
   setNoFee(free: boolean) {
     const now = fee(this.form.controls.price.value);
