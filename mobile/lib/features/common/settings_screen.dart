@@ -9,6 +9,7 @@ import '../../core/api/models.dart';
 import '../../core/auth/google_auth.dart';
 import '../../core/auth/session.dart';
 import '../../core/config.dart';
+import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../referrer/referrer_providers.dart';
@@ -60,7 +61,7 @@ class SettingsScreen extends ConsumerWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 8),
               child: Semantics(
                 header: true,
-                child: Text(t.t(key).toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(color: c.muted, letterSpacing: .8)),
+                child: Text(t.t(key).toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(color: c.muted, letterSpacing: t.isAr ? 0 : .8)),
               ),
             ),
           Card(
@@ -90,7 +91,7 @@ class SettingsScreen extends ConsumerWidget {
     final seenAs = referrer == null
         ? null
         : referrer.displayMode == DisplayMode.anonymous
-        ? '${t.t('m.privacy.anonymous')} · ${referrer.nickname ?? ''}'
+        ? t.dots([t.t('m.privacy.anonymous'), referrer.nickname])
         : t.t('m.privacy.public');
 
     return Scaffold(
@@ -121,6 +122,21 @@ class SettingsScreen extends ConsumerWidget {
             group('m.settings.account', [
               row(Icons.mark_email_read_outlined, t.t('m.settings.emailLinkedin'), onTap: () => context.push(Paths.account)),
             ]),
+          group('m.settings.language', [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<Lang>(
+                  showSelectedIcon: false,
+                  // each language under its own name, so it can be found from the other one
+                  segments: [for (final l in Lang.values) ButtonSegment(value: l, label: Text(l.label))],
+                  selected: {t.lang},
+                  onSelectionChanged: (l) => ref.read(langProvider.notifier).set(l.first),
+                ),
+              ),
+            ),
+          ]),
           group('m.settings.theme', [
             Padding(
               padding: const EdgeInsets.all(12),

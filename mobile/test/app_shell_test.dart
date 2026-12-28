@@ -12,9 +12,10 @@ import 'package:insider_referral/core/auth/session.dart';
 import 'package:insider_referral/core/i18n/i18n.dart';
 import 'package:insider_referral/core/preferences.dart';
 import 'package:insider_referral/features/opportunities/opportunity_detail_screen.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'support/app_harness.dart' show DisposeWithTree;
+import 'support/app_harness.dart' show DisposeWithTree, pumpApp, signedInStore;
 import 'support/fakes.dart';
 
 class _FixedSession extends SessionController {
@@ -39,10 +40,10 @@ class _FixedSession extends SessionController {
 Map<String, String> _read(String f) =>
     (jsonDecode(File('assets/i18n/$f').readAsStringSync()) as Map<String, dynamic>).map((k, v) => MapEntry(k, '$v'));
 
-final _dicts = Dictionaries(en: _read('en.json'));
+final _dicts = Dictionaries(ar: _read('ar.json'), en: _read('en.json'));
 
 Future<ProviderContainer> _pump(WidgetTester tester, SessionState session, {String? goTo, Map<String, Object> saved = const {}}) async {
-  SharedPreferences.setMockInitialValues({'onboardingSeen': true, ...saved});
+  SharedPreferences.setMockInitialValues({'onboardingSeen': true, 'lang': 'en', ...saved});
   final prefs = await SharedPreferences.getInstance();
   final c = ProviderContainer(
     overrides: [
@@ -80,6 +81,28 @@ SignedIn _both({VerificationStatus? status}) => SignedIn(
 TextDirection _dir(WidgetTester tester) => Directionality.of(tester.element(find.byType(NavigationBar)));
 
 void main() {
+  testWidgets('starts in English; Settings switches to Arabic (right-to-left) at once and remembers it', (tester) async {
+    await initializeDateFormatting();
+    final c = await pumpApp(tester, adapter: FakeAdapter(withRefresh((o) async => (200, []))), store: signedInStore(), lang: null);
+    TextDirection dir() => Directionality.of(tester.element(find.byType(Scaffold).first));
+    expect(find.text('Jobs'), findsWidgets);
+    expect(dir(), TextDirection.ltr);
+
+    c.read(routerProvider).go('/settings');
+    await tester.pumpAndSettle();
+    expect(find.text('LANGUAGE'), findsOneWidget);
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    expect(find.text('اللغة'), findsOneWidget);
+    expect(dir(), TextDirection.rtl);
+    expect(c.read(sharedPrefsProvider).getString('lang'), 'ar');
+
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('LANGUAGE'), findsOneWidget);
+    expect(dir(), TextDirection.ltr);
+  });
+
   testWidgets('job seeker: Jobs, Requests, Alerts, Profile; English left-to-right like the website', (tester) async {
     await _pump(tester, _user('CANDIDATE'));
     expect(find.byType(NavigationDestination), findsNWidgets(4));

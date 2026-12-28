@@ -70,8 +70,6 @@ public class NotificationDispatcher {
         if (user == null) return;
         Object link = e.payload().get("link");
 
-        String title = NotificationTexts.title(e.type(), e.payload());
-        String body = NotificationTexts.body(e.type(), e.payload());
         Map<String, String> data = new HashMap<>();
         data.put("type", e.type().name());
         data.put("notificationId", String.valueOf(e.notificationId()));
@@ -84,7 +82,8 @@ public class NotificationDispatcher {
         if (e.repeat()) return;
         devices.findByUserId(e.userId()).forEach(d -> {
             try {
-                push.send(d.getToken(), title, body, data);
+                push.send(d.getToken(), NotificationTexts.title(e.type(), e.payload(), d.getLang()),
+                        NotificationTexts.body(e.type(), e.payload(), d.getLang()), data);
             } catch (PushSender.InvalidTokenException ex) {
                 devices.delete(d); // app uninstalled or token rotated
             } catch (RuntimeException ex) {

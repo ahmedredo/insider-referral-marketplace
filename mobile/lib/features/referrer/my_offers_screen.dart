@@ -173,7 +173,7 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(o.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                        Text('${o.opportunity.companyName} · ${t.date(o.createdAt, withTime: false)}', style: theme.textTheme.bodySmall),
+                        Text(t.dots([o.opportunity.companyName, t.date(o.createdAt, withTime: false)]), style: theme.textTheme.bodySmall),
                       ],
                     ),
                   ),

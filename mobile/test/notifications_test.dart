@@ -3,6 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
+import 'package:insider_referral/core/auth/session.dart';
+import 'package:insider_referral/core/i18n/i18n.dart';
+import 'package:insider_referral/core/preferences.dart';
+import 'package:insider_referral/core/push.dart';
 import 'package:insider_referral/core/realtime.dart';
 import 'package:insider_referral/features/notifications/notification_popup.dart';
 import 'package:insider_referral/features/notifications/notifications_screen.dart';
@@ -202,5 +206,32 @@ void main() {
     expect(find.byType(NotificationBanner), findsNothing);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('push: changing the language tells the server, so notifications come in it; nothing when not registered', (tester) async {
+    final sent = <Object?>[];
+    final adapter = FakeAdapter(
+      withRefresh((o) async {
+        if (o.path.endsWith('/devices')) {
+          sent.add(o.data);
+          return (204, null);
+        }
+        if (o.path.endsWith('/unread-count')) return (200, {'count': 0});
+        return (404, {'code': 'NOT_FOUND', 'message': o.path});
+      }),
+    );
+    final c = await pumpApp(tester, adapter: adapter, store: signedInStore());
+    PushNotifications(c).followLanguage();
+
+    c.read(langProvider.notifier).set(Lang.ar);
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty, reason: 'this phone has no push token');
+
+    c.read(pushTokenProvider.notifier).state = 'tok';
+    c.read(langProvider.notifier).set(Lang.en);
+    c.read(langProvider.notifier).set(Lang.ar);
+    await tester.pumpAndSettle();
+    expect(sent, isNotEmpty);
+    expect(sent.last, {'token': 'tok', 'platform': 'ANDROID', 'lang': 'ar'});
   });
 }

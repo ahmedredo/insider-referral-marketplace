@@ -114,7 +114,7 @@ class _RequestSheetState extends ConsumerState<_RequestSheet> {
     final c = context.colors;
     final referrer = widget.offer.referrer;
     final name = referrerLabel(referrer, t);
-    final where = [referrer.roleTitle, referrer.companyName].whereType<String>().where((x) => x.isNotEmpty).join(' · ');
+    final where = t.dots([referrer.roleTitle, referrer.companyName]);
 
     return Padding(
       padding: EdgeInsetsDirectional.only(bottom: MediaQuery.viewInsetsOf(context).bottom),

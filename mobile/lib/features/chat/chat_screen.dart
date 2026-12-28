@@ -296,7 +296,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                     Text(
                       _typing != null
                           ? t.t('m.chat.typingShort')
-                          : '${req.opportunity.title} · ${req.opportunity.companyName}',
+                          : t.dots([req.opportunity.title, req.opportunity.companyName]),
                       style: theme.textTheme.bodySmall?.copyWith(color: _typing != null ? c.brand : c.muted),
                       overflow: TextOverflow.ellipsis,
                     ),

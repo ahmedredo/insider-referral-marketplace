@@ -1113,7 +1113,7 @@ class _PartyCard extends ConsumerWidget {
     final name = isReferrer ? (c?.fullName ?? '') : referrerLabel(r.referrer, t);
     final sub = isReferrer
         ? t.t('req.candidate')
-        : [r.referrer.roleTitle, r.referrer.companyName].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+        : t.dots([r.referrer.roleTitle, r.referrer.companyName]);
 
     return Card(
       child: Padding(

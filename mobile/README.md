@@ -85,16 +85,23 @@ lib/app/        router (go_router), role redirect rules, bottom-nav shells
 lib/core/api/   models.dart (typed mirror of api/openapi.yaml), api.dart (one method per operationId),
                 auth_interceptor.dart (bearer token, one shared refresh, retry once)
 lib/core/auth/  session (access token in memory, refresh token in flutter_secure_storage)
-lib/core/i18n/  translations + formatting (English, like the website)
+lib/core/i18n/  translations + formatting (English by default, Arabic in Settings)
 lib/core/privacy.dart   the only way screens may label referrers and chat senders
 lib/features/   screens
-assets/i18n/    en.json is generated; edit en.mobile.json for app-only strings
+assets/i18n/    en.json is generated; edit en.mobile.json for app-only strings, ar.json for Arabic
 ```
 
 ## Translations
 
 `node tool/sync_i18n.js` copies the web's English dictionary and merges `assets/i18n/en.mobile.json`
 (mobile-only keys are prefixed `m.`). A test fails if the generated file is out of date.
+
+The app starts in English; Settings → Language switches to Arabic (right to left) and the phone remembers it.
+`assets/i18n/ar.json` is written by hand: every new English key needs its Arabic text there, with the same
+`{placeholders}`, or a test fails. Arabic plurals go in extra keys ending in `#zero`, `#one`, `#two` or `#few`.
+Job categories come from the server in English; their Arabic names are the `cat.field.*`, `cat.spec.*` and
+`cat.industry.*` keys, and a category without one keeps the server's name. Join mixed text with `t.dots([...])`,
+not `' · '`, so English names stay in order inside Arabic lines.
 
 ## Accounts (same as the website)
 
@@ -117,7 +124,8 @@ typing, edit within 15 minutes, delete), proofs, payment, "Report a problem", ra
 with photos, verification, posts, offers and commissions.
 
 Only in the app: `POST /devices` / `DELETE /devices/{token}` (push-notification tokens). `lib/core/push.dart`
-registers the phone after sign-in (asking for notification permission first), removes it on sign-out, and opens the
+registers the phone after sign-in (asking for notification permission first) with the app's language, again when the
+language changes in Settings (the server writes the notification in it), removes it on sign-out, and opens the
 `data.link` page when a notification is tapped. Firebase project `prolink-fe85f` (its app config is in push.dart, so no
 google-services.json / GoogleService-Info.plist). For push to reach phones the server needs `PUSH_PROVIDER=fcm` and a
 service-account key from that project (Firebase console → Project settings → Service accounts) at `secrets/fcm.json`;

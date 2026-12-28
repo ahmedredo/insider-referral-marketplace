@@ -17,15 +17,16 @@ import 'fakes.dart';
 Map<String, String> _read(String f) =>
     (jsonDecode(File('assets/i18n/$f').readAsStringSync()) as Map<String, dynamic>).map((k, v) => MapEntry(k, '$v'));
 
-final testDicts = Dictionaries(en: _read('en.json'));
+final testDicts = Dictionaries(ar: _read('ar.json'), en: _read('en.json'));
 final en = I18n(Lang.en, testDicts);
+final ar = I18n(Lang.ar, testDicts);
 
 /// The whole app with the real session + Dio stack, talking to [adapter] instead of a server.
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   required FakeAdapter adapter,
   MemoryTokenStore? store,
-  Lang lang = Lang.en,
+  Lang? lang = Lang.en, // null: nothing picked yet
   bool onboardingSeen = true,
   Map<String, Object> prefs = const {},
   bool settle = true,
@@ -37,7 +38,7 @@ Future<ProviderContainer> pumpApp(
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({'onboardingSeen': onboardingSeen, ...prefs});
+  SharedPreferences.setMockInitialValues({'onboardingSeen': onboardingSeen, if (lang != null) 'lang': lang.name, ...prefs});
   final sp = await SharedPreferences.getInstance();
   final c = ProviderContainer(
     overrides: [

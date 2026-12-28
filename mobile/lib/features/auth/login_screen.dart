@@ -164,7 +164,7 @@ class _WebGoogleButtonState extends ConsumerState<_WebGoogleButton> {
 
   @override
   Widget build(BuildContext context) =>
-      _ready ? Center(child: SizedBox(height: 52, child: googleRenderedButton())) : widget.fallback;
+      _ready ? Center(child: SizedBox(height: 52, child: googleRenderedButton(ref.watch(langProvider).name))) : widget.fallback;
 }
 
 /// Google's four-colour "G" drawn as text (no image asset needed).

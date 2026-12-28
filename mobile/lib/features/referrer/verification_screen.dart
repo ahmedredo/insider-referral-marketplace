@@ -314,7 +314,7 @@ class _PendingView extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    [v.roleTitle, v.companyName].whereType<String>().join(' · '),
+                    t.dots([v.roleTitle, v.companyName]),
                     style: theme.textTheme.bodySmall,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -448,7 +448,7 @@ class _ApprovedView extends ConsumerWidget {
             style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          Text([v.roleTitle, v.companyName].whereType<String>().join(' · '), textAlign: TextAlign.center),
+          Text(t.dots([v.roleTitle, v.companyName]), textAlign: TextAlign.center),
           const SizedBox(height: 16),
           Text(t.t('notif.VERIFICATION_APPROVED'), textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
           const SizedBox(height: 24),

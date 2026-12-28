@@ -725,7 +725,7 @@ paths:
     post:
       tags: [notifications]
       operationId: registerDevice
-      description: Register the FCM token of this mobile install.
+      description: Register the FCM token of this mobile install. Sent again when the app's language changes.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeviceTokenRequest' } } } }
       responses: { '204': { description: OK } }
   /api/v1/devices/{token}:
@@ -1543,6 +1543,7 @@ components:
       properties:
         token: { type: string }
         platform: { type: string, enum: [ANDROID, IOS, WEB] }
+        lang: { type: string, enum: [en, ar], default: en, description: The app's language on this phone; its push notifications use it. }
     Settings:
       type: object
       additionalProperties: { type: string }

@@ -161,7 +161,7 @@ class ConversationTile extends ConsumerWidget {
     final (:text, :waiting) = _previewOf(c, t);
     final preview = text;
     final sub = showJob
-        ? [r.opportunity.title, r.opportunity.companyName].where((s) => s.isNotEmpty).join(' · ')
+        ? t.dots([r.opportunity.title, r.opportunity.companyName])
         : t.t('status.${r.status.wire}');
 
     return InkWell(
@@ -326,10 +326,10 @@ class OfferConversationsRow extends ConsumerWidget {
                   children: [
                     Text(t.t('m.jc.title'), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                     Text(
-                      [
+                      t.dots([
                         t.t(list.length == 1 ? 'm.jc.countOne' : 'm.jc.count', {'n': t.number(list.length)}),
                         if (unread > 0) t.t('inbox.unread', {'n': t.number(unread)}),
-                      ].join(' · '),
+                      ]),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: unread > 0 ? colors.brand : colors.muted,
                         fontWeight: unread > 0 ? FontWeight.w600 : null,
@@ -388,7 +388,7 @@ class _OfferConversationsSheet extends ConsumerWidget {
               Text(t.t('m.jc.title'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(
-                [title, company].where((s) => s.isNotEmpty).join(' · '),
+                t.dots([title, company]),
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
               ),
             ],

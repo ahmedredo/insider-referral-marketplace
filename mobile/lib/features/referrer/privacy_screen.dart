@@ -301,7 +301,7 @@ class SeenAsCard extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text([r.roleTitle, r.companyName].whereType<String>().join(' · '), style: theme.textTheme.bodySmall),
+                  Text(t.dots([r.roleTitle, r.companyName]), style: theme.textTheme.bodySmall),
                 ],
               ),
             ),

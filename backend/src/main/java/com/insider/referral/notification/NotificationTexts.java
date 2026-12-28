@@ -5,7 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Text for push notifications and emails (the web app renders in-app text itself).
+ * Text for push notifications and emails (the apps render in-app text themselves). This is the English; phones whose
+ * app is in Arabic get {@link ArabicNotificationTexts}. A new type or variant needs both.
  * Placeholders like {amount} are filled from the notification payload.
  */
 public final class NotificationTexts {
@@ -164,6 +165,15 @@ public final class NotificationTexts {
     public static String body(NotificationType type, Map<String, Object> payload) {
         Text t = text(type, payload);
         return t == null ? "" : fill(t.body(), payload == null ? Map.of() : payload);
+    }
+
+    /** In the phone's language. */
+    public static String title(NotificationType type, Map<String, Object> payload, DeviceToken.Lang lang) {
+        return lang == DeviceToken.Lang.AR ? ArabicNotificationTexts.title(type, payload) : title(type, payload);
+    }
+
+    public static String body(NotificationType type, Map<String, Object> payload, DeviceToken.Lang lang) {
+        return lang == DeviceToken.Lang.AR ? ArabicNotificationTexts.body(type, payload) : body(type, payload);
     }
 
     private static String fill(String template, Map<String, Object> payload) {

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/router.dart';
 import 'api/models.dart';
 import 'auth/session.dart';
+import 'preferences.dart';
 
 /// Firebase project `prolink-fe85f` (Firebase console → Project settings). These are app identifiers, not
 /// secrets: they ship inside every copy of the app.
@@ -48,6 +49,7 @@ class PushNotifications {
 
   final ProviderContainer _container;
   bool _ready = false;
+  Future<void> _last = Future.value();
 
   /// Started from main(); never in tests. Any failure (no Google Play services, no network, a build without
   /// push permission) leaves the app working without push.
@@ -69,6 +71,7 @@ class PushNotifications {
     _container.listen<(int, Role)?>(sessionKeyProvider, (prev, next) {
       if (next != null && prev?.$1 != next.$1) unawaited(_enable());
     }, fireImmediately: true);
+    followLanguage();
     try {
       final initial = await messaging.getInitialMessage();
       if (initial != null) _open(initial);
@@ -89,10 +92,24 @@ class PushNotifications {
     }
   }
 
-  Future<void> _register(String token) async {
+  /// Changing the language in Settings changes the language of this phone's notifications too.
+  @visibleForTesting
+  void followLanguage() => _container.listen(langProvider, (_, _) {
+    final token = _container.read(pushTokenProvider);
+    if (token != null) unawaited(_register(token));
+  });
+
+  /// One at a time, each with the language at that moment, so the server ends up with the latest one.
+  Future<void> _register(String token) => _last = _last.then((_) => _send(token));
+
+  Future<void> _send(String token) async {
     if (_container.read(meProvider) == null) return;
     try {
-      await _container.read(apiProvider).registerDevice(token, Platform.isIOS ? DevicePlatform.ios : DevicePlatform.android);
+      await _container.read(apiProvider).registerDevice(
+        token,
+        Platform.isIOS ? DevicePlatform.ios : DevicePlatform.android,
+        _container.read(langProvider).name,
+      );
       _container.read(pushTokenProvider.notifier).state = token;
     } catch (e) {
       debugPrint('Push registration failed: $e');
