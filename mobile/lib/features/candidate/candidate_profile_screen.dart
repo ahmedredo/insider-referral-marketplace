@@ -329,7 +329,7 @@ class _InterestsCard extends ConsumerWidget {
       if (i.keyword != null) '“${i.keyword}”',
       if (i.seniority != null) t.t('seniority.${i.seniority}'),
       if (i.companyId != null) companies.where((c) => c.id == i.companyId).firstOrNull?.name ?? '#${i.companyId}',
-      if (i.location != null) i.location!,
+      if (i.location != null) t.city(i.location!),
     ];
     return t.dots(parts);
   }

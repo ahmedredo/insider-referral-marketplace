@@ -44,7 +44,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
   final _scroll = ScrollController();
   final _title = TextEditingController();
   final _link = TextEditingController();
-  final _location = TextEditingController();
+  String? _location;
   final _description = TextEditingController();
   final _price = TextEditingController(text: '200');
   final _capacity = TextEditingController(text: '10');
@@ -83,7 +83,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _link, _location, _description, _price, _capacity]) {
+    for (final c in [_title, _link, _description, _price, _capacity]) {
       c.dispose();
     }
     _scroll.dispose();
@@ -117,7 +117,7 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               employmentType: _employment,
               workMode: _workMode,
               applicationDeadline: _deadline,
-              location: _blank(_location),
+              location: _location,
               description: _blank(_description),
               price: int.tryParse(_price.text),
               capacity: int.parse(_capacity.text),
@@ -127,7 +127,8 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
       ref
         ..invalidate(myOffersProvider)
         ..invalidate(opportunityFeedProvider);
-      for (final c in [_title, _link, _location, _description]) {
+      _location = null;
+      for (final c in [_title, _link, _description]) {
         c.clear();
       }
       setState(() {
@@ -344,14 +345,11 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               ),
             )),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _location,
-              decoration: InputDecoration(
-                labelText: '${t.t('opp.location')} (${t.t('common.optional')})',
-                hintText: t.t('m.opp.locationHint'),
-              ),
-              textInputAction: TextInputAction.next,
-            ),
+            // the same list as the jobs filter, so the job is found under its city
+            picker('${t.t('opp.location')} (${t.t('common.optional')})', _location == null ? '—' : t.city(_location!), () async {
+              final v = await pickCity(context, selected: _location, anyLabel: '—');
+              if (v != null) setState(() => _location = v.isEmpty ? null : v);
+            }),
             const SizedBox(height: 12),
             TextFormField(
               controller: _description,

@@ -44,6 +44,27 @@ void main() {
       expect(shown.where((k) => !dicts.ar.containsKey(k)).toList(), isEmpty);
     });
 
+    test("Egypt's cities: every one has an Arabic name, and searching one never finds another", () {
+      expect(en.cities.length, greaterThan(250));
+      expect(en.cities[I18n.mainCities - 1].name, 'Hurghada', reason: 'the last of the main cities');
+      expect(en.cities[I18n.mainCities].name, '15th of May', reason: 'then A to Z');
+      expect(ar.cities.map((c) => c.name).toSet(), en.cities.map((c) => c.name).toSet());
+      expect(ar.cities.map((c) => c.label).toSet().length, ar.cities.length, reason: 'no Arabic name twice');
+      for (final c in ar.cities) {
+        expect(c.label, matches(RegExp('[\u0621-\u064A]')), reason: '${c.name} has no Arabic name');
+      }
+      // the server looks for the name inside the job's location; "Cairo" finding "New Cairo" is fine
+      final names = [for (final c in en.cities) c.name.toLowerCase()];
+      for (final a in names) {
+        final inside = names.where((b) => b != a && b.contains(a) && !['new $a', 'west $a', '$a east'].contains(b));
+        expect(inside, isEmpty, reason: 'searching "$a" would also find these');
+      }
+      expect(ar.city('Alexandria'), 'الإسكندرية');
+      expect(ar.city('alexandria '), 'الإسكندرية');
+      expect(ar.city('Dubai'), 'Dubai', reason: 'other places stay as typed');
+      expect(en.city('Cairo'), 'Cairo');
+    });
+
     test('Arabic texts keep the same {values} as the English ones, and no key is left over', () {
       Set<String> values(String s) => {for (final m in RegExp(r'\{(\w+)\}').allMatches(s)) m[1]!};
       final names = {'app.name', 'req.linkedin', 'setup.linkedinTitle', 'm.auth.linkedinHint'};

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_mode.dart';
 import '../core/i18n/i18n.dart';
 import '../core/preferences.dart';
+import '../core/scroll_behavior.dart';
 import '../core/theme/app_theme.dart';
 import '../features/notifications/notification_popup.dart';
 import '../ios/iphone_layer.dart';
@@ -35,6 +36,7 @@ class App extends ConsumerWidget {
       locale: lang.locale,
       supportedLocales: [for (final l in Lang.values) l.locale],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      scrollBehavior: const AppScrollBehavior(),
       theme: buildTheme(Brightness.light, lang: lang, fonts: fonts, referring: referring),
       darkTheme: buildTheme(Brightness.dark, lang: lang, fonts: fonts, referring: referring),
       themeAnimationDuration: const Duration(milliseconds: 450),

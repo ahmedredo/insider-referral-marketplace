@@ -228,6 +228,110 @@ Future<String?> pickIndustry(BuildContext context, WidgetRef ref, {String? selec
   );
 }
 
+/// Egypt's cities, the biggest first, with a search box (Arabic or English). Returns the English name, '' for
+/// [anyLabel], or null when dismissed. A place that isn't listed (another country, a district) can be used as typed.
+Future<String?> pickCity(BuildContext context, {String? selected, String? anyLabel}) => showModalBottomSheet<String>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  builder: (_) => _CitySheet(selected: (selected ?? '').isEmpty ? null : selected, anyLabel: anyLabel),
+);
+
+class _CitySheet extends ConsumerStatefulWidget {
+  const _CitySheet({this.selected, this.anyLabel});
+
+  final String? selected, anyLabel;
+
+  @override
+  ConsumerState<_CitySheet> createState() => _CitySheetState();
+}
+
+class _CitySheetState extends ConsumerState<_CitySheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final q = _norm(_q);
+    final typed = _q.trim();
+    final selected = widget.selected?.toLowerCase();
+    final hits = [
+      for (final c in t.cities)
+        if (q.isEmpty || _matches(q, c.label, c.name)) c,
+    ];
+
+    Widget tile(String label, String value) {
+      final on = value.toLowerCase() == (selected ?? '');
+      return ListTile(
+        title: Text(label),
+        selected: on,
+        trailing: on ? const Icon(Icons.check) : null,
+        onTap: () => Navigator.pop(context, value),
+      );
+    }
+
+    Widget header(String key) => Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
+      child: Semantics(
+        header: true,
+        child: Text(t.t(key), style: theme.textTheme.labelLarge?.copyWith(color: context.colors.muted)),
+      ),
+    );
+
+    final listed = selected == null || t.cities.any((c) => c.name.toLowerCase() == selected);
+    final rows = <Widget>[
+      if (q.isEmpty) ...[
+        if (widget.anyLabel != null) tile(widget.anyLabel!, ''),
+        if (!listed) tile(widget.selected!, widget.selected!),
+        header('opp.mainCities'),
+        for (final c in hits.take(I18n.mainCities)) tile(c.label, c.name),
+        header('opp.otherCities'),
+        for (final c in hits.skip(I18n.mainCities)) tile(c.label, c.name),
+      ] else ...[
+        for (final c in hits) tile(c.label, c.name),
+        if (!hits.any((c) => _norm(c.label) == q || _norm(c.name) == q))
+          ListTile(
+            leading: const Icon(Icons.edit_location_alt_outlined),
+            title: Text(t.t('m.opp.useTyped', {'text': typed})),
+            onTap: () => Navigator.pop(context, typed),
+          ),
+      ],
+    ];
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .8,
+        maxChildSize: .95,
+        builder: (_, scroll) => SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 8),
+                child: Text(t.t('opp.location'), style: theme.textTheme.titleLarge),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+                child: TextField(
+                  onChanged: (v) => setState(() => _q = v),
+                  maxLength: 128,
+                  decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: t.t('m.opp.searchCity'), counterText: ''),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(controller: scroll, itemCount: rows.length, itemBuilder: (_, i) => rows[i]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Skills for a job post (up to 15): suggestions while typing (any spelling), typical ones for the profession, and
 /// a check before adding one that isn't listed (another spelling, "did you mean", or a job title). Like the website.
 class SkillsInput extends ConsumerStatefulWidget {

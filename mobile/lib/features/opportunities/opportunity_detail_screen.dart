@@ -200,7 +200,7 @@ class _JobCard extends ConsumerWidget {
                 children: [
                   Icon(Icons.place_outlined, size: 18, color: theme.colorScheme.onSurfaceVariant),
                   const SizedBox(width: 4),
-                  Expanded(child: Text(o.location!)),
+                  Expanded(child: Text(t.city(o.location!))),
                 ],
               ),
             ],
