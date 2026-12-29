@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/theme/app_theme.dart';
 import 'sheets.dart';
 import 'widgets.dart';
 
@@ -40,22 +41,18 @@ class LinkedinHowTo extends StatelessWidget {
       children: [
         for (final (i, key) in [(1, 'verify.howTo1'), (2, 'verify.howTo2'), (3, 'verify.howTo3')])
           Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 8),
+            padding: const EdgeInsetsDirectional.only(bottom: 12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(radius: 12, child: Text(t.number(i), style: theme.textTheme.labelSmall)),
-                const SizedBox(width: 10),
-                Expanded(child: Text(t.t(key), style: theme.textTheme.bodyMedium)),
+                SizedBox(width: 26, child: Text(t.number(i), style: theme.textTheme.labelLarge?.copyWith(color: context.colors.brand))),
+                Expanded(child: Text(t.t(key), style: theme.textTheme.bodyLarge)),
               ],
             ),
           ),
         Container(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-            borderRadius: BorderRadius.circular(10),
-          ),
+          padding: const EdgeInsetsDirectional.all(16),
+          decoration: BoxDecoration(color: context.colors.surface2, borderRadius: AppRadius.md),
           child: Text(linkedinMessage(t, code), style: theme.textTheme.bodyMedium),
         ),
       ],

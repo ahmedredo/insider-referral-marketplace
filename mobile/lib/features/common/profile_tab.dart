@@ -18,7 +18,7 @@ class ProfileTab extends ConsumerWidget {
     // referring: how job seekers see me, payouts, company; job hunting: my CV and job search
     final referring = ref.watch(appModeProvider) == AppMode.referring;
     if (me != null && me.holds(Role.referrer) && (referring || !me.holds(Role.candidate))) {
-      return const ReferrerProfileScreen(inTab: true);
+      return const ReferrerProfileTab();
     }
     return const CandidateProfileScreen();
   }

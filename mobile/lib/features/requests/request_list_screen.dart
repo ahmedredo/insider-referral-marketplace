@@ -4,147 +4,197 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
 import '../../core/api/models.dart';
+import '../../core/catalog.dart';
 import '../../core/preferences.dart';
-import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
 import '../chat/job_chats.dart';
-import '../common/widgets.dart';
 import '../common/company_badge.dart';
+import '../common/link_chain.dart';
+import '../common/sheets.dart';
+import '../common/simple.dart';
 import '../common/wide_layout.dart';
+import '../common/widgets.dart';
+import '../opportunities/opportunity_providers.dart' show pointsProvider;
 import 'request_providers.dart';
 
-/// The requests I sent as a job seeker ("My applications"), with Active / All chips. Lives inside the Requests tab.
-class MyRequestsBody extends ConsumerStatefulWidget {
-  const MyRequestsBody({super.key});
+/// Which requests to show, behind one icon next to the title; a dot while it isn't the usual choice.
+class RequestFilterAction extends ConsumerWidget {
+  const RequestFilterAction({super.key, required this.referring});
 
-  @override
-  ConsumerState<MyRequestsBody> createState() => _MyRequestsBodyState();
-}
+  final bool referring;
 
-class _MyRequestsBodyState extends ConsumerState<MyRequestsBody> {
-  bool _activeOnly = true;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final colors = context.colors;
-    final all = ref.watch(myRequestsProvider).valueOrNull;
-    String label(bool active, String key) {
-      if (all == null) return t.t(key);
-      final n = active ? all.where((r) => r.status.isActive).length : all.length;
-      return '${t.t(key)} · ${t.number(n)}';
-    }
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
-          child: Container(
-            padding: const EdgeInsetsDirectional.all(4),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: colors.line),
-            ),
-            child: Row(
-              children: [
-                for (final (active, key) in [(true, 'req.filterActive'), (false, 'req.filterAll')])
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: _activeOnly == active,
-                      child: Material(
-                        color: _activeOnly == active ? colors.brand : Colors.transparent,
-                        shape: const StadiumBorder(),
-                        child: InkWell(
-                          customBorder: const StadiumBorder(),
-                          onTap: () => setState(() => _activeOnly = active),
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
-                            child: Text(
-                              label(active, key),
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: _activeOnly == active ? colors.brandInk : colors.muted,
-                                fontWeight: _activeOnly == active ? FontWeight.w700 : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        Expanded(child: _RequestList(activeOnly: _activeOnly)),
-      ],
-    );
-  }
-}
-
-class _RequestList extends ConsumerWidget {
-  const _RequestList({required this.activeOnly});
-
-  final bool activeOnly;
+  static const _incoming = {
+    IncomingFilter.active: 'req.filterActive',
+    IncomingFilter.toReview: 'm.incoming.toReview',
+    IncomingFilter.inProgress: 'm.incoming.inProgress',
+    IncomingFilter.all: 'req.filterAll',
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
-    final async = ref.watch(myRequestsProvider);
-    Future<void> refresh() => ref.refresh(myRequestsProvider.future);
-
-    return async.when(
-      skipLoadingOnRefresh: true,
-      loading: () => const SkeletonList(),
-      error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(myRequestsProvider)),
-      data: (all) {
-        final list = activeOnly ? all.where((r) => r.status.isActive).toList() : all;
-        final cols = cardColumns(context, minCard: 380, max: 2);
-        return RefreshIndicator(
-          onRefresh: refresh,
-          child: list.isEmpty
-              ? ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    const SizedBox(height: 48),
-                    MessageView(
-                      icon: Icons.assignment_outlined,
-                      text: t.t('req.none'),
-                      actionLabel: t.t('landing.cta'),
-                      onAction: () => context.go(Paths.opportunities),
-                    ),
-                  ],
-                )
-              : ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsetsDirectional.all(16),
-                  // on a laptop the cards sit in a grid
-                  itemCount: gridRows(list.length, cols),
-                  separatorBuilder: (_, _) => SizedBox(height: cols > 1 ? 16 : 12),
-                  itemBuilder: (_, i) => gridRow(list, i, cols, RequestCard.new),
-                ),
-        );
+    final c = context.colors;
+    final changed = referring ? ref.watch(incomingFilterProvider) != IncomingFilter.active : ref.watch(showAllRequestsProvider);
+    return IconButton(
+      tooltip: t.t('m.req.show'),
+      icon: Badge(
+        isLabelVisible: changed,
+        backgroundColor: c.brand,
+        child: Icon(Icons.tune_rounded, color: changed ? c.brand : null),
+      ),
+      onPressed: () async {
+        if (referring) {
+          final v = await showChoiceSheet<IncomingFilter>(
+            context,
+            title: t.t('m.req.show'),
+            options: [for (final f in IncomingFilter.values) (f, t.t(_incoming[f]!))],
+            selected: ref.read(incomingFilterProvider),
+          );
+          if (v != null) ref.read(incomingFilterProvider.notifier).state = v;
+        } else {
+          final v = await showChoiceSheet<bool>(
+            context,
+            title: t.t('m.req.show'),
+            options: [(false, t.t('req.filterActive')), (true, t.t('req.filterAll'))],
+            selected: ref.read(showAllRequestsProvider),
+          );
+          if (v != null) ref.read(showAllRequestsProvider.notifier).state = v;
+        }
       },
     );
   }
 }
 
-/// Where a request is on the way to an interview (1 sent … 4 interview), or null once it ended without one.
-int? requestStep(RequestStatus s) => switch (s) {
+/// The requests I sent as a job seeker. The ones that wait for me come first, in yellow. Lives inside the Requests tab.
+class MyRequestsBody extends ConsumerWidget {
+  const MyRequestsBody({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final showAll = ref.watch(showAllRequestsProvider);
+    final points = ref.watch(pointsProvider).valueOrNull;
+
+    return ref
+        .watch(myRequestsProvider)
+        .when(
+          skipLoadingOnRefresh: true,
+          loading: () => const SkeletonList(count: 4, cardHeight: 88),
+          error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(myRequestsProvider)),
+          data: (all) {
+            // what I'm asked to do on a request, if anything
+            String? turn(RequestView r) {
+              if (r.disputed || !r.status.isActive) return null;
+              if (r.awaitingInterviewConfirm) return t.t('m.turn.interview');
+              if (r.statusCheck) return t.t('m.check.title', {'company': r.opportunity.companyName});
+              final unpaid = points != null && points.locked && !points.lockedByQuestion && points.lockedRequestId == r.id;
+              return unpaid && r.status == RequestStatus.interviewScheduled ? t.t('m.turn.pay', {'amount': t.money(r.price)}) : null;
+            }
+
+            final shown = showAll ? all : all.where((r) => r.status.isActive).toList();
+            final mine = [
+              for (final r in shown)
+                if (turn(r) case final String text) (r, text),
+            ];
+            final rest = [
+              for (final r in shown)
+                if (turn(r) == null) r,
+            ];
+            final cols = cardColumns(context, minCard: 380, max: 2);
+            return RefreshIndicator(
+              onRefresh: () {
+                ref.invalidate(pointsProvider);
+                return ref.refresh(myRequestsProvider.future);
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsetsDirectional.only(top: 4, bottom: 24),
+                children: [
+                  if (shown.isEmpty) ...[
+                    const SizedBox(height: 48),
+                    if (all.isEmpty)
+                      MessageView(
+                        icon: Icons.inbox_outlined,
+                        text: t.t('req.none'),
+                        actionLabel: t.t('landing.cta'),
+                        onAction: () => context.go(Paths.opportunities),
+                      )
+                    else
+                      MessageView(
+                        icon: Icons.inbox_outlined,
+                        text: t.t('m.req.noActive'),
+                        actionLabel: t.t('m.req.seeAll'),
+                        onAction: () => ref.read(showAllRequestsProvider.notifier).state = true,
+                      ),
+                  ],
+                  for (final (r, text) in mine) TurnBlock(r, text),
+                  if (mine.isNotEmpty) const SizedBox(height: 12),
+                  // on a laptop the requests sit in columns
+                  for (var i = 0; i < gridRows(rest.length, cols); i++) gridRow(rest, i, cols, RequestCard.new),
+                ],
+              ),
+            );
+          },
+        );
+  }
+}
+
+/// How many of the four links (sent, accepted, referred, interview) are joined, or null once it ended without one.
+int? requestStep(RequestView r) => switch (r.status) {
   RequestStatus.requested || RequestStatus.underReview => 1,
   RequestStatus.accepted => 2,
   RequestStatus.referred => 3,
+  RequestStatus.interviewScheduled when r.awaitingInterviewConfirm => 3,
   RequestStatus.interviewScheduled || RequestStatus.paid || RequestStatus.completed => 4,
   _ => null,
 };
 
-const _stepKeys = ['m.req.step.sent', 'm.req.step.accepted', 'm.req.step.referred', 'm.req.step.interview'];
+/// Your turn: the question or the payment that waits, and the job it's about. The only yellow thing in the app.
+class TurnBlock extends ConsumerWidget {
+  const TurnBlock(this.r, this.text, {super.key});
 
-/// One request: company badge, job title and company, status; a four-step progress bar; when it expires;
-/// then who it's with, the date and the price, and a chat button. A brand border when the chat has unread messages.
+  final RequestView r;
+  final String text;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 4, pagePadding, 12),
+      child: Material(
+        color: c.sun,
+        borderRadius: AppRadius.lg,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push(Paths.request(r.id)),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(text, style: theme.textTheme.titleMedium?.copyWith(color: c.sunInk)),
+                      const SizedBox(height: 3),
+                      Text(r.opportunity.title, style: theme.textTheme.bodyMedium?.copyWith(color: c.sunInk)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Icon(Icons.chevron_right_rounded, color: c.sunInk),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One request I sent: the company's badge, the job, where it stands, and the chain. Unread messages show a chat
+/// button with a dot.
 class RequestCard extends ConsumerWidget {
   const RequestCard(this.r, {super.key});
 
@@ -153,122 +203,15 @@ class RequestCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final colors = context.colors;
-    final isReferrer = r.viewedAsReferrer;
-    final other = isReferrer ? (r.candidate?.fullName ?? '') : referrerLabel(r.referrer, t);
-    final chat = ref.watch(chatForRequestProvider(r.id));
-    final unread = (chat?.unread ?? 0) > 0;
-    final step = requestStep(r.status);
-    final company = r.opportunity.companyName;
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: unread
-          ? RoundedRectangleBorder(
-              borderRadius: AppRadius.md,
-              side: BorderSide(color: colors.brand, width: 1.5),
-            )
-          : null,
-      child: InkWell(
-        onTap: () => context.push(Paths.request(r.id)),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CompanyBadge(company),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(r.opportunity.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                        if (company.isNotEmpty) Text(company, style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(Icons.chevron_right_rounded, color: colors.muted, size: 20),
-                ],
-              ),
-              const SizedBox(height: 12),
-              StatusChip(r.status),
-              if (step != null) ...[
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    for (var i = 1; i <= 4; i++) ...[
-                      if (i > 1) const SizedBox(width: 5),
-                      Expanded(
-                        child: Container(
-                          height: 6,
-                          decoration: BoxDecoration(color: i <= step ? colors.brand : colors.surface3, borderRadius: BorderRadius.circular(3)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    for (var i = 1; i <= 4; i++)
-                      Expanded(
-                        child: Text(
-                          t.t(_stepKeys[i - 1]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: i == 1 ? TextAlign.start : (i == 4 ? TextAlign.end : TextAlign.center),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: i == step ? colors.brand : colors.muted,
-                            fontWeight: i == step ? FontWeight.w700 : null,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-              if (r.expiresAt != null && r.status.isActive) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Icon(Icons.schedule_rounded, size: 15, color: colors.warn),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        t.t('req.expires', {'t': t.date(r.expiresAt)}),
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.warn),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 12),
-              Divider(height: 1, color: colors.line),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Icon(Icons.person_outline_rounded, size: 16, color: colors.muted),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      t.dots([other, t.date(r.createdAt, withTime: false), t.price(r.price)]),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: colors.muted),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  RequestChatChip(requestId: r.id),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    final step = requestStep(r);
+    return PlainRow(
+      leading: CompanyBadge(r.opportunity.companyName),
+      title: r.opportunity.title,
+      titleDirection: textDirOf(r.opportunity.title),
+      subtitle: Text(t.t(r.status == RequestStatus.requested ? 'm.req.sent' : 'status.${r.status.wire}')),
+      trailing: UnreadChatButton(requestId: r.id),
+      below: step == null ? null : LinkChain(count: 4, done: step),
+      onTap: () => context.push(Paths.request(r.id)),
     );
   }
 }

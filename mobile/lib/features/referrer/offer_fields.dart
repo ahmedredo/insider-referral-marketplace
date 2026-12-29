@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/models.dart';
 import '../../core/preferences.dart';
+import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
 import 'referrer_providers.dart';
 
@@ -112,7 +113,6 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
         ),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
-          dense: true,
           controlAffinity: ListTileControlAffinity.leading,
           value: _free,
           title: Text(t.t('post.noFee')),
@@ -136,10 +136,9 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
               children: [
                 for (final m in CapacityMode.values)
                   RadioListTile<CapacityMode>(
-                    contentPadding: const EdgeInsetsDirectional.only(end: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    tileColor: m == (widget.mode ?? CapacityMode.total) ? Theme.of(context).colorScheme.primaryContainer : null,
-                    dense: true,
+                    contentPadding: const EdgeInsetsDirectional.only(end: 12),
+                    shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
+                    tileColor: m == (widget.mode ?? CapacityMode.total) ? context.colors.brandSoft : null,
                     value: m,
                     title: Text(t.t('capacity.${m.apiName}', {'n': widget.capacity.text.isEmpty ? 'N' : widget.capacity.text})),
                     subtitle: Text(t.t('capacity.${m.apiName}.hint', {'n': widget.capacity.text.isEmpty ? 'N' : widget.capacity.text})),
@@ -153,32 +152,15 @@ class _PriceCapacityFieldsState extends ConsumerState<PriceCapacityFields> {
           loading: () => const SizedBox(height: 20),
           error: (_, _) => const SizedBox.shrink(),
           data: (p) {
-            final small = Theme.of(context).textTheme.bodySmall;
             // a free referral needs no explanation: the box above says it
             if (_free || _previewPrice == 0) return const SizedBox.shrink();
             final tooHigh = p.maxPrice != null && (_previewPrice ?? 0) > p.maxPrice!;
-            final scheme = Theme.of(context).colorScheme;
-            return Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: tooHigh ? scheme.errorContainer : scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(tooHigh ? Icons.error_outline : Icons.payments_outlined, color: tooHigh ? scheme.error : scheme.primary, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      tooHigh
-                          ? t.t('post.priceTooHigh', {'max': t.number(p.maxPrice)})
-                          : t.t('post.net', {'direct': t.number(p.directNet), 'platform': t.number(p.platformNet)}),
-                      style: small?.copyWith(color: tooHigh ? scheme.error : scheme.onSurface),
-                    ),
-                  ),
-                ],
-              ),
+            final c = context.colors;
+            return Text(
+              tooHigh
+                  ? t.t('post.priceTooHigh', {'max': t.number(p.maxPrice)})
+                  : t.t('post.net', {'direct': t.number(p.directNet), 'platform': t.number(p.platformNet)}),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: tooHigh ? c.bad : c.muted),
             );
           },
         ),

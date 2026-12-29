@@ -5,7 +5,6 @@ import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/files.dart';
 import 'package:insider_referral/core/realtime.dart';
 import 'package:insider_referral/features/chat/chat_screen.dart';
-import 'package:insider_referral/features/chat/job_chats.dart';
 import 'package:insider_referral/features/opportunities/opportunity_providers.dart';
 
 import 'support/app_harness.dart';
@@ -193,8 +192,7 @@ void main() {
     expect(b.chatSides, isNotEmpty);
     expect(b.chatSides.toSet(), {'CANDIDATE'}, reason: 'job-hunting mode loads only the job seeker chats');
     expect(find.byIcon(Icons.forum_outlined), findsNothing, reason: 'no Messages button any more');
-    final chip = find.byType(RequestChatChip);
-    expect(find.descendant(of: chip, matching: find.text(en.t('m.req.chatNew', {'n': '2'}))), findsOneWidget, reason: 'unread count on the request card');
+    expect(find.byTooltip(en.t('m.req.chatNew', {'n': '2'})), findsOneWidget, reason: 'the request with new messages has a chat button');
 
     // old links to the inbox land on the Requests tab
     c.read(routerProvider).go('/chats');
@@ -305,6 +303,15 @@ void main() {
     c.read(routerProvider).push('/requests/6');
     await tester.pumpAndSettle();
 
+    Future<void> more(String key) async {
+      await tester.tap(find.byTooltip(en.t('m.j.more')));
+      await tester.pumpAndSettle();
+      await tester.tap(_inSheet(find.text(en.t(key))));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text(en.t('proof.title')), findsNothing, reason: 'behind the three dots');
+    await more('proof.title');
     // proofs: an older referral proof still shows; only the interview invitation can be added (no type to pick)
     expect(find.text(en.t('proof.title')), findsOneWidget);
     expect(find.text(en.t('proof.type.REFERRAL')), findsOneWidget);
@@ -319,9 +326,10 @@ void main() {
     expect(find.text(en.t('rate.titleReferrer')), findsNothing);
 
     // report a problem
-    await tester.ensureVisible(find.text(en.t('report.button')));
-    await tester.tap(find.text(en.t('report.button')));
+    Navigator.pop(tester.element(find.text(en.t('proof.type.INTERVIEW')))); // close the proofs
+    await tester.pump(const Duration(seconds: 5)); // and let the "uploaded" message go
     await tester.pumpAndSettle();
+    await more('report.button');
     expect(_inSheet(find.text(en.t('report.reason.DID_NOT_PAY'))), findsNothing, reason: 'job seekers report a referrer');
     await tester.tap(_inSheet(find.text(en.t('report.reason.DID_NOT_REFER'))));
     await tester.enterText(_inSheet(find.byType(TextField)), 'Never sent my CV to HR');

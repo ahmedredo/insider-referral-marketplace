@@ -67,9 +67,6 @@ class _AccountBannerState extends ConsumerState<AccountBanner> with WidgetsBindi
     await ref.read(sessionProvider.notifier).updateMe(me);
   }, 'approval.sentAgain');
 
-  /// A referrer-only account edits the referrer profile; everyone else the job-seeker profile.
-  String _profileLink(Me me) => me.holds(Role.referrer) && !me.holds(Role.candidate) ? Paths.referrerProfile : Paths.profile;
-
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
@@ -89,7 +86,7 @@ class _AccountBannerState extends ConsumerState<AccountBanner> with WidgetsBindi
             t.t('approval.fixHint'),
           ],
           actions: [
-            TextButton(onPressed: () => context.push(_profileLink(m)), child: Text(t.t('approval.editProfile'))),
+            TextButton(onPressed: () => context.go(Paths.profile), child: Text(t.t('approval.editProfile'))),
             FilledButton(onPressed: _busy ? null : _reviewAgain, child: Text(t.t('approval.reviewAgain'))),
           ],
         ),
@@ -100,7 +97,7 @@ class _AccountBannerState extends ConsumerState<AccountBanner> with WidgetsBindi
           lines: [t.t('approval.pendingText')],
           actions: [
             if (m.setupOpen) TextButton(onPressed: () => context.push(Paths.account), child: Text(t.t('setup.open'))),
-            TextButton(onPressed: () => context.push(_profileLink(m)), child: Text(t.t('approval.checkProfile'))),
+            TextButton(onPressed: () => context.go(Paths.profile), child: Text(t.t('approval.checkProfile'))),
           ],
         ),
         Approval.approved => _Box(
@@ -156,7 +153,7 @@ class _Box extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: theme.textTheme.titleSmall?.copyWith(color: fg, fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleSmall?.copyWith(color: fg),
                       ),
                       for (final l in lines)
                         Padding(

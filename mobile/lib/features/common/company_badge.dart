@@ -10,30 +10,29 @@ String companyInitials(String name) {
   return (words[0].characters.first + words[1].characters.first).toUpperCase();
 }
 
-/// Keep a company recognizable across job, request and post lists.
+/// The company's two letters on one calm tint, the same in every list. [size] 48 in lists.
 class CompanyBadge extends StatelessWidget {
-  const CompanyBadge(this.company, {super.key});
+  const CompanyBadge(this.company, {super.key, this.size = 48, this.background});
 
   final String company;
+  final double size;
+  final Color? background;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final palette = [(c.brandSoftInk, c.brandSoft), (c.info, c.infoSoft), (c.warn, c.warnSoft), (c.good, c.goodSoft)];
-    final initials = companyInitials(company);
-    final (ink, background) = palette[initials.runes.first % palette.length];
     return ExcludeSemantics(
       child: Container(
-        width: 44,
-        height: 44,
-        padding: const EdgeInsets.all(6),
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(8),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: background, borderRadius: AppRadius.sm),
+        decoration: BoxDecoration(color: background ?? c.brandSoft, borderRadius: const BorderRadius.all(Radius.circular(14))),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            initials,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: ink, fontWeight: FontWeight.w700),
+            companyInitials(company),
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: c.brandSoftInk),
           ),
         ),
       ),

@@ -14,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../common/brand.dart';
 import '../common/legal_links.dart';
 import '../common/forms.dart';
+import '../common/simple.dart';
 import '../common/widgets.dart';
 import '../common/company_picker.dart';
 import 'auth_fields.dart';
@@ -171,9 +172,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   AppBar _appBar({VoidCallback? back}) => AppBar(
     automaticallyImplyLeading: false,
     leading: back == null ? null : BackButton(onPressed: back),
-    titleSpacing: back == null ? 20 : 0,
-    title: const BrandLogo(),
-    actions: const [ThemeToggleButton(), SettingsAction()],
+    titleSpacing: back == null ? pagePadding : 0,
+    title: const BrandLogo(size: 32),
+    actions: const [SettingsAction(), SizedBox(width: 12)],
   );
 
   Widget? _googleBanner(I18n t) {
@@ -189,7 +190,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           Expanded(
             child: Text(
               t.t('signup.googleAs', {'email': p.email}),
-              style: TextStyle(color: context.colors.good, fontWeight: FontWeight.w500),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.colors.good),
             ),
           ),
           TextButton(onPressed: _changeGoogle, child: Text(t.t('signup.change'))),
@@ -207,16 +208,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return StickyActionScaffold(
       appBar: _appBar(),
       body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(18, 22, 18, 24),
+        padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 32, pagePadding, 24),
         children: [
-          Semantics(header: true, child: Text(t.t('signup.title'), style: theme.textTheme.headlineSmall)),
-          const SizedBox(height: 6),
-          Text(t.t('m.signup.whatBrings'), style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted)),
-          const SizedBox(height: 24),
+          Semantics(header: true, child: Text(t.t('m.signup.whatBrings'), style: theme.textTheme.headlineSmall)),
+          const SizedBox(height: 28),
           if (google != null) ...[google, const SizedBox(height: 16)],
           if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
           ChoiceCard(
-            icon: Icons.travel_explore_rounded,
+            icon: Icons.search_rounded,
             title: t.t('signup.lookForJob'),
             text: t.t('signup.lookForJobText'),
             selected: _as == Role.candidate,
@@ -227,13 +226,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             icon: Icons.handshake_outlined,
             title: t.t('signup.refer'),
             text: t.t('signup.referText'),
-            extra: t.t('signup.jobSearchIncluded'),
             selected: _as == Role.referrer,
             onTap: () => setState(() => _as = Role.referrer),
           ),
-          // in the scrolling part: the sticky bar must stay short on small phones and large text
-          const SizedBox(height: 20),
-          const LegalAgreeNote(),
+          const SizedBox(height: 18),
+          Text(t.t('m.mode.switchAny'), style: theme.textTheme.bodyMedium?.copyWith(color: context.colors.muted)),
+          if (!LegalAgreeNote.fitsInBar(context)) ...[const SizedBox(height: 20), const LegalAgreeNote()],
         ],
       ),
       bottom: Column(
@@ -246,7 +244,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
           ] else
             FilledButton(onPressed: _as == null ? null : _continue, child: Text(t.t('signup.continue'))),
-          TextButton(onPressed: () => context.go(Paths.login), child: Text('${t.t('auth.haveAccount')} ${t.t('nav.login')}')),
+          const SizedBox(height: 6),
+          TextButton(onPressed: () => context.go(Paths.login), child: Text(t.t('nav.login'))),
+          if (LegalAgreeNote.fitsInBar(context)) const LegalAgreeNote(),
         ],
       ),
     );
@@ -268,7 +268,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         key: _form,
         autovalidateMode: _tried ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
         child: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(18, 22, 18, 24),
+          padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 16, pagePadding, 24),
           children: [
             Semantics(header: true, child: Text(t.t('signup.title'), style: theme.textTheme.headlineSmall)),
             const SizedBox(height: 16),
@@ -377,8 +377,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 }
 
-/// A choice shown as a card (the website's `label.choice`): an icon tile, a title and one line, and a round check
-/// at the end. Chosen: brand-soft with a brand border, the tile filled and the check ticked (all animated).
+/// A big choice: an icon, a title, one line and a round tick at the end. Chosen: filled with the soft accent colour;
+/// the others keep a thin outline.
 class ChoiceCard extends StatelessWidget {
   const ChoiceCard({
     super.key,
@@ -387,13 +387,11 @@ class ChoiceCard extends StatelessWidget {
     required this.text,
     required this.selected,
     required this.onTap,
-    this.extra,
     this.dense = false,
   });
 
   final IconData icon;
   final String title, text;
-  final String? extra;
   final bool selected, dense;
   final VoidCallback onTap;
 
@@ -403,8 +401,7 @@ class ChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final theme = Theme.of(context);
-    final compact = dense || MediaQuery.sizeOf(context).width < 380;
-    final tile = compact ? 36.0 : 44.0;
+    final compact = dense || MediaQuery.sizeOf(context).width < 350;
     return Semantics(
       selected: selected,
       inMutuallyExclusiveGroup: true,
@@ -414,90 +411,35 @@ class ChoiceCard extends StatelessWidget {
         curve: Curves.easeOut,
         decoration: BoxDecoration(
           color: selected ? c.brandSoft : c.surface,
-          borderRadius: AppRadius.lg,
-          border: Border.all(color: selected ? c.brand : c.lineStrong, width: 1.5),
+          borderRadius: AppRadius.md,
+          border: Border.all(color: selected ? c.brandSoft : c.line, width: 1.5),
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: AppRadius.lg,
+            borderRadius: AppRadius.md,
             onTap: () {
               HapticFeedback.selectionClick();
               onTap();
             },
             child: Padding(
-              padding: EdgeInsetsDirectional.all(compact ? 12 : 16),
+              padding: EdgeInsetsDirectional.symmetric(horizontal: compact ? 16 : 20, vertical: compact ? 14 : 20),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AnimatedContainer(
-                    duration: _speed,
-                    width: tile,
-                    height: tile,
-                    decoration: BoxDecoration(
-                      color: selected ? c.brand : c.brandSoft,
-                      borderRadius: BorderRadius.circular(tile * .3),
-                    ),
-                    child: Icon(icon, size: tile * .52, color: selected ? c.brandInk : c.brand),
-                  ),
-                  SizedBox(width: compact ? 10 : 14),
+                  Icon(icon, size: 28, color: c.brand),
+                  SizedBox(width: compact ? 14 : 18),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          title,
-                          style: (dense ? theme.textTheme.titleSmall : theme.textTheme.titleMedium)?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: selected ? c.brandSoftInk : null,
-                          ),
-                        ),
+                        Text(title, style: theme.textTheme.titleMedium),
                         const SizedBox(height: 3),
-                        Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: c.muted, height: 1.35)),
-                        if (extra != null) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 10, 4),
-                            decoration: BoxDecoration(
-                              color: selected ? c.surface : c.brandSoft,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.check_rounded, size: 15, color: c.brand),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    extra!,
-                                    style: theme.textTheme.labelMedium?.copyWith(color: c.brandSoftInk, fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                        Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: c.muted)),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  AnimatedContainer(
-                    duration: _speed,
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected ? c.brand : Colors.transparent,
-                      border: Border.all(color: selected ? c.brand : c.lineStrong, width: 2),
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: _speed,
-                      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                      child: selected
-                          ? Icon(Icons.check_rounded, key: const ValueKey(true), size: 16, color: c.brandInk)
-                          : const SizedBox.shrink(key: ValueKey(false)),
-                    ),
-                  ),
+                  const SizedBox(width: 12),
+                  Tick(selected),
                 ],
               ),
             ),

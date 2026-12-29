@@ -35,6 +35,7 @@ Future<T?> showChoiceSheet<T>(
                 children: [
                   if (anyLabel != null)
                     ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                       title: Text(anyLabel),
                       trailing: selected == null ? const Icon(Icons.check) : null,
                       selected: selected == null,
@@ -42,6 +43,7 @@ Future<T?> showChoiceSheet<T>(
                     ),
                   for (final (value, label) in options)
                     ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                       title: Text(label),
                       trailing: value == selected ? const Icon(Icons.check) : null,
                       selected: value == selected,
@@ -86,7 +88,7 @@ Future<bool> confirmSheet(
               child: Text(confirmLabel),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: Text(cancelLabel)),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(cancelLabel)),
           ],
         ),
       ),
@@ -209,7 +211,7 @@ class _TopToastState extends State<_TopToast> with SingleTickerProviderStateMixi
                           widget.text,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
+                          style: theme.textTheme.labelLarge?.copyWith(height: 1.3),
                         ),
                       ),
                     ],

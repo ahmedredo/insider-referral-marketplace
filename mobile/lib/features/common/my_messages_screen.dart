@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
+import '../../core/catalog.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import 'brand.dart';
 import 'feedback_sheet.dart';
 import 'sheets.dart' show showToast;
+import 'simple.dart';
 import 'widgets.dart';
 
 /// One message sent from Settings, with our reply when there is one.
@@ -33,7 +36,7 @@ final myMessagesProvider = FutureProvider.autoDispose<List<MyMessage>>((ref) asy
   return [for (final j in list) MyMessage.fromJson(j)];
 });
 
-/// How many of our replies you haven't opened yet (the "new" count on the Settings row).
+/// How many of our replies you haven't opened yet (the "new" count on the Help page).
 final newRepliesProvider = Provider.autoDispose<int>(
   (ref) => ref.watch(myMessagesProvider).valueOrNull?.where((m) => m.replyNew).length ?? 0,
 );
@@ -71,9 +74,9 @@ class _MyMessagesScreenState extends ConsumerState<MyMessagesScreen> {
     final async = ref.watch(myMessagesProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.t('m.messages.title')),
         actions: [
           IconButton(tooltip: t.t('m.messages.write'), icon: const Icon(Icons.edit_outlined), onPressed: () => _write(FeedbackKind.problem)),
+          const SizedBox(width: 12),
         ],
       ),
       body: async.when(
@@ -97,12 +100,13 @@ class _MyMessagesScreenState extends ConsumerState<MyMessagesScreen> {
                       ),
                     ],
                   )
-                : ListView.separated(
+                : ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsetsDirectional.all(16),
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => _MessageCard(list[i]),
+                    padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
+                    children: [
+                      PageHead(t.t('m.messages.title'), padding: EdgeInsets.zero),
+                      for (final m in list) _Message(m),
+                    ],
                   ),
           );
         },
@@ -111,8 +115,9 @@ class _MyMessagesScreenState extends ConsumerState<MyMessagesScreen> {
   }
 }
 
-class _MessageCard extends ConsumerWidget {
-  const _MessageCard(this.m);
+/// What you wrote, when, and our reply under it in a tinted block (with a red dot while new).
+class _Message extends ConsumerWidget {
+  const _Message(this.m);
 
   final MyMessage m;
 
@@ -121,53 +126,39 @@ class _MessageCard extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
     final c = context.colors;
-    final bubble = BorderRadius.circular(12);
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: m.replyNew ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.brand)) : null,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(t.t('m.feedback.kind.${m.kind.name}'), style: theme.textTheme.titleSmall)),
-                if (m.replyNew) ...[ToneChip(t.t('m.messages.new'), Tone.info), const SizedBox(width: 6)],
-                ToneChip(t.t(m.reply == null ? 'm.messages.waiting' : 'm.messages.replied'), m.reply == null ? Tone.muted : Tone.good),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(t.date(m.createdAt), style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsetsDirectional.all(12),
-              decoration: BoxDecoration(color: c.surface2, borderRadius: bubble),
-              child: Text(m.message),
-            ),
-            if (m.reply != null) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(Icons.support_agent_rounded, size: 16, color: c.brand),
-                  const SizedBox(width: 6),
-                  Text(t.t('m.messages.team'), style: theme.textTheme.labelMedium?.copyWith(color: c.brand)),
-                ],
+    final small = theme.textTheme.bodySmall?.copyWith(color: c.muted);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.list([t.t('m.feedback.kind.${m.kind.name}'), t.date(m.createdAt, withTime: false)]), style: small),
+          const SizedBox(height: 6),
+          Text(m.message, textDirection: textDirOf(m.message), style: theme.textTheme.bodyLarge),
+          const SizedBox(height: 12),
+          if (m.reply == null)
+            Text(t.t('m.messages.waitingText'), style: small)
+          else
+            Semantics(
+              label: m.replyNew ? t.t('m.messages.new') : null,
+              child: NewDot(
+                show: m.replyNew,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsetsDirectional.all(18),
+                  decoration: BoxDecoration(color: c.brandSoft, borderRadius: AppRadius.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(t.t('m.messages.team'), style: theme.textTheme.labelLarge?.copyWith(color: c.brandSoftInk)),
+                      const SizedBox(height: 4),
+                      Text(m.reply!, textDirection: textDirOf(m.reply!), style: theme.textTheme.bodyLarge),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsetsDirectional.all(12),
-                decoration: BoxDecoration(color: c.brandSoft, borderRadius: bubble),
-                child: Text(m.reply!, style: TextStyle(color: c.brandSoftInk)),
-              ),
-            ] else ...[
-              const SizedBox(height: 8),
-              Text(t.t('m.messages.waitingText'), style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

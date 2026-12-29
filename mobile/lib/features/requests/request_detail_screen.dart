@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +8,7 @@ import '../../core/api/api.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
+import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
@@ -15,12 +16,15 @@ import '../../core/realtime.dart';
 import '../../core/theme/app_theme.dart';
 import '../candidate/cv_links.dart';
 import '../chat/chat_screen.dart' show ChatScreen, chatLive;
+import '../chat/job_chats.dart' show chatForRequestProvider;
 import '../common/sheets.dart';
+import '../common/instapay_box.dart';
+import '../common/link_chain.dart';
 import '../common/side_theme.dart';
+import '../common/simple.dart';
 import '../common/widgets.dart';
-import 'payment_card.dart';
-import 'request_extras.dart';
 import '../common/wide_layout.dart';
+import 'request_extras.dart';
 import 'request_providers.dart';
 
 /// Loads a request; a referrer opening a REQUESTED one moves it to UNDER_REVIEW (the candidate sees it's being looked at).
@@ -87,27 +91,25 @@ class RequestDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
     final async = ref.watch(requestDetailProvider(id));
-    final appBar = AppBar(title: Text(async.valueOrNull?.opportunity.companyName ?? t.t('req.title')));
+    final appBar = AppBar();
 
     return async.when(
       skipLoadingOnRefresh: true,
-      loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 140)),
+      loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 72)),
       error: (e, _) => Scaffold(
         appBar: appBar,
         body: ErrorView(error: e, onRetry: () => ref.invalidate(requestDetailProvider(id))),
       ),
-      data: (r) => SideTheme(referring: r.viewedAsReferrer, child: _Detail(r: r, appBar: appBar)),
+      data: (r) => SideTheme(referring: r.viewedAsReferrer, child: _Detail(r: r)),
     );
   }
 }
 
 class _Detail extends ConsumerStatefulWidget {
-  const _Detail({required this.r, required this.appBar});
+  const _Detail({required this.r});
 
   final RequestView r;
-  final PreferredSizeWidget appBar;
 
   @override
   ConsumerState<_Detail> createState() => _DetailState();
@@ -117,10 +119,11 @@ class _DetailState extends ConsumerState<_Detail> {
   bool _busy = false;
 
   RequestView get r => widget.r;
+
   /// Which side I am on for this request (one account can refer and look for a job).
   bool get _isReferrer => r.viewedAsReferrer;
 
-  /// A free referral (price 0): no consultation fee, no payment, no commission.
+  /// A free referral (price 0): no fee, no payment, no commission.
   bool get _free => r.price == 0;
 
   Future<void> _run(Future<RequestView> Function(Api api) call, {String? okText}) async {
@@ -176,113 +179,6 @@ class _DetailState extends ConsumerState<_Detail> {
     );
     if (ok != true) return;
     await _run((api) => api.cannotRefer(r.id));
-  }
-
-  /// Only the referrer is asked, shortly before an accepted / referred request closes; yes gives it more time.
-  Widget _askCard(I18n t) {
-    final accepted = r.status == RequestStatus.accepted;
-    final c = context.colors;
-    return Card(
-      key: const ValueKey('ask-to-extend'),
-      color: c.brandSoft,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.schedule_rounded, size: 20, color: c.brand),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      t.t(accepted ? 'req.ask.acceptedTitle' : 'req.ask.referredTitle'),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(t.t(accepted ? 'req.ask.acceptedText' : 'req.ask.referredText', {'t': t.date(r.expiresAt, withTime: false)})),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                BusyButton(
-                  label: t.t(accepted ? 'req.ask.acceptedYes' : 'req.ask.referredYes'),
-                  busy: _busy,
-                  onPressed: () => _run((api) => api.extendRequest(r.id), okText: t.t('m.j.moreTimeAdded')),
-                ),
-                if (accepted) OutlinedButton(onPressed: _busy ? null : () => _cannotRefer(t), child: Text(t.t('req.ask.cannotRefer'))),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// "Any news from the company?", asked of the job seeker every week while referred. Paid referral: unanswered
-  /// for 2 days, they can't send new requests until they answer. Only "I got an interview" reaches the referrer.
-  Widget _statusCheckCard(I18n t, Map<String, Object?> args) {
-    final c = context.colors;
-    final theme = Theme.of(context);
-    final locksAt = r.statusCheckLocksAt;
-    final locked = locksAt != null && !locksAt.isAfter(DateTime.now());
-    return Card(
-      key: const ValueKey('status-check'),
-      color: c.brandSoft,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.help_outline_rounded, size: 20, color: c.brand),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(t.t('m.check.title', {'company': r.opportunity.companyName}), style: theme.textTheme.titleSmall),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(t.t('m.check.text', {'title': r.opportunity.title})),
-            if (locksAt != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                locked ? t.t('m.check.locked') : t.t('m.check.answerBy', {'t': t.date(locksAt)}),
-                style: theme.textTheme.bodySmall?.copyWith(color: c.warn, fontWeight: FontWeight.w600),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                BusyButton(
-                  label: t.t('m.check.interview'),
-                  busy: _busy,
-                  onPressed: () => _interviewThen(t, args, (api) => api.answerStatusCheck(r.id, 'INTERVIEW')),
-                ),
-                OutlinedButton(
-                  onPressed: _busy ? null : () => _run((api) => api.answerStatusCheck(r.id, 'NOT_YET'), okText: t.t('m.check.notYetDone')),
-                  child: Text(t.t('m.check.notYet')),
-                ),
-                OutlinedButton(onPressed: _busy ? null : () => _rejected(t), child: Text(t.t('m.check.rejected'))),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _rejected(I18n t) => _explainThen(
@@ -351,95 +247,6 @@ class _DetailState extends ConsumerState<_Detail> {
     call: call,
   );
 
-  // ---------------------------------------------------------------- the open step
-
-  /// The step that is open now: whose turn it is, one friendly line, and the buttons for it.
-  _Now _now(I18n t, Payment? pay, String other) {
-    final side = _isReferrer ? 'r' : 'c';
-    final args = <String, Object?>{'name': other, 'amount': t.money(r.price)};
-    String say(String key) => t.t(t.freeKey('m.j.now.$side.$key', _free), args);
-    final mine = _isReferrer ? Turn.me : Turn.them;
-    final theirs = _isReferrer ? Turn.them : Turn.me;
-
-    if (r.disputed) return _Now(Turn.team, t.t('m.j.now.DISPUTED'));
-
-    switch (r.status) {
-      case RequestStatus.requested:
-      case RequestStatus.underReview:
-        if (!_isReferrer) return _Now(Turn.them, say(r.status.wire));
-        final cv = r.candidate?.cvUrl ?? '';
-        return _Now(Turn.me, say('UNDER_REVIEW'), [
-          if (cv.isNotEmpty)
-            FilledButton.tonalIcon(
-              onPressed: () => openCvLink(context, ref, cv),
-              icon: const Icon(Icons.description_outlined, size: 18),
-              label: Text(t.t('m.j.btn.openCv')),
-            ),
-          BusyButton(label: t.t('req.accept'), busy: _busy, onPressed: () => _run((api) => api.acceptRequest(r.id))),
-          OutlinedButton(onPressed: _busy ? null : () => _reject(t), child: Text(t.t('m.j.btn.notMatch'))),
-        ]);
-      case RequestStatus.accepted:
-        return _Now(mine, say('ACCEPTED'), [
-          if (_isReferrer) BusyButton(label: t.t('m.j.btn.referred'), busy: _busy, onPressed: () => _sentToHr(t)),
-        ]);
-      case RequestStatus.referred:
-        if (_isReferrer) {
-          return _Now(Turn.me, say('REFERRED'), [
-            BusyButton(
-              label: t.t('m.j.btn.theyGotInterview'),
-              busy: _busy,
-              onPressed: () => _explainThen(
-                icon: Icons.event_available_rounded,
-                title: t.t('m.j.sheet.r.title'),
-                lines: [t.t('m.j.sheet.r.l1', args), t.t(t.freeKey('m.j.sheet.r.l2', _free), args)],
-                confirm: t.t('m.j.btn.yesTheyGotOne'),
-                call: (api) => api.markInterview(r.id),
-              ),
-            ),
-          ]);
-        }
-        // no "no interview" button here: the job seeker is asked every week ("Any news?", the card above), and
-        // without an interview in 2 months the request closes by itself (nothing to pay)
-        return _Now(Turn.me, say('REFERRED'), [
-          BusyButton(label: t.t(t.freeKey('m.j.btn.gotInterview', _free)), busy: _busy, onPressed: () => _interviewThen(t, args, (api) => api.markInterview(r.id))),
-        ]);
-      case RequestStatus.interviewScheduled when r.awaitingInterviewConfirm:
-        // the referrer reported it: the job seeker says yes (and pays) or that it didn't happen
-        return _Now(theirs, say('CONFIRM'), [
-          if (!_isReferrer) ...[
-            BusyButton(
-              label: t.t('m.j.btn.confirmInterview'),
-              busy: _busy,
-              onPressed: () => _interviewThen(t, args, (api) => api.confirmInterview(r.id)),
-            ),
-            OutlinedButton(onPressed: _busy ? null : () => _dispute(t), child: Text(t.t('req.disputeInterview'))),
-          ],
-        ]);
-      case RequestStatus.interviewScheduled:
-      case RequestStatus.paid:
-        final turn = r.status == RequestStatus.paid
-            ? Turn.none
-            : switch (pay?.status) {
-                PaymentStatus.due => theirs,
-                PaymentStatus.markedPaid => pay!.mode == PayoutMode.direct ? mine : Turn.team,
-                _ => Turn.none,
-              };
-        return _Now(
-          turn,
-          say(r.status == RequestStatus.paid ? 'PAID' : 'PAY'),
-          const [],
-          PaymentCard(
-            requestId: r.id,
-            asReferrer: _isReferrer,
-            embedded: true,
-            onStatusChanged: () => ref.read(requestDetailProvider(r.id).notifier).reload(),
-          ),
-        );
-      default:
-        return const _Now(Turn.none, '');
-    }
-  }
-
   /// The referrer's written feedback on a rejection (older requests: from the history).
   String? _feedback(List<HistoryEntry> history) {
     final text = r.rejectionFeedback ??
@@ -464,110 +271,471 @@ class _DetailState extends ConsumerState<_Detail> {
     }
   }
 
+  // ---------------------------------------------------------------- the payment
+
+  Future<void> _payment(Future<Payment> Function() call, String okKey, {bool statusChanged = false}) async {
+    final t = ref.read(i18nProvider);
+    setState(() => _busy = true);
+    try {
+      await call();
+      hapticSuccess();
+      ref.invalidate(paymentProvider(r.id));
+      if (statusChanged) await ref.read(requestDetailProvider(r.id).notifier).reload();
+      if (mounted) showToast(context, t.t(okKey));
+    } catch (e) {
+      if (mounted) showToast(context, t.error(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _uploadTransfer() async {
+    final file = await ref.read(filePickingProvider).pickProof();
+    if (file == null) return;
+    final api = ref.read(apiProvider);
+    await _payment(() async => api.markPaid(r.id, (await uploadProof(api, file)).id), 'pay.markedToast');
+  }
+
+  Future<void> _confirmReceived() async {
+    final t = ref.read(i18nProvider);
+    final ok = await confirmSheet(
+      context,
+      title: t.t('pay.confirmReceived'),
+      text: t.t('pay.confirmQuestion'),
+      confirmLabel: t.t('pay.confirmReceived'),
+      cancelLabel: t.t('common.cancel'),
+    );
+    if (!ok) return;
+    await _payment(() => ref.read(apiProvider).confirmPaymentReceived(r.id), 'pay.confirmedToast', statusChanged: true);
+  }
+
+  Widget _remindButton(I18n t) => TextButton(
+    onPressed: _busy ? null : () => _payment(() => ref.read(apiProvider).remindCandidate(r.id), 'pay.remindedToast'),
+    child: Text(t.t('pay.remind')),
+  );
+
+  /// The job seeker pays by InstaPay and uploads the screenshot.
+  _Page _payPage(I18n t, Payment? p, String who) {
+    final direct = p?.mode != PayoutMode.platform;
+    final to = direct ? who : 'ProLink';
+    final how = p?.instructions;
+    if (p?.status == PaymentStatus.markedPaid) return _Page(t.t('m.j.h.c.PAID'), text: _cap(t.t('m.pay.waiting', {'name': to})));
+    if (p != null && p.status != PaymentStatus.due) return _Page(t.t('m.j.h.c.PAID'), text: t.t('m.j.now.c.PAID'));
+    final link = how?.payTo == null ? null : how?.payLink;
+    final upload = how == null
+        ? null
+        : link == null
+        ? BusyButton(label: t.t('pay.uploadScreenshot'), busy: _busy, onPressed: _uploadTransfer)
+        : TextButton(onPressed: _busy ? null : _uploadTransfer, child: Text(t.t('pay.uploadScreenshot')));
+    return _Page(
+      t.t('m.pay.title', {'name': to, 'amount': t.money(p?.amount ?? r.price)}),
+      small: t.t('m.pay.congrats'),
+      paying: true,
+      body: [if (how != null) InstapayBox(how: how, t: t)],
+      note: t.t('m.pay.paused'),
+      actions: [if (link != null) InstapayButton(link: link, t: t), ?upload],
+    );
+  }
+
+  /// The referrer's side: what they receive, and "I received the money".
+  _Page _paidToMePage(I18n t, Payment? p) {
+    if (p == null) return _Page(t.t('m.j.h.r.PAY'), text: t.t('m.j.now.r.PAY'));
+    final direct = p.mode == PayoutMode.direct;
+    final amounts = [
+      LabelValue(t.t('pay.amount'), Text(t.money(p.amount))),
+      if (p.referrerNet != null) ...[
+        LabelValue(t.t('pay.commission', {'pct': t.number(p.commissionPct)}), Text(t.money(p.commissionAmount ?? 0))),
+        LabelValue(t.t('pay.net'), Text(t.money(p.referrerNet!), style: Theme.of(context).textTheme.titleLarge)),
+      ],
+    ];
+    final received = BusyButton(label: t.t('pay.confirmReceived'), busy: _busy, onPressed: _confirmReceived);
+    return switch (p.status) {
+      PaymentStatus.due => _Page(
+        t.t('m.j.h.r.PAY'),
+        text: t.t('m.j.now.r.PAY'),
+        body: amounts,
+        actions: [if (direct) received, _remindButton(t)],
+      ),
+      PaymentStatus.markedPaid when direct => _Page(t.t('m.pay.gotIt'), text: t.t('pay.candidateMarked'), body: amounts, actions: [received]),
+      PaymentStatus.markedPaid => _Page(t.t('m.pay.checking'), body: amounts),
+      PaymentStatus.payoutSent => _Page(t.t('m.j.h.r.PAID'), text: t.t('pay.payoutSent', {'ref': p.payoutReference ?? ''}), body: amounts),
+      _ => _Page(t.t('m.j.h.r.PAID'), text: t.t(direct ? 'pay.commissionCreated' : 'pay.payoutPending'), body: amounts),
+    };
+  }
+
+  // ---------------------------------------------------------------- what the page says now
+
+  /// The one thing this page is about now: a short heading, a line, and the buttons for it.
+  _Page _pageNow(I18n t, List<HistoryEntry> history, AsyncValue<Payment?>? pay, String who) {
+    final side = _isReferrer ? 'r' : 'c';
+    final args = <String, Object?>{'name': who, 'amount': t.money(r.price)};
+    String head(String key) => _cap(t.t('m.j.h.$side.$key', args));
+    String say(String key) => _cap(t.t(t.freeKey('m.j.now.$side.$key', _free), args));
+    final expires = r.expiresAt != null && r.status.isActive && stepsDone(r.status) <= 2 ? t.t('req.expires', {'t': t.date(r.expiresAt)}) : null;
+    final freeNote = _free ? t.t('req.freeReferral') : null;
+
+    if (r.disputed) return _Page(t.t('m.j.h.DISPUTED'), text: t.t('m.j.now.DISPUTED'));
+
+    switch (r.status) {
+      case RequestStatus.requested || RequestStatus.underReview when !_isReferrer:
+        return _Page(head(r.status.wire), text: say(r.status.wire), note: expires);
+      case RequestStatus.requested || RequestStatus.underReview:
+        return _Page(
+          head('UNDER_REVIEW'),
+          text: say('UNDER_REVIEW'),
+          body: [_ApplicantBlock(r)],
+          note: expires,
+          actions: [
+            BusyButton(label: t.t('req.accept'), busy: _busy, onPressed: () => _run((api) => api.acceptRequest(r.id))),
+            TextButton(onPressed: _busy ? null : () => _reject(t), child: Text(t.t('m.j.btn.notMatch'))),
+          ],
+        );
+      case RequestStatus.accepted:
+        if (!_isReferrer) return _Page(head('ACCEPTED'), text: say('ACCEPTED'));
+        final asked = r.askToExtend;
+        return _Page(
+          asked ? t.t('req.ask.acceptedTitle') : head('ACCEPTED'),
+          key: asked ? const ValueKey('ask-to-extend') : null,
+          text: asked ? t.t('req.ask.acceptedText', {'t': t.date(r.expiresAt, withTime: false)}) : say('ACCEPTED'),
+          actions: [
+            BusyButton(label: t.t('m.j.btn.referred'), busy: _busy, onPressed: () => _sentToHr(t)),
+            if (asked) ...[
+              _moreTime(t, 'req.ask.acceptedYes'),
+              TextButton(onPressed: _busy ? null : () => _cannotRefer(t), child: Text(t.t('req.ask.cannotRefer'))),
+            ],
+          ],
+        );
+      case RequestStatus.referred when _isReferrer:
+        final asked = r.askToExtend;
+        return _Page(
+          asked ? t.t('req.ask.referredTitle') : head('REFERRED'),
+          key: asked ? const ValueKey('ask-to-extend') : null,
+          text: asked ? t.t('req.ask.referredText', {'t': t.date(r.expiresAt, withTime: false)}) : say('REFERRED'),
+          note: freeNote ?? t.t('m.j.note.theyPay', args),
+          actions: [
+            BusyButton(
+              label: t.t('m.j.btn.theyGotInterview'),
+              busy: _busy,
+              onPressed: () => _explainThen(
+                icon: Icons.event_available_rounded,
+                title: t.t('m.j.sheet.r.title'),
+                lines: [t.t('m.j.sheet.r.l1', args), t.t(t.freeKey('m.j.sheet.r.l2', _free), args)],
+                confirm: t.t('m.j.btn.yesTheyGotOne'),
+                call: (api) => api.markInterview(r.id),
+              ),
+            ),
+            if (asked) _moreTime(t, 'req.ask.referredYes'),
+          ],
+        );
+      case RequestStatus.referred when r.statusCheck:
+        // "Any news from the company?", asked of the job seeker every week while referred. Paid referral: unanswered
+        // for 2 days, they can't send new requests until they answer. Only "I got an interview" reaches the referrer.
+        final locksAt = r.statusCheckLocksAt;
+        final locked = locksAt != null && !locksAt.isAfter(DateTime.now());
+        return _Page(
+          t.t('m.check.title', {'company': r.opportunity.companyName}),
+          key: const ValueKey('status-check'),
+          text: t.t('m.check.text', {'title': r.opportunity.title}),
+          body: [if (locksAt != null) Text(locked ? t.t('m.check.locked') : t.t('m.check.answerBy', {'t': t.date(locksAt)}))],
+          note: freeNote,
+          actions: [
+            BusyButton(
+              label: t.t('m.check.interview'),
+              busy: _busy,
+              onPressed: () => _interviewThen(t, args, (api) => api.answerStatusCheck(r.id, 'INTERVIEW')),
+            ),
+            TextButton(
+              onPressed: _busy ? null : () => _run((api) => api.answerStatusCheck(r.id, 'NOT_YET'), okText: t.t('m.check.notYetDone')),
+              child: Text(t.t('m.check.notYet')),
+            ),
+            TextButton(onPressed: _busy ? null : () => _rejected(t), child: Text(t.t('m.check.rejected'))),
+          ],
+        );
+      case RequestStatus.referred:
+        // no "no interview" button here: the job seeker is asked every week (above), and without an interview in
+        // 2 months the request closes by itself (nothing to pay)
+        return _Page(
+          head('REFERRED'),
+          text: say('REFERRED'),
+          note: freeNote ?? t.t('m.job.payLater'),
+          actions: [
+            BusyButton(
+              label: t.t(t.freeKey('m.j.btn.gotInterview', _free)),
+              busy: _busy,
+              onPressed: () => _interviewThen(t, args, (api) => api.markInterview(r.id)),
+            ),
+          ],
+        );
+      case RequestStatus.interviewScheduled when r.awaitingInterviewConfirm:
+        // the referrer reported it: the job seeker says yes (and pays) or that it didn't happen
+        return _Page(
+          head('CONFIRM'),
+          text: say('CONFIRM'),
+          note: _isReferrer ? null : freeNote ?? t.t('m.j.note.ifYes', args),
+          actions: _isReferrer
+              ? const []
+              : [
+                  BusyButton(
+                    label: t.t('m.j.btn.confirmInterview'),
+                    busy: _busy,
+                    onPressed: () => _interviewThen(t, args, (api) => api.confirmInterview(r.id)),
+                  ),
+                  TextButton(onPressed: _busy ? null : () => _dispute(t), child: Text(t.t('m.j.btn.noInterview'))),
+                ],
+        );
+      case RequestStatus.interviewScheduled:
+        if (pay != null && pay.hasError) {
+          return _Page(
+            t.t(_isReferrer ? 'm.j.h.r.PAY' : 'm.pay.congrats'),
+            body: [ErrorView(error: pay.error!, onRetry: () => ref.invalidate(paymentProvider(r.id)))],
+          );
+        }
+        if (pay != null && pay.isLoading && !pay.hasValue) {
+          return _Page(t.t(_isReferrer ? 'm.j.h.r.PAY' : 'm.pay.congrats'), body: const [Skeleton(height: 150, radius: 20)]);
+        }
+        return _isReferrer ? _paidToMePage(t, pay?.valueOrNull) : _payPage(t, pay?.valueOrNull, who);
+      case RequestStatus.paid:
+        return _isReferrer && pay?.valueOrNull != null ? _paidToMePage(t, pay!.requireValue) : _Page(head('PAID'), text: say('PAID'));
+      case RequestStatus.completed:
+        return _Page(t.t('m.j.done.$side'));
+      default:
+        final feedback = r.status == RequestStatus.rejected ? _feedback(history) : null;
+        return _Page(
+          t.t('status.${r.status.wire}'),
+          text: _endNote(t, history) ?? '',
+          body: [if (feedback != null) _FeedbackBlock(feedback: feedback, isReferrer: _isReferrer)],
+        );
+    }
+  }
+
+  Widget _moreTime(I18n t, String label) => TextButton(
+    onPressed: _busy ? null : () => _run((api) => api.extendRequest(r.id), okText: t.t('m.j.moreTimeAdded')),
+    child: Text(t.t(label), textAlign: TextAlign.center),
+  );
+
   // ---------------------------------------------------------------- page
+
+  bool _steps = false;
+
+  /// Everything that isn't the next step: who it's with, the note, the job, proofs, history, reporting a problem.
+  Future<void> _more(I18n t, List<HistoryEntry> history) async {
+    final picked = await showModalBottomSheet<_More>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (_) => _MoreSheet(r: r, chatOpen: chatOpens(r, history), hasHistory: history.isNotEmpty),
+    );
+    if (picked == null || !mounted) return;
+    switch (picked) {
+      case _More.job:
+        context.push(Paths.opportunity(r.opportunity.id));
+      case _More.linkedin:
+        await launchUrl(Uri.parse(r.candidate!.linkedinUrl!), mode: LaunchMode.externalApplication);
+      case _More.proofs:
+        await _sheet(ProofsCard(requestId: r.id, status: r.status));
+      case _More.history:
+        await _sheet(_Timeline(history));
+      case _More.report:
+        await _report(t);
+    }
+  }
+
+  Future<void> _sheet(Widget child) => showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => SafeArea(
+      child: SingleChildScrollView(padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 0, pagePadding, 20), child: child),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final c = context.colors;
     final history = ref.watch(historyProvider(r.id)).valueOrNull ?? const <HistoryEntry>[];
     // a free referral (price 0) has no payment
-    final pay = !_free && paymentStage.contains(r.status) && !r.awaitingInterviewConfirm
-        ? ref.watch(paymentProvider(r.id)).valueOrNull
-        : null;
-    final other = _isReferrer
+    final pay = !_free && paymentStage.contains(r.status) && !r.awaitingInterviewConfirm && !r.disputed ? ref.watch(paymentProvider(r.id)) : null;
+    final who = _isReferrer
         ? ((r.candidate?.fullName ?? '').isEmpty ? t.t('req.candidate') : r.candidate!.fullName)
+        : r.referrer.anonymous
+        ? t.t('m.j.yourReferrer')
         : referrerLabel(r.referrer, t);
     final journey = journeyOf(r, history);
-    final now = journey.current == null ? null : _now(t, pay, other);
-    final turn = journey.ended != null
-        ? Turn.ended
-        : r.status == RequestStatus.completed
-        ? Turn.done
-        : now?.turn ?? Turn.none;
-
+    final page = _pageNow(t, history, pay, who);
+    final chatOpen = chatOpens(r, history);
+    final unread = ref.watch(chatForRequestProvider(r.id))?.unread ?? 0;
+    final cv = _isReferrer ? r.candidate?.cvUrl ?? '' : '';
+    final cvName = r.candidate?.cvLabel ?? '';
     // on a laptop (web app) the chat sits beside the request instead of a page of its own
     final chatBeside = cardColumns(context) > 1;
-    final details = RefreshIndicator(
-          onRefresh: () => ref.read(requestDetailProvider(r.id).notifier).reload(),
-          child: ListView(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 24),
+    final muted = theme.textTheme.bodyLarge?.copyWith(color: c.muted);
+
+    final appBar = AppBar(
+      actions: [
+        if (cv.isNotEmpty)
+          IconButton(
+            tooltip: cvName.isEmpty ? t.t('req.openCv') : t.t('req.openCvNamed', {'name': cvName}),
+            icon: const Icon(Icons.description_outlined),
+            onPressed: () => openCvLink(context, ref, cv),
+          ),
+        if (chatOpen && !chatBeside)
+          IconButton(
+            tooltip: unread > 0 ? t.t('m.req.chatNew', {'n': t.number(unread)}) : t.t('chat.title'),
+            icon: NewDot(show: unread > 0, offset: 3, child: const Icon(Icons.chat_outlined)),
+            onPressed: () => context.push(Paths.requestChat(r.id)),
+          ),
+        IconButton(tooltip: t.t('m.j.more'), icon: const Icon(Icons.more_horiz_rounded), onPressed: () => _more(t, history)),
+        const SizedBox(width: 12),
+      ],
+    );
+
+    final body = RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(paymentProvider(r.id));
+        await ref.read(requestDetailProvider(r.id).notifier).reload();
+      },
+      child: ListView(
+        padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
+        children: [
+          // the chain gives way to the steps when they're open; paying has the page to itself
+          Reveal(
+            open: !_steps && !page.paying,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(top: 16, bottom: 36),
+              child: LinkChain(count: 4, done: linksDone(journey.done), height: 36),
+            ),
+          ),
+          Column(
+            key: page.key,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Hero(r: r, turn: turn, other: other),
-              const SizedBox(height: 12),
-              if (_isReferrer && r.askToExtend) ...[_askCard(t), const SizedBox(height: 12)],
-              if (!_isReferrer && r.statusCheck) ...[
-                _statusCheckCard(t, {'name': other, 'amount': t.money(r.price)}),
-                const SizedBox(height: 12),
+              if (page.small != null) Padding(padding: const EdgeInsetsDirectional.only(bottom: 6), child: Text(page.small!, style: theme.textTheme.bodyLarge)),
+              Semantics(header: true, child: Text(page.title, style: theme.textTheme.headlineSmall)),
+              if (!page.paying) ...[
+                const SizedBox(height: 10),
+                Text(t.list([r.opportunity.title, if (r.opportunity.companyName.isNotEmpty) r.opportunity.companyName]), style: muted),
               ],
-              if (r.status == RequestStatus.rejected && _feedback(history) != null) ...[
-                _FeedbackCard(r: r, feedback: _feedback(history)!, isReferrer: _isReferrer),
-                const SizedBox(height: 12),
-              ],
-              _JourneyCard(
-                r: r,
-                journey: journey,
-                history: history,
-                isReferrer: _isReferrer,
-                other: other,
-                now: now,
-                endNote: journey.ended == null ? null : _endNote(t, history),
-              ),
-              const SizedBox(height: 12),
-              _PartyCard(r: r, isReferrer: _isReferrer),
-              if (!chatBeside) ...[const SizedBox(height: 12), _ChatTile(r: r, history: history)],
-              // after acceptance (the payout mode is locked then): proofs and "Report a problem"
-              if (r.payoutMode != null) ...[
-                const SizedBox(height: 12),
-                ProofsCard(requestId: r.id, status: r.status),
-              ],
-              const SizedBox(height: 12),
-              _Timeline(history),
-              if (r.payoutMode != null)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: () => _report(t),
-                    icon: const Icon(Icons.flag_outlined, size: 18),
-                    label: Text(t.t('report.button')),
-                  ),
-                ),
+              if (page.text.isNotEmpty) Padding(padding: const EdgeInsetsDirectional.only(top: 10), child: Text(page.text, style: muted)),
+              for (final (i, w) in page.body.indexed) Padding(padding: EdgeInsetsDirectional.only(top: i == 0 ? 24 : 4), child: w),
             ],
           ),
-        );
+          const SizedBox(height: 8),
+          RevealLink(label: t.t(_steps ? 'm.j.hide' : 'm.j.see'), open: _steps, onTap: () => setState(() => _steps = !_steps)),
+          Reveal(open: _steps, child: _Steps(r: r, journey: journey, history: history)),
+        ],
+      ),
+    );
 
+    final bottom = page.note == null && page.actions.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (page.note != null) ActionNote(page.note!),
+              for (final (i, a) in page.actions.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 4), child: a),
+            ],
+          );
+
+    if (!chatBeside) return StickyActionScaffold(appBar: appBar, body: body, bottom: bottom);
     return Scaffold(
-      appBar: widget.appBar,
-      body: SafeArea(
-        child: !chatBeside
-            ? details
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(flex: 5, child: details),
-                  Expanded(
-                    flex: 4,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 16, 16),
-                      child: _ChatTile.opens(r, history)
-                          ? DecoratedBox(
-                              decoration: BoxDecoration(border: Border.all(color: context.colors.line), borderRadius: AppRadius.md),
-                              child: ClipRRect(borderRadius: AppRadius.md, child: ChatScreen(requestId: r.id, embedded: true)),
-                            )
-                          : Align(alignment: Alignment.topCenter, child: _ChatTile(r: r, history: history)),
-                    ),
-                  ),
-                ],
-              ),
+      appBar: appBar,
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(flex: 5, child: StickyActionScaffold(body: body, bottom: bottom)),
+          VerticalDivider(width: 1, color: c.line),
+          Expanded(
+            flex: 4,
+            child: chatOpen
+                ? ChatScreen(requestId: r.id, embedded: true)
+                : Center(child: MessageView(icon: Icons.lock_outline_rounded, text: t.t(chatClosedReason(r)))),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// A rejected request: the referrer's reason and written feedback, where the job seeker sees it first.
-class _FeedbackCard extends ConsumerWidget {
-  const _FeedbackCard({required this.r, required this.feedback, required this.isReferrer});
+/// "your referrer is reading…" at the start of a sentence.
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// What a request page shows: a heading, one line, something to look at, and the buttons pinned under it.
+class _Page {
+  const _Page(this.title, {this.text = '', this.small, this.body = const [], this.note, this.actions = const [], this.key, this.paying = false});
+
+  final String title, text;
+
+  /// A line above the heading.
+  final String? small;
+  final List<Widget> body;
+
+  /// The quiet line above the buttons, and the buttons: the main one first.
+  final String? note;
+  final List<Widget> actions;
+  final Key? key;
+
+  /// The InstaPay page: only what is needed to pay.
+  final bool paying;
+}
+
+/// Who asks, their note, and their CV: what the referrer needs to decide.
+class _ApplicantBlock extends ConsumerWidget {
+  const _ApplicantBlock(this.r);
 
   final RequestView r;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(i18nProvider);
+    final theme = Theme.of(context);
+    final c = context.colors;
+    final p = r.candidate;
+    final name = (p?.fullName ?? '').isEmpty ? t.t('req.candidate') : p!.fullName;
+    final cv = p?.cvUrl ?? '', linkedin = p?.linkedinUrl ?? '';
+    return Container(
+      padding: const EdgeInsetsDirectional.all(20),
+      decoration: BoxDecoration(color: c.brandSoft, borderRadius: AppRadius.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              FileAvatar(fileId: p?.photoFileId, label: name, background: c.bg, fallback: Initial(name)),
+              const SizedBox(width: 16),
+              Expanded(child: Text(name, style: theme.textTheme.titleMedium)),
+            ],
+          ),
+          if ((r.message ?? '').isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('“${r.message!}”', textDirection: textDirOf(r.message!), style: theme.textTheme.bodyLarge),
+          ],
+          if (cv.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: c.bg, foregroundColor: c.brand),
+              onPressed: () => openCvLink(context, ref, cv),
+              icon: const Icon(Icons.description_outlined),
+              label: Text(t.t('m.j.btn.openCv')),
+            ),
+          ],
+          if (linkedin.isNotEmpty)
+            TextButton(
+              onPressed: () => launchUrl(Uri.parse(linkedin), mode: LaunchMode.externalApplication),
+              child: Text(t.t('req.linkedin')),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The referrer's written feedback on a rejection, where the job seeker sees it first.
+class _FeedbackBlock extends ConsumerWidget {
+  const _FeedbackBlock({required this.feedback, required this.isReferrer});
+
   final String feedback;
   final bool isReferrer;
 
@@ -576,58 +744,22 @@ class _FeedbackCard extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
     final c = context.colors;
-    return Card(
-      color: c.brandSoft,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.rate_review_outlined, size: 20, color: c.brand),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      t.t(isReferrer ? 'm.req.feedback.yours' : 'm.req.feedback.title'),
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (r.rejectionReason != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                t.t('reason.${r.rejectionReason!.wire}'),
-                style: theme.textTheme.labelLarge?.copyWith(color: c.brand, fontWeight: FontWeight.w700),
-              ),
-            ],
-            const SizedBox(height: 6),
-            SelectableText('“$feedback”', style: theme.textTheme.bodyLarge?.copyWith(height: 1.4)),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsetsDirectional.all(20),
+      decoration: BoxDecoration(color: c.brandSoft, borderRadius: AppRadius.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.t(isReferrer ? 'm.req.feedback.yours' : 'm.req.feedback.title'), style: theme.textTheme.bodyMedium?.copyWith(color: c.muted)),
+          const SizedBox(height: 8),
+          SelectableText('“$feedback”', textDirection: textDirOf(feedback), style: theme.textTheme.bodyLarge),
+        ],
       ),
     );
   }
 }
 
 // ---------------------------------------------------------------- the journey
-
-/// Whose move it is now. [ended] / [done]: the request is over.
-enum Turn { me, them, team, none, done, ended }
-
-/// The open step: whose turn, one friendly line, its buttons and (for the payment) the payment panel.
-class _Now {
-  const _Now(this.turn, this.text, [this.actions = const [], this.extra]);
-
-  final Turn turn;
-  final String text;
-  final List<Widget> actions;
-  final Widget? extra;
-}
 
 /// The seven steps everyone goes through: sent, CV opened, accepted, referred to HR, interview, payment, done.
 const journeySteps = 7;
@@ -672,367 +804,100 @@ Journey journeyOf(RequestView r, List<HistoryEntry> history) {
   return Journey(done, s);
 }
 
-/// The job, the price and — big and clear — whose turn it is.
-class _Hero extends ConsumerWidget {
-  const _Hero({required this.r, required this.turn, required this.other});
+/// The four links of the short chain (sent, accepted, referred, interview) out of the seven steps.
+int linksDone(int steps) => switch (steps) {
+  <= 2 => 1,
+  3 => 2,
+  4 => 3,
+  _ => 4,
+};
 
-  final RequestView r;
-  final Turn turn;
-  final String other;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final c = context.colors;
-    final early = stepsDone(r.status) <= 2 && r.status.isActive;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => context.push(Paths.opportunity(r.opportunity.id)),
-                    child: Text(
-                      r.opportunity.companyName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(color: c.brand, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(child: _TurnPill(turn: turn, status: r.status, other: other)),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Semantics(
-              header: true,
-              child: Text(r.opportunity.title, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.payments_outlined, size: 17, color: c.muted),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: t.price(r.price), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                            TextSpan(text: '  ${t.t(r.price == 0 ? 'req.freeReferral' : 'm.req.payLater')}', style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (r.expiresAt != null && early)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.schedule_rounded, size: 16, color: c.muted),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(t.t('req.expires', {'t': t.date(r.expiresAt)}), style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "Your turn" (filled), "Waiting for Sara", "With our team", "Completed", or how it ended.
-class _TurnPill extends ConsumerWidget {
-  const _TurnPill({required this.turn, required this.status, required this.other});
-
-  final Turn turn;
-  final RequestStatus status;
-  final String other;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    final c = context.colors;
-    if (turn == Turn.ended) return StatusChip(status);
-    final (IconData icon, String text, Color fg, Color bg) = switch (turn) {
-      Turn.me => (Icons.touch_app_rounded, t.t('m.j.turn.me'), c.brandInk, c.brand),
-      Turn.them => (Icons.hourglass_top_rounded, t.t('m.j.turn.them', {'name': other}), c.muted, c.surface2),
-      Turn.team => (Icons.support_agent_rounded, t.t('m.j.turn.team'), c.tone(Tone.warn).$1, c.tone(Tone.warn).$2),
-      Turn.done => (Icons.check_circle_rounded, t.t('status.COMPLETED'), c.tone(Tone.good).$1, c.tone(Tone.good).$2),
-      _ => (Icons.more_horiz_rounded, t.t('m.j.turn.none'), c.muted, c.surface2),
-    };
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 10, 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: fg),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-enum _StepState { done, current, upcoming, ended }
-
-/// The steps, top to bottom: ticked ones with their date, the open one with what to do, the rest greyed with
-/// who does them. A request that ended early shows how it ended in place of the next step.
-class _JourneyCard extends ConsumerWidget {
-  const _JourneyCard({
-    required this.r,
-    required this.journey,
-    required this.history,
-    required this.isReferrer,
-    required this.other,
-    required this.now,
-    required this.endNote,
-  });
+/// Every step, one link of the chain each: when it happened, or "Now", or the fee. A request that ended early shows
+/// how it ended in place of the next step.
+class _Steps extends ConsumerWidget {
+  const _Steps({required this.r, required this.journey, required this.history});
 
   final RequestView r;
   final Journey journey;
   final List<HistoryEntry> history;
-  final bool isReferrer;
-  final String other;
-  final _Now? now;
-  final String? endNote;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
     final c = context.colors;
-    final side = isReferrer ? 'r' : 'c';
-    final args = {'name': other, 'amount': t.money(r.price)};
+    final free = r.price == 0;
     // when each step was reached (the first time the request entered its status)
     DateTime? reachedAt(int i) => history.where((h) => stepsDone(h.toStatus) == i + 1).firstOrNull?.createdAt;
     final ended = journey.ended;
     final rows = ended == null ? journeySteps : journey.done + 1;
+    final height = 54 * (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 2.0);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(t.t('m.j.title'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(height: 16),
-            for (var i = 0; i < rows; i++)
-              if (ended != null && i == journey.done)
-                _StepRow(
-                  index: i,
-                  state: _StepState.ended,
-                  title: t.t('status.${ended.wire}'),
-                  subtitle: endNote,
-                  last: true,
-                )
-              else
-                _StepRow(
-                  index: i,
-                  state: i < journey.done
-                      ? _StepState.done
-                      : i == journey.current
-                      ? _StepState.current
-                      : _StepState.upcoming,
-                  title: t.t(t.freeKey('m.j.s$i', r.price == 0)),
-                  subtitle: i < journey.done
-                      ? (reachedAt(i) == null ? null : t.date(reachedAt(i), withTime: false))
-                      : i == journey.current
-                      ? null
-                      : t.t(t.freeKey('m.j.who.$side.$i', r.price == 0), args),
-                  last: i == rows - 1,
-                  child: i == journey.current ? _NowPanel(now: now) : null,
-                ),
-            if (r.status == RequestStatus.completed) ...[
-              const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 12),
-                decoration: BoxDecoration(color: c.tone(Tone.good).$2, borderRadius: AppRadius.md),
-                child: Row(
-                  children: [
-                    Icon(Icons.celebration_rounded, color: c.tone(Tone.good).$1),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        t.t('m.j.done.$side'),
-                        style: TextStyle(color: c.tone(Tone.good).$1, fontWeight: FontWeight.w600, height: 1.4),
-                      ),
-                    ),
-                  ],
+    Widget row(int i) {
+      final over = ended != null && i == journey.done;
+      final now = i == journey.current;
+      final color = over
+          ? c.bad
+          : now
+          ? c.brand
+          : i < journey.done
+          ? c.text
+          : c.muted;
+      final end = now
+          ? t.t('m.j.word.now')
+          : i < journey.done
+          ? (reachedAt(i) == null ? '' : t.date(reachedAt(i), withTime: false))
+          : i == 5 && !free
+          ? t.money(r.price)
+          : '';
+      return MergeSemantics(
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  over ? t.t('status.${ended.wire}') : t.t(t.freeKey('m.j.s$i', free)),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(color: color),
                 ),
               ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One step: a node on the rail (ticked / open / numbered / ended) and its text, with the open step's panel.
-class _StepRow extends StatelessWidget {
-  const _StepRow({required this.index, required this.state, required this.title, this.subtitle, required this.last, this.child});
-
-  final int index;
-  final _StepState state;
-  final String title;
-  final String? subtitle;
-  final bool last;
-  final Widget? child;
-
-  static const _node = 28.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.colors;
-    final (bad, badSoft) = c.tone(Tone.bad);
-
-    final Widget node = switch (state) {
-      _StepState.done => Container(
-        decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
-        child: Icon(Icons.check_rounded, size: 17, color: c.brandInk),
-      ),
-      _StepState.current => Container(
-        decoration: BoxDecoration(
-          color: c.brandSoft,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.brand, width: 2),
-          boxShadow: [BoxShadow(color: c.brand.withValues(alpha: .35), blurRadius: 10)],
-        ),
-        child: Center(
-          child: Container(width: 10, height: 10, decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle)),
-        ),
-      ),
-      _StepState.upcoming => Container(
-        decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle, border: Border.all(color: c.lineStrong, width: 1.5)),
-        child: Center(
-          child: Text('${index + 1}', style: theme.textTheme.labelSmall?.copyWith(color: c.muted, fontWeight: FontWeight.w700)),
-        ),
-      ),
-      _StepState.ended => Container(
-        decoration: BoxDecoration(color: badSoft, shape: BoxShape.circle, border: Border.all(color: bad, width: 2)),
-        child: Icon(Icons.close_rounded, size: 16, color: bad),
-      ),
-    };
-
-    final titleStyle = switch (state) {
-      _StepState.current => theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-      _StepState.upcoming => theme.textTheme.titleSmall?.copyWith(color: c.muted, fontWeight: FontWeight.w500),
-      _StepState.ended => theme.textTheme.titleSmall?.copyWith(color: bad, fontWeight: FontWeight.w800),
-      _ => theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-    };
-
-    return Semantics(
-      container: true,
-      selected: state == _StepState.current,
-      child: Stack(
-        children: [
-          // the rail to the next step: coloured once this step is done
-          if (!last)
-            PositionedDirectional(
-              start: _node / 2 - 1,
-              top: _node + 2,
-              bottom: 2,
-              child: Container(width: 2, color: state == _StepState.done ? c.brand : c.line),
-            ),
-          Padding(
-            padding: EdgeInsetsDirectional.only(bottom: last ? 4 : 18),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox.square(dimension: _node, child: node),
+              if (end.isNotEmpty) ...[
                 const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 4),
-                        child: Text(title, style: titleStyle),
-                      ),
-                      if ((subtitle ?? '').isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(top: 2),
-                          child: Text(
-                            subtitle!,
-                            textDirection: state == _StepState.ended ? textDirOf(subtitle!) : null,
-                            style: theme.textTheme.bodySmall?.copyWith(color: c.muted, height: 1.35),
-                          ),
-                        ),
-                      ?child,
-                    ],
+                // big text: the date takes two lines instead of pushing the step off the screen
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .32),
+                  child: Text(
+                    end,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: now ? theme.textTheme.labelLarge?.copyWith(color: color) : theme.textTheme.bodyMedium?.copyWith(color: c.muted),
                   ),
                 ),
               ],
-            ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
-}
+        ),
+      );
+    }
 
-/// The open step's panel: the friendly line, then the buttons (or the payment).
-class _NowPanel extends StatelessWidget {
-  const _NowPanel({required this.now});
-
-  final _Now? now;
-
-  @override
-  Widget build(BuildContext context) {
-    final n = now;
-    if (n == null) return const SizedBox.shrink();
-    final c = context.colors;
-    return Container(
-      margin: const EdgeInsetsDirectional.only(top: 10),
-      padding: const EdgeInsetsDirectional.all(14),
-      decoration: BoxDecoration(
-        color: c.surface2,
-        borderRadius: AppRadius.md,
-        border: Border.all(color: c.brand.withValues(alpha: .55), width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (n.text.isNotEmpty) Text(n.text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.45)),
-          for (final (i, a) in n.actions.indexed) ...[SizedBox(height: i == 0 ? 14 : 8), a],
-          if (n.extra != null) ...[const SizedBox(height: 14), n.extra!],
+          LinkChain.vertical(count: rows, done: journey.done, step: height),
+          const SizedBox(width: 22),
+          Expanded(child: Column(children: [for (var i = 0; i < rows; i++) row(i)])),
         ],
       ),
     );
   }
 }
 
-/// Before a step that matters: a big icon, a title, what happens next as numbered lines, then do it / not now.
+/// Before a step that matters: a big icon, a title, what happens next line by line, then do it / not now.
 class _ExplainSheet extends ConsumerWidget {
   const _ExplainSheet({required this.icon, required this.title, required this.lines, required this.confirm});
 
@@ -1062,24 +927,15 @@ class _ExplainSheet extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 14),
-            Text(title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
             const SizedBox(height: 18),
-            for (final (i, line) in lines.indexed)
+            for (final line in lines)
               Padding(
                 padding: const EdgeInsetsDirectional.only(bottom: 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
-                      child: Text(
-                        '${i + 1}',
-                        style: theme.textTheme.labelSmall?.copyWith(color: c.brandInk, fontWeight: FontWeight.w800),
-                      ),
-                    ),
+                    Icon(Icons.check_rounded, size: 22, color: c.brand),
                     const SizedBox(width: 12),
                     Expanded(child: Text(line, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45))),
                   ],
@@ -1096,96 +952,85 @@ class _ExplainSheet extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------- the other party
+// ---------------------------------------------------------------- chat
 
-class _PartyCard extends ConsumerWidget {
-  const _PartyCard({required this.r, required this.isReferrer});
+/// The chat can be opened: the referrer opened the request (it stays readable afterwards), and wrote first when I'm
+/// the job seeker.
+bool chatOpens(RequestView r, List<HistoryEntry> history) {
+  final open =
+      r.status != RequestStatus.requested &&
+      (r.status == RequestStatus.underReview || r.payoutMode != null || history.any((h) => h.toStatus == RequestStatus.underReview));
+  return open && !(chatLive(r) && !r.viewedAsReferrer && !r.chatStarted);
+}
+
+/// Why it can't yet.
+String chatClosedReason(RequestView r) => r.status == RequestStatus.requested ? 'm.chat.opensOnReview' : 'm.chat.waitingForReferrer';
+
+// ---------------------------------------------------------------- more
+
+enum _More { job, linkedin, proofs, history, report }
+
+class _MoreSheet extends ConsumerWidget {
+  const _MoreSheet({required this.r, required this.chatOpen, required this.hasHistory});
 
   final RequestView r;
-  final bool isReferrer;
+  final bool chatOpen, hasHistory;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
-    final colors = context.colors;
-    final c = r.candidate;
-    final name = isReferrer ? (c?.fullName ?? '') : referrerLabel(r.referrer, t);
-    final sub = isReferrer
-        ? t.t('req.candidate')
-        : t.dots([r.referrer.roleTitle, r.referrer.companyName]);
+    final c = context.colors;
+    final isReferrer = r.viewedAsReferrer;
+    final p = r.candidate;
+    final name = isReferrer ? (p?.fullName ?? '') : referrerLabel(r.referrer, t);
+    final sub = isReferrer ? t.t('req.candidate') : t.list([?r.referrer.roleTitle, ?r.referrer.companyName]);
+    Widget row(IconData icon, String title, _More value) => NavRow(icon: icon, title: title, onTap: () => Navigator.pop(context, value));
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.only(bottom: 16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                FileAvatar(
-                  fileId: isReferrer ? c?.photoFileId : r.referrer.photoFileId,
-                  size: 48,
-                  label: name,
-                  fallback: Text(name.isEmpty ? '?' : name.characters.first, style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                      if (sub.isNotEmpty) Text(sub, style: theme.textTheme.bodySmall?.copyWith(color: colors.muted)),
-                    ],
-                  ),
-                ),
-              ],
+            PlainRow(
+              leading: FileAvatar(fileId: isReferrer ? p?.photoFileId : referrerPhotoId(r.referrer), label: name, fallback: Initial(name)),
+              title: name,
+              subtitle: sub.isEmpty ? null : Text(sub),
+              padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 0, pagePadding, 12),
             ),
-            // the referrer opens what the job seeker sent: the CV link (as named) and LinkedIn
-            if (isReferrer && c != null && ((c.cvUrl ?? '').isNotEmpty || (c.linkedinUrl ?? '').isNotEmpty)) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if ((c.cvUrl ?? '').isNotEmpty)
-                    FilledButton.tonalIcon(
-                      onPressed: () => openCvLink(context, ref, c.cvUrl!),
-                      icon: const Icon(Icons.description_outlined, size: 18),
-                      label: Text((c.cvLabel ?? '').isEmpty ? t.t('req.openCv') : t.t('req.openCvNamed', {'name': c.cvLabel!})),
-                    ),
-                  if ((c.linkedinUrl ?? '').isNotEmpty)
-                    OutlinedButton.icon(
-                      onPressed: () => launchUrl(Uri.parse(c.linkedinUrl!), mode: LaunchMode.externalApplication),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: Text(t.t('req.linkedin')),
-                    ),
-                ],
-              ),
-            ],
-            if ((r.message ?? '').isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
-                decoration: BoxDecoration(
-                  color: colors.surface2,
-                  borderRadius: AppRadius.md,
-                  border: BorderDirectional(start: BorderSide(color: colors.brand, width: 3)),
-                ),
+            if ((r.message ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 4, pagePadding, 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      t.t(isReferrer ? 'm.req.theirNote' : 'm.req.yourNote'),
-                      style: theme.textTheme.labelSmall?.copyWith(color: colors.muted),
-                    ),
+                    Text(t.t(isReferrer ? 'm.req.theirNote' : 'm.req.yourNote'), style: theme.textTheme.bodySmall),
                     const SizedBox(height: 4),
-                    Text(r.message!, textDirection: textDirOf(r.message!)),
+                    Text('“${r.message!}”', textDirection: textDirOf(r.message!), style: theme.textTheme.bodyLarge),
                   ],
                 ),
               ),
-            ],
+            row(Icons.work_outline_rounded, t.t('m.j.viewJob'), _More.job),
+            if (isReferrer && (p?.linkedinUrl ?? '').isNotEmpty) row(Icons.open_in_new_rounded, t.t('req.linkedin'), _More.linkedin),
+            // after acceptance (the payout mode is locked then): proofs and "Report a problem"
+            if (r.payoutMode != null) row(Icons.attach_file_rounded, t.t('proof.title'), _More.proofs),
+            if (hasHistory) row(Icons.history_rounded, t.t('m.req.history'), _More.history),
+            if (r.payoutMode != null) row(Icons.flag_outlined, t.t('report.button'), _More.report),
+            if (!chatOpen)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 0),
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline_rounded, size: 26, color: c.muted),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(t.t(chatClosedReason(r)), style: theme.textTheme.bodyMedium?.copyWith(color: c.muted)),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -1193,82 +1038,9 @@ class _PartyCard extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------- chat entry
+// ---------------------------------------------------------------- history
 
-/// Opens the chat. The referrer writes first: until then the job seeker sees why they can't write yet.
-class _ChatTile extends ConsumerWidget {
-  const _ChatTile({required this.r, required this.history});
-
-  final RequestView r;
-  final List<HistoryEntry> history;
-
-  /// The chat can be opened (not locked, not waiting for the referrer's first message).
-  static bool opens(RequestView r, List<HistoryEntry> history) {
-    final open =
-        r.status != RequestStatus.requested &&
-        (r.status == RequestStatus.underReview || r.payoutMode != null || history.any((h) => h.toStatus == RequestStatus.underReview));
-    return open && !(chatLive(r) && !r.viewedAsReferrer && !r.chatStarted);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final c = context.colors;
-    final referrer = r.viewedAsReferrer;
-    // the chat opens once the referrer opened the request (UNDER_REVIEW) and stays readable afterwards
-    final open =
-        r.status != RequestStatus.requested &&
-        (r.status == RequestStatus.underReview || r.payoutMode != null || history.any((h) => h.toStatus == RequestStatus.underReview));
-    final live = chatLive(r);
-    final waiting = open && live && !referrer && !r.chatStarted;
-
-    final (IconData icon, String title, String sub, bool tappable) = !open
-        ? (Icons.lock_outline_rounded, t.t('chat.title'), t.t('m.chat.opensOnReview'), false)
-        : waiting
-        ? (Icons.lock_clock_outlined, t.t('chat.title'), t.t('m.chat.waitingForReferrer'), false)
-        : !live
-        ? (Icons.forum_outlined, t.t('chat.title'), t.t('m.chat.ended'), true)
-        : referrer && !r.chatStarted
-        ? (Icons.chat_bubble_outline_rounded, t.t('m.chat.messageCandidate'), t.t('m.chat.youStart'), true)
-        : (Icons.chat_bubble_outline_rounded, t.t(referrer ? 'm.chat.withCandidate' : 'm.chat.withReferrer'), t.t('m.chat.openHint'), true);
-
-    return Card(
-      child: InkWell(
-        borderRadius: AppRadius.md,
-        onTap: tappable ? () => context.push(Paths.requestChat(r.id)) : null,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 12, 14),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: tappable ? c.brandSoft : c.surface2, borderRadius: BorderRadius.circular(12)),
-                child: Icon(icon, size: 20, color: tappable ? c.brand : c.muted),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(sub, style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
-                  ],
-                ),
-              ),
-              if (tappable) Icon(Icons.chevron_right_rounded, color: c.muted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- history (folded)
-
+/// Everything that happened, newest first, with the time.
 class _Timeline extends ConsumerWidget {
   const _Timeline(this.history);
 
@@ -1278,53 +1050,24 @@ class _Timeline extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
-    if (history.isEmpty) return const SizedBox.shrink();
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Theme(
-        data: theme.copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
-          childrenPadding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
-          leading: Icon(Icons.history_rounded, color: context.colors.muted),
-          title: Text(t.t('m.req.history'), style: theme.textTheme.titleSmall),
-          children: [
-            for (final (i, h) in history.reversed.indexed)
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Column(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          margin: const EdgeInsetsDirectional.only(top: 5),
-                          decoration: BoxDecoration(color: context.colors.tone(StatusChip.toneOf(h.toStatus)).$1, shape: BoxShape.circle),
-                        ),
-                        if (i < history.length - 1) Expanded(child: Container(width: 2, color: theme.dividerColor)),
-                      ],
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(bottom: 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(t.t('status.${h.toStatus.wire}'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                            Text(t.date(h.createdAt), style: theme.textTheme.bodySmall),
-                            if ((h.reasonText ?? '').isNotEmpty) Text(h.reasonText!, textDirection: textDirOf(h.reasonText!)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(t.t('m.req.history'), style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        for (final h in history.reversed) ...[
+          const SizedBox(height: 14),
+          Text(t.t('status.${h.toStatus.wire}'), style: theme.textTheme.titleMedium),
+          const SizedBox(height: 2),
+          Text(t.date(h.createdAt), style: theme.textTheme.bodySmall),
+          if ((h.reasonText ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 4),
+              child: Text(h.reasonText!, textDirection: textDirOf(h.reasonText!)),
+            ),
+        ],
+      ],
     );
   }
 }
@@ -1414,7 +1157,7 @@ class _RejectSheetState extends ConsumerState<_RejectSheet> {
               child: Text(t.t('req.reject')),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
           ],
         ),
       ),
@@ -1443,7 +1186,7 @@ class _ReferredSheet extends ConsumerWidget {
             const SizedBox(height: 20),
             FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(t.t('common.confirmBtn'))),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
           ],
         ),
       ),
@@ -1492,7 +1235,7 @@ class _DisputeSheetState extends ConsumerState<_DisputeSheet> {
               child: Text(t.t('common.submit')),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
           ],
         ),
       ),

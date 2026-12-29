@@ -8,6 +8,7 @@ import '../../core/auth/session.dart';
 import '../../core/files.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/brand.dart';
 import '../common/instapay_box.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
@@ -22,7 +23,7 @@ class CommissionsScreen extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final async = ref.watch(commissionsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(t.t('comm.title')), actions: [InfoTip(t.t('comm.text'), title: t.t('comm.title'))]),
+      appBar: AppBar(actions: [InfoTip(t.t('comm.text'), title: t.t('comm.title')), const SizedBox(width: 12)]),
       body: async.when(
         skipLoadingOnRefresh: true,
         loading: () => const SkeletonList(cardHeight: 110),
@@ -31,17 +32,19 @@ class CommissionsScreen extends ConsumerWidget {
           onRefresh: () => ref.refresh(commissionsProvider.future),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsetsDirectional.all(16),
+            padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
             children: [
+              PageHead(t.t('comm.title'), padding: EdgeInsets.zero),
+              const SizedBox(height: 24),
               if (list.any((c) => c.overdue)) ...[NoticeBanner(t.t('comm.overdueBlock')), const SizedBox(height: 12)],
               // our InstaPay, once above the list, while anything is still to pay
               if (list.map((c) => c.instructions).nonNulls.firstOrNull case final how?) ...[
-                InstapayBox(how: how, introKey: 'comm.payTo', t: t),
+                InstapayBox(how: how, t: t),
+                if (how.payTo != null && how.payLink != null) ...[const SizedBox(height: 16), InstapayButton(link: how.payLink!, t: t)],
                 const SizedBox(height: 12),
               ],
-
               if (list.isEmpty) MessageView(icon: Icons.check_circle_outline, text: t.t('m.comm.empty')),
-              for (final c in list) ...[_CommissionCard(c), const SizedBox(height: 12)],
+              for (final c in list) _CommissionRow(c),
             ],
           ),
         ),
@@ -50,16 +53,16 @@ class CommissionsScreen extends ConsumerWidget {
   }
 }
 
-class _CommissionCard extends ConsumerStatefulWidget {
-  const _CommissionCard(this.c);
+class _CommissionRow extends ConsumerStatefulWidget {
+  const _CommissionRow(this.c);
 
   final Commission c;
 
   @override
-  ConsumerState<_CommissionCard> createState() => _CommissionCardState();
+  ConsumerState<_CommissionRow> createState() => _CommissionRowState();
 }
 
-class _CommissionCardState extends ConsumerState<_CommissionCard> {
+class _CommissionRowState extends ConsumerState<_CommissionRow> {
   bool _busy = false;
   double? _progress;
 
@@ -108,76 +111,47 @@ class _CommissionCardState extends ConsumerState<_CommissionCard> {
             },
           );
     final colors = context.colors;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(t.money(c.amount), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                ),
-                ToneChip(label, tone),
-              ],
-            ),
-            TextButton(
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: colors.muted);
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(vertical: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(t.money(c.amount), style: theme.textTheme.titleLarge)),
+              Text(label, style: theme.textTheme.labelLarge?.copyWith(color: tone == Tone.info ? colors.brand : colors.tone(tone).$1)),
+            ],
+          ),
+          if (c.dueAt != null && !rejected && c.status != CommissionStatus.confirmed)
+            Text(t.t('comm.dueBy', {'t': t.date(c.dueAt, withTime: false)}), style: muted),
+          // the admin couldn't accept the proof: say why, and that posting waits for a new one
+          if (rejected) ...[
+            const SizedBox(height: 8),
+            Text(c.rejectReason ?? '', style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 4),
+            Text(t.t('m.comm.rejectedNext'), style: muted),
+          ],
+          if (_busy) ...[const SizedBox(height: 12), LinearProgressIndicator(value: _progress, semanticsLabel: t.t('m.common.uploading'))],
+          if (c.status != CommissionStatus.confirmed) ...[
+            const SizedBox(height: 14),
+            if (rejected)
+              FilledButton(onPressed: _busy ? null : _upload, child: Text(t.t('m.comm.uploadNew')))
+            else
+              OutlinedButton(
+                onPressed: _busy ? null : _upload,
+                child: Text(t.t(c.status == CommissionStatus.proofUploaded ? 'comm.replaceProof' : 'comm.uploadProof')),
+              ),
+          ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              style: startAligned,
               onPressed: () => context.push(Paths.request(c.requestId)),
               child: Text(t.t('comm.request', {'id': c.requestId})),
             ),
-            if (c.dueAt != null && !rejected) Text(t.t('comm.dueBy', {'t': t.date(c.dueAt)}), style: theme.textTheme.bodySmall),
-            // the admin couldn't accept the proof: say why, and that posting waits for a new one
-            if (rejected) ...[
-              const SizedBox(height: 4),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsetsDirectional.all(12),
-                decoration: BoxDecoration(
-                  color: colors.bad.withValues(alpha: .08),
-                  borderRadius: AppRadius.sm,
-                  border: Border.all(color: colors.bad.withValues(alpha: .3)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.report_gmailerrorred_rounded, size: 20, color: colors.bad),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(t.t('m.comm.rejectedWhy'), style: theme.textTheme.labelLarge),
-                          const SizedBox(height: 2),
-                          Text(c.rejectReason ?? '', style: theme.textTheme.bodyMedium),
-                          const SizedBox(height: 6),
-                          Text(t.t('m.comm.rejectedNext'), style: theme.textTheme.bodySmall?.copyWith(color: colors.muted)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (_busy) ...[const SizedBox(height: 8), LinearProgressIndicator(value: _progress, semanticsLabel: t.t('m.common.uploading'))],
-            if (c.status != CommissionStatus.confirmed) ...[
-              const SizedBox(height: 8),
-              if (rejected)
-                FilledButton.icon(
-                  onPressed: _busy ? null : _upload,
-                  icon: const Icon(Icons.upload_file_rounded),
-                  label: Text(t.t('m.comm.uploadNew')),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _upload,
-                  icon: const Icon(Icons.upload_file_rounded),
-                  label: Text(t.t(c.status == CommissionStatus.proofUploaded ? 'comm.replaceProof' : 'comm.uploadProof')),
-                ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

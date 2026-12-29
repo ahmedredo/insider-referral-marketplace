@@ -24,7 +24,7 @@ class SplashScreen extends ConsumerWidget {
               const SizedBox(height: 18),
               Text(
                 t.t('app.name'),
-                style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w700),
+                style: theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 6),
               Padding(

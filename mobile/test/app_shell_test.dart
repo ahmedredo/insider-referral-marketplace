@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/app.dart';
 import 'package:insider_referral/app/router.dart';
+import 'package:insider_referral/features/common/mode_switch.dart';
 import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/app_mode.dart';
 import 'package:insider_referral/core/auth/session.dart';
@@ -78,6 +79,9 @@ SignedIn _both({VerificationStatus? status}) => SignedIn(
   referrerStatus: status,
 );
 
+/// A tab in the bottom bar.
+Finder _tab(String key) => find.descendant(of: find.byType(NavigationBar), matching: find.text(_dicts.en[key]!));
+
 TextDirection _dir(WidgetTester tester) => Directionality.of(tester.element(find.byType(NavigationBar)));
 
 void main() {
@@ -90,7 +94,7 @@ void main() {
 
     c.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
-    expect(find.text('LANGUAGE'), findsOneWidget);
+    expect(find.text(_dicts.en['m.settings.language']!), findsOneWidget);
     await tester.tap(find.text('العربية'));
     await tester.pumpAndSettle();
     expect(find.text('اللغة'), findsOneWidget);
@@ -99,15 +103,15 @@ void main() {
 
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
-    expect(find.text('LANGUAGE'), findsOneWidget);
+    expect(find.text(_dicts.en['m.settings.language']!), findsOneWidget);
     expect(dir(), TextDirection.ltr);
   });
 
   testWidgets('job seeker: Jobs, Requests, Alerts, Profile; English left-to-right like the website', (tester) async {
     await _pump(tester, _user('CANDIDATE'));
     expect(find.byType(NavigationDestination), findsNWidgets(4));
-    expect(find.text(_dicts.en['m.nav.jobs']!), findsOneWidget);
-    expect(find.text(_dicts.en['m.nav.myPosts']!), findsNothing);
+    expect(_tab('m.nav.jobs'), findsOneWidget);
+    expect(_tab('m.nav.myPosts'), findsNothing);
     expect(_dir(tester), TextDirection.ltr);
   });
 
@@ -116,7 +120,7 @@ void main() {
     expect(find.byType(NavigationDestination), findsNWidgets(4));
     expect(find.text(_dicts.en['m.nav.myPosts']!), findsOneWidget);
     expect(find.text(_dicts.en['m.nav.jobs']!), findsNothing);
-    expect(find.text(_dicts.en['m.req.toReview']!), findsOneWidget);
+    expect(find.text(_dicts.en['m.nav.requests']!), findsNWidgets(2), reason: 'the open tab and its page');
   });
 
   testWidgets('the mode switch lives in the profile: one tap to job hunting reshapes the tabs, nothing asked, remembered', (tester) async {
@@ -124,7 +128,7 @@ void main() {
     expect(find.text(_dicts.en['m.mode.card.seeking']!), findsNothing, reason: 'not in the top bars any more');
     c.read(routerProvider).go('/profile');
     await tester.pumpAndSettle();
-    expect(find.text(_dicts.en['m.mode.title']!), findsOneWidget);
+    expect(find.byType(ModeCard), findsOneWidget);
     await tester.ensureVisible(find.text(_dicts.en['m.mode.card.seeking']!));
     await tester.tap(find.text(_dicts.en['m.mode.card.seeking']!));
     await tester.pumpAndSettle();
@@ -159,8 +163,8 @@ void main() {
         );
         final c = await _pump(tester, account, saved: {AppModeController.key: saved});
         expect(c.read(appModeProvider).name, mode);
-        expect(find.text(_dicts.en[tab]!), findsOneWidget);
-        expect(find.text(_dicts.en[notTab]!), findsNothing);
+        expect(_tab(tab), findsOneWidget);
+        expect(_tab(notTab), findsNothing);
       });
     }
   }

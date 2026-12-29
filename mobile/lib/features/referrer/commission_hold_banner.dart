@@ -8,8 +8,8 @@ import '../../core/theme/app_theme.dart';
 import 'referrer_providers.dart';
 
 /// Shown where a referrer would post or join a job while something stops them: a commission with no proof, a
-/// rejected proof (with the admin's reason), or missing InstaPay details. One calm card: an icon, what's wrong in a
-/// sentence, and the one button that fixes it. A proof waiting for review never shows this.
+/// rejected proof (with the admin's reason), or missing InstaPay details. One yellow block, like every "your turn":
+/// what's wrong in a sentence, and the one link that fixes it. A proof waiting for review never shows this.
 class PostingHoldBanner extends ConsumerWidget {
   const PostingHoldBanner({super.key, required this.hold});
 
@@ -21,73 +21,51 @@ class PostingHoldBanner extends ConsumerWidget {
     final theme = Theme.of(context);
     final c = context.colors;
     final amount = hold.commission == null ? '' : t.money(hold.commission!.amount);
-    final (icon, tint, title, text, action, path) = switch (hold.kind) {
+    final (title, text, action, path) = switch (hold.kind) {
       PostingHoldKind.proofRejected => (
-        Icons.report_gmailerrorred_rounded,
-        c.bad,
         t.t('m.hold.rejected.title'),
         t.t('m.hold.rejected.text', {'amount': amount, 'reason': hold.commission?.rejectReason ?? ''}),
         t.t('m.hold.rejected.action'),
         Paths.referrerCommissions,
       ),
       PostingHoldKind.commissionUnpaid => (
-        Icons.lock_outline_rounded,
-        c.warn,
         t.t('m.hold.unpaid.title'),
         t.t('m.commission.hold', {'amount': amount}),
         t.t('m.commission.payNow'),
         Paths.referrerCommissions,
       ),
       PostingHoldKind.payoutDetails => (
-        Icons.account_balance_wallet_outlined,
-        c.warn,
         t.t('m.hold.payout.title'),
         t.t('m.hold.payout.text'),
         t.t('m.hold.payout.action'),
         Paths.referrerProfile,
       ),
     };
-    return Container(
-      decoration: BoxDecoration(
-        color: tint.withValues(alpha: .08),
-        borderRadius: AppRadius.md,
-        border: Border.all(color: tint.withValues(alpha: .35)),
-      ),
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Material(
+      color: c.sun,
+      borderRadius: AppRadius.lg,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push(path),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: tint.withValues(alpha: .15), shape: BoxShape.circle),
-                child: Icon(icon, size: 20, color: tint),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text(text, style: theme.textTheme.bodySmall?.copyWith(height: 1.35)),
-                  ],
-                ),
+              Text(title, style: theme.textTheme.titleMedium?.copyWith(color: c.sunInk)),
+              const SizedBox(height: 6),
+              Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: c.sunInk)),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Flexible(child: Text(action, style: theme.textTheme.labelLarge?.copyWith(color: c.sunInk))),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right_rounded, size: 22, color: c.sunInk),
+                ],
               ),
             ],
           ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              onPressed: () => context.push(path),
-              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-              label: Text(action),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

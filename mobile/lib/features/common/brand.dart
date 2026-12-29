@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
-import '../../app/shells.dart' show WideFrame;
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -87,7 +86,7 @@ class BrandLogo extends ConsumerWidget {
                 t.t('app.name'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: size * .56),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: size * .56),
               ),
             ),
           ),
@@ -108,7 +107,7 @@ class ThemeToggleButton extends ConsumerWidget {
     final dark = mode != ThemeMode.light;
     return IconButton(
       tooltip: t.t(dark ? 'theme.dark' : 'theme.light'),
-      icon: Icon(dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, size: 21),
+      icon: Icon(dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, size: 24),
       onPressed: () => ref.read(themeModeProvider.notifier).set(dark ? ThemeMode.light : ThemeMode.dark),
     );
   }
@@ -121,45 +120,50 @@ class SettingsButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => IconButton(
     tooltip: ref.watch(i18nProvider).t('m.settings.title'),
-    icon: const Icon(Icons.settings_outlined, size: 21),
+    icon: const Icon(Icons.settings_outlined, size: 24),
     onPressed: () => context.push(Paths.settings),
   );
 }
 
-/// Top bar of a main tab, styled like the website's header: brand mark, the page title, then icon buttons
-/// (page actions, theme toggle, settings). A hairline separates it from the page (theme's AppBar shape).
-/// Tab top bar: logo, title, the page's own buttons. [settings] adds the gear (only on the Profile tab: settings
-/// live there). Switching between job hunting and referring lives in the Profile tab.
+/// Top of a main tab: the page's name in big letters, then its own buttons. No logo, no line.
+/// [settings] adds the gear. Switching between job hunting and referring lives in the Profile tab.
 AppBar brandAppBar({required String title, List<Widget> actions = const [], PreferredSizeWidget? bottom, bool settings = false}) => AppBar(
   automaticallyImplyLeading: false,
-  titleSpacing: 16,
-  toolbarHeight: 60,
-  // in the web app's website layout the logo is already in the top bar
+  titleSpacing: pagePadding,
+  toolbarHeight: 76,
   title: Builder(
-    builder: (context) => Row(
-      children: [
-        if (!WideFrame.isWide(context)) ...[const BrandMark(), const SizedBox(width: 10)],
-        Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
-      ],
+    builder: (context) => MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.2,
+      child: Semantics(
+        header: true,
+        child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.headlineMedium),
+      ),
     ),
   ),
-  actions: [...actions, if (settings) const SettingsButton(), const SizedBox(width: 8)],
+  actions: [...actions, if (settings) const SettingsButton(), const SizedBox(width: 12)],
   bottom: bottom,
 );
 
 /// Page heading with an optional line under it, like the website's `.page-head` (h1 + muted text).
 class PageHead extends StatelessWidget {
-  const PageHead(this.title, {super.key, this.subtitle, this.trailing});
+  const PageHead(
+    this.title, {
+    super.key,
+    this.subtitle,
+    this.trailing,
+    this.padding = const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 8),
+  });
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 6),
+      padding: padding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -170,7 +174,7 @@ class PageHead extends StatelessWidget {
                 Semantics(header: true, child: Text(title, style: theme.textTheme.headlineSmall)),
                 if (subtitle != null) ...[
                   const SizedBox(height: 4),
-                  Text(subtitle!, style: theme.textTheme.bodyMedium?.copyWith(color: context.colors.muted)),
+                  Text(subtitle!, style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted)),
                 ],
               ],
             ),

@@ -1,59 +1,53 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 
-/// The jobs search: a soft pill that lights up with the accent colour while you type. While it's empty and not
-/// focused, the hint rolls through examples ("Try “Flutter”") so people see what they can search for.
+/// The jobs search: one soft field with the filters button inside. The button turns to the accent colour, with a dot,
+/// while filters are on.
 class JobSearchBar extends ConsumerStatefulWidget {
-  const JobSearchBar({super.key, required this.controller, required this.onChanged, required this.onSubmitted, required this.onClear});
+  const JobSearchBar({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    required this.onSubmitted,
+    required this.onClear,
+    required this.onFilters,
+    this.filtersOn = 0,
+  });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onClear;
+  final VoidCallback onFilters;
+
+  /// How many filters are picked.
+  final int filtersOn;
 
   @override
   ConsumerState<JobSearchBar> createState() => _JobSearchBarState();
 }
 
 class _JobSearchBarState extends ConsumerState<JobSearchBar> {
-  static const _examples = 4; // m.search.try0 … try3
   final _focus = FocusNode();
-  Timer? _roll;
-  int _hint = -1; // -1 = the plain hint, 0… = an example
 
   @override
   void initState() {
     super.initState();
-    _focus.addListener(_restart);
-    widget.controller.addListener(_restart);
-    _restart(rebuild: false);
+    _focus.addListener(_changed);
+    widget.controller.addListener(_changed);
   }
 
-  /// Roll the examples only while the box is empty and not being typed in.
-  void _restart({bool rebuild = true}) {
-    final idle = !_focus.hasFocus && widget.controller.text.isEmpty;
-    if (idle && _roll == null) {
-      _roll = Timer.periodic(const Duration(milliseconds: 2800), (_) {
-        if (mounted) setState(() => _hint = _hint + 1 >= _examples ? -1 : _hint + 1);
-      });
-    } else if (!idle) {
-      _roll?.cancel();
-      _roll = null;
-      if (_hint != -1) _hint = -1;
-    }
-    if (rebuild && mounted) setState(() {});
+  void _changed() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _roll?.cancel();
     _focus.dispose();
-    widget.controller.removeListener(_restart);
+    widget.controller.removeListener(_changed);
     super.dispose();
   }
 
@@ -61,96 +55,58 @@ class _JobSearchBarState extends ConsumerState<JobSearchBar> {
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     final c = context.colors;
-    final theme = Theme.of(context);
-    final focused = _focus.hasFocus;
-    final empty = widget.controller.text.isEmpty;
-    final still = MediaQuery.disableAnimationsOf(context);
-    final hint = _hint < 0 || still ? t.t('m.search.hint') : t.t('m.search.try$_hint');
-    final textStyle = theme.textTheme.bodyLarge;
-
+    final style = Theme.of(context).textTheme.bodyLarge;
+    final on = widget.filtersOn > 0;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      constraints: const BoxConstraints(minHeight: 52),
+      duration: const Duration(milliseconds: 160),
+      constraints: const BoxConstraints(minHeight: 54),
       decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: AppRadius.md,
-        border: Border.all(color: focused ? c.brand : c.lineStrong, width: focused ? 1.5 : 1),
-        boxShadow: [if (focused) BoxShadow(color: c.brand.withValues(alpha: .14), blurRadius: 2, spreadRadius: 3)],
+        color: c.surface2,
+        borderRadius: AppRadius.sm,
+        border: Border.all(color: _focus.hasFocus ? c.brand : c.surface2, width: 1.5),
       ),
       child: Row(
         children: [
           const SizedBox(width: 16),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: Icon(Icons.search_rounded, key: ValueKey(focused), size: 24, color: c.brand),
-          ),
-          const SizedBox(width: 10),
+          Icon(Icons.search_rounded, size: 26, color: c.muted),
+          const SizedBox(width: 14),
           Expanded(
-            child: Stack(
-              alignment: AlignmentDirectional.centerStart,
-              children: [
-                // the rolling hint sits behind the field and slides up to the next example
-                if (empty)
-                  IgnorePointer(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 380),
-                      transitionBuilder: (child, a) => FadeTransition(
-                        opacity: a,
-                        child: SlideTransition(
-                          position: Tween(
-                            begin: const Offset(0, .5),
-                            end: Offset.zero,
-                          ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
-                          child: child,
-                        ),
-                      ),
-                      layoutBuilder: (current, previous) =>
-                          Stack(alignment: AlignmentDirectional.centerStart, children: [...previous, ?current]),
-                      child: Text(
-                        hint,
-                        key: ValueKey(hint),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textStyle?.copyWith(color: c.faint),
-                      ),
-                    ),
-                  ),
-                TextField(
-                  controller: widget.controller,
-                  focusNode: _focus,
-                  onChanged: widget.onChanged,
-                  onSubmitted: widget.onSubmitted,
-                  onTapOutside: (_) => _focus.unfocus(),
-                  textInputAction: TextInputAction.search,
-                  style: textStyle,
-                  cursorColor: c.brand,
-                  decoration: InputDecoration(
-                    // the visible hint is the rolling one above; this one is for screen readers
-                    hintText: t.t('m.search.hint'),
-                    hintStyle: const TextStyle(color: Colors.transparent),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
-              ],
+            child: TextField(
+              controller: widget.controller,
+              focusNode: _focus,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              onTapOutside: (_) => _focus.unfocus(),
+              textInputAction: TextInputAction.search,
+              style: style,
+              cursorColor: c.brand,
+              decoration: InputDecoration(
+                hintText: t.t('m.search.hint'),
+                hintStyle: style?.copyWith(color: c.faint),
+                hintMaxLines: 1,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              ),
             ),
           ),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-            child: empty
-                ? const SizedBox(width: 12)
-                : IconButton(
-                    key: const ValueKey('clear'),
-                    tooltip: t.t('common.cancel'),
-                    icon: Icon(Icons.close_rounded, size: 20, color: c.muted),
-                    onPressed: widget.onClear,
-                  ),
+          if (widget.controller.text.isNotEmpty)
+            IconButton(
+              tooltip: t.t('common.cancel'),
+              icon: Icon(Icons.close_rounded, size: 22, color: c.muted),
+              onPressed: widget.onClear,
+            ),
+          IconButton(
+            tooltip: on ? t.t('m.filters.on', {'n': t.number(widget.filtersOn)}) : t.t('m.filters.title'),
+            icon: Badge(
+              isLabelVisible: on,
+              backgroundColor: c.brand,
+              child: Icon(Icons.tune_rounded, size: 26, color: on ? c.brand : c.text),
+            ),
+            onPressed: widget.onFilters,
           ),
           const SizedBox(width: 4),
         ],

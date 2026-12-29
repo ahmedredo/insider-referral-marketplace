@@ -70,7 +70,7 @@ void main() {
 
   testWidgets('alerts tab: unread badge, tap marks read and opens the page, mark all read', (tester) async {
     var list = [
-      notif(1, 'NEW_REQUEST', {'title': 'Backend 1', 'link': '/requests/1'}),
+      notif(1, 'NEW_REQUEST', {'opportunityTitle': 'Backend 1', 'link': '/requests/1'}),
       notif(2, 'PAYMENT_DUE', {'title': 'Backend 2', 'amount': '300'}),
       notif(3, 'VERIFICATION_APPROVED', {}, read: true),
     ];
@@ -96,16 +96,18 @@ void main() {
     );
     final c = await pumpApp(tester, adapter: adapter, store: signedInStore());
 
-    expect(find.descendant(of: find.byType(Badge), matching: find.text('2')), findsWidgets, reason: 'two unread');
+    final dot = find.byWidgetPredicate((w) => w is Badge && w.isLabelVisible);
+    expect(dot, findsOneWidget, reason: 'a dot on the tab: something new');
     expect(calls, isNot(contains('POST /notifications/read-all')), reason: 'not seen while on another tab');
 
     // opening the tab is seeing them: all marked read at once, the badge clears, the new ones stay highlighted
     await tester.tap(find.text(en.t('m.nav.alerts')));
     await tester.pumpAndSettle();
-    expect(find.text(en.t('notif.NEW_REQUEST', {'title': 'Backend 1', 'link': '/requests/1'})), findsOneWidget);
+    expect(find.text(en.t('m.alert.NEW_REQUEST')), findsOneWidget);
+    expect(find.text('Backend 1'), findsOneWidget);
     expect(find.text(en.t('notif.VERIFICATION_APPROVED')), findsOneWidget);
     expect(calls, contains('POST /notifications/read-all'));
-    expect(find.byType(Badge), findsNothing, reason: 'nothing left unread');
+    expect(dot, findsNothing, reason: 'nothing left unread');
     expect(
       find.byWidgetPredicate((w) => w is Semantics && w.properties.label == en.t('m.notif.new')),
       findsNWidgets(2),
@@ -114,7 +116,7 @@ void main() {
     expect(find.byTooltip(en.t('notif.markAll')), findsNothing, reason: 'no button needed');
 
     // tapping one just opens it
-    await tester.tap(find.text(en.t('notif.NEW_REQUEST', {'title': 'Backend 1', 'link': '/requests/1'})));
+    await tester.tap(find.text('Backend 1'));
     await tester.pumpAndSettle();
     expect(top(c), '/requests/1');
   });

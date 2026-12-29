@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/files.dart';
+import 'package:insider_referral/core/privacy.dart';
+import 'package:insider_referral/core/api/models.dart';
+import 'package:insider_referral/features/common/link_chain.dart';
 import 'package:insider_referral/features/opportunities/opportunity_list_screen.dart';
 import 'package:insider_referral/features/requests/request_list_screen.dart';
 
@@ -192,7 +195,7 @@ void main() {
     expect(find.byIcon(Icons.password_rounded), findsNothing);
   });
 
-  testWidgets('opportunities: list, infinite scroll, filter chip, empty state with clear filters', (tester) async {
+  testWidgets('opportunities: list, infinite scroll, the filters page, empty state with clear filters', (tester) async {
     final b = Backend();
     await pumpApp(tester, adapter: b.adapter, store: signedInStore());
 
@@ -203,15 +206,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.searches.map((q) => q['page']), containsAll([0, 1]), reason: 'scrolling to the end loads page 2');
 
-    await tester.tap(find.text(en.t('tx.anyProfession')));
+    await tester.tap(find.byTooltip(en.t('m.filters.title')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.t('tx.profession')));
     await tester.pumpAndSettle();
     expect(find.text('Data Engineering'), findsNothing, reason: 'fields start closed');
     await tester.tap(find.text('Data & AI'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Data Engineering'));
     await tester.pumpAndSettle();
+    expect(find.text('Data Engineering'), findsOneWidget, reason: 'the row shows the chosen profession');
+    expect(b.searches.last.containsKey('specialization'), isFalse, reason: 'nothing changes before "Show jobs"');
+    await tester.tap(find.text(en.t('m.filters.show')));
+    await tester.pumpAndSettle();
     expect(b.searches.last['specialization'], 'data-engineering');
-    expect(find.text('Data Engineering'), findsOneWidget, reason: 'the chip shows the chosen profession');
+    expect(find.byTooltip(en.t('m.filters.on', {'n': '1'})), findsOneWidget, reason: 'the button says a filter is on');
     expect(b.searches.last['page'], 0);
 
     await tester.enterText(find.byType(TextField).first, 'nothing');
@@ -230,17 +239,22 @@ void main() {
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).go('/opportunities');
     await tester.pumpAndSettle();
-    Future<void> open(String chip) async {
-      final bar = find.descendant(
-        of: find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal),
-        matching: find.byType(Scrollable),
-      );
-      await tester.scrollUntilVisible(find.descendant(of: bar, matching: find.text(chip)), 200, scrollable: bar.first);
-      await tester.tap(find.descendant(of: bar, matching: find.text(chip)));
+    // the City row of the filters page opens the list
+    Future<void> open() async {
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(en.t('m.filters.city')), 200, scrollable: find.byType(Scrollable).last);
+      await tester.tap(find.text(en.t('m.filters.city')));
       await tester.pumpAndSettle();
     }
 
-    await open(en.t('opp.location'));
+    Future<void> show() async {
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(en.t('m.filters.show')));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
     expect(inSheet(find.text('Cairo')), findsOneWidget);
     expect(inSheet(find.text('Giza')), findsOneWidget);
     await tester.enterText(inSheet(find.byType(TextField)), 'الاسكندريه');
@@ -250,20 +264,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(inSheet(find.text('Cairo')), findsNothing);
     await tester.tap(inSheet(find.text('Alexandria')));
-    await tester.pumpAndSettle();
+    await show();
     expect(b.searches.last['location'], 'Alexandria');
 
     // a place that isn't in the list
-    await open('Alexandria');
+    await open();
     await tester.enterText(inSheet(find.byType(TextField)), 'Maadi');
     await tester.pumpAndSettle();
     await tester.tap(inSheet(find.text(en.t('m.opp.useTyped', {'text': 'Maadi'}))));
-    await tester.pumpAndSettle();
+    await show();
     expect(b.searches.last['location'], 'Maadi');
 
-    await open('Maadi');
+    await open();
     await tester.tap(inSheet(find.text(en.t('opp.anyLocation'))));
-    await tester.pumpAndSettle();
+    await show();
     expect(b.searches.last['location'], anyOf(isNull, isEmpty));
   });
 
@@ -273,50 +287,53 @@ void main() {
     c.read(routerProvider).push('/opportunities/7');
     await tester.pumpAndSettle();
 
-    expect(find.text('Anonymous · Backend Engineer'), findsOneWidget);
+    expect(find.text(referrerLabel(PublicReferrer.fromJson(offer(1, anonymous: true)['referrer']! as Map<String, Object?>), en)), findsOneWidget);
     expect(find.text('Mona Secret'), findsOneWidget, reason: 'only the public referrer card');
     expect(find.text(en.t('req.linkedin')), findsNothing, reason: 'job seekers never see a referrer\'s LinkedIn, even a public one');
     expect(find.byIcon(Icons.star_rounded), findsNothing, reason: 'ratings are gone');
-    expect(find.text(en.t('opp.track', {'referred': '35', 'interviews': '22'})), findsNWidgets(2));
-    expect(find.text(en.t('opp.full')), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, en.t('opp.request')), findsOneWidget, reason: 'no button on the full offer');
+    final track = find.text(en.t('opp.track', {'referred': '35', 'interviews': '22'}));
+    expect(track, findsOneWidget, reason: 'only the picked referrer shows more');
+    expect(find.text(en.t('opp.full')), findsOneWidget, reason: 'the other one is full');
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, en.t('signup.continue'))).onPressed, isNotNull);
+    await tester.tap(find.text('Mona Secret'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, en.t('signup.continue'))).onPressed, isNull, reason: 'a full offer cannot be asked');
   });
 
-  testWidgets('request sheet: the only CV link is picked, message, 1 point; then opens the request', (tester) async {
+  testWidgets('send my CV: the only CV link is picked, message, 1 point; then opens the request', (tester) async {
     final b = Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
+    await tester.tap(find.widgetWithText(FilledButton, en.t('signup.continue')));
     await tester.pumpAndSettle();
-    expect(inSheet(find.text(en.t('m.req.sheetTitle'))), findsOneWidget);
-    expect(inSheet(find.text(en.t('m.req.pointsLine', {'n': '3'}))), findsOneWidget);
-    expect(inSheet(find.textContaining('get it back')), findsNothing, reason: 'no promise of a refund');
-    expect(inSheet(find.text(en.t('cv.which'))), findsOneWidget);
-    expect(inSheet(find.text('Backend')), findsOneWidget);
+    expect(find.text(en.t('m.send.titleAnon')), findsOneWidget);
+    expect((find.text(en.t('m.req.pointsLine', {'n': '3'}))), findsOneWidget);
+    expect((find.textContaining('get it back')), findsNothing, reason: 'no promise of a refund');
+    expect((find.text('Backend')), findsOneWidget);
 
-    await tester.enterText(inSheet(find.byType(TextField)), 'Hi, I have 3 years in Spring');
-    await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('m.req.send'))));
+    await tester.enterText((find.byType(TextField)), 'Hi, I have 3 years in Spring');
+    await tester.tap((find.widgetWithText(FilledButton, en.t('m.req.send'))));
     await tester.pumpAndSettle();
 
     expect(b.created.single, {'offerId': 1, 'cvId': 11, 'message': 'Hi, I have 3 years in Spring'});
     expect(path(c), '/requests/99');
   });
 
-  testWidgets('request sheet: no CV link yet -> add one on the spot (https only), then send it', (tester) async {
+  testWidgets('send my CV: no CV link yet -> add one on the spot (https only), then send it', (tester) async {
     final b = Backend()..cvs = [];
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
+    await tester.tap(find.widgetWithText(FilledButton, en.t('signup.continue')));
     await tester.pumpAndSettle();
 
-    final send = inSheet(find.widgetWithText(FilledButton, en.t('m.req.send')));
-    expect(inSheet(find.text(en.t('err.CV_REQUIRED'))), findsOneWidget);
+    final send = (find.widgetWithText(FilledButton, en.t('m.req.send')));
+    expect((find.text(en.t('err.CV_REQUIRED'))), findsOneWidget);
     expect(tester.widget<FilledButton>(send).onPressed, isNull, reason: 'no CV yet');
 
-    await tester.tap(inSheet(find.text(en.t('cv.add'))));
+    await tester.tap((find.text(en.t('cv.add'))));
     await tester.pumpAndSettle();
     final cvSheet = find.ancestor(of: find.text(en.t('m.cv.sheet.sub')), matching: find.byType(BottomSheet));
     Finder inCvSheet(Finder f) => find.descendant(of: cvSheet, matching: f);
@@ -331,34 +348,34 @@ void main() {
     await tester.tap(inCvSheet(find.widgetWithText(FilledButton, en.t('common.save'))));
     await tester.pumpAndSettle();
     expect(b.cvs.single['label'], 'Data');
-    expect(inSheet(find.text('Data')), findsOneWidget, reason: 'the new link is picked');
+    expect((find.text('Data')), findsOneWidget, reason: 'the new link is picked');
 
     await tester.tap(send);
     await tester.pumpAndSettle();
     expect(b.created.single['cvId'], 20);
   });
 
-  testWidgets('request sheet: no points left -> explains and blocks', (tester) async {
+  testWidgets('send my CV: no points left -> explains and blocks', (tester) async {
     final b = Backend()..points = 0;
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
+    await tester.tap(find.widgetWithText(FilledButton, en.t('signup.continue')));
     await tester.pumpAndSettle();
-    expect(inSheet(find.text(en.t('err.NOT_ENOUGH_POINTS'))), findsOneWidget);
-    expect(tester.widget<FilledButton>(inSheet(find.widgetWithText(FilledButton, en.t('m.req.send')))).onPressed, isNull);
+    expect((find.text(en.t('err.NOT_ENOUGH_POINTS'))), findsOneWidget);
+    expect(tester.widget<FilledButton>((find.widgetWithText(FilledButton, en.t('m.req.send')))).onPressed, isNull);
   });
 
-  testWidgets('request sheet: points on hold after an interview -> explains, blocks, links to the payment', (tester) async {
+  testWidgets('send my CV: points on hold after an interview -> explains, blocks, links to the payment', (tester) async {
     final b = Backend()..lockedBy = 3;
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).push('/opportunities/7');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, en.t('opp.request')));
+    await tester.tap(find.widgetWithText(FilledButton, en.t('signup.continue')));
     await tester.pumpAndSettle();
-    expect(inSheet(find.text(en.t('m.points.lockedReq'))), findsOneWidget);
-    expect(tester.widget<FilledButton>(inSheet(find.widgetWithText(FilledButton, en.t('m.req.send')))).onPressed, isNull);
-    await tester.tap(inSheet(find.text(en.t('m.points.payNow'))));
+    expect((find.text(en.t('m.points.lockedReq'))), findsOneWidget);
+    expect(tester.widget<FilledButton>((find.widgetWithText(FilledButton, en.t('m.req.send')))).onPressed, isNull);
+    await tester.tap((find.text(en.t('m.points.payNow'))));
     await tester.pumpAndSettle();
     expect(path(c), '/requests/3');
   });
@@ -371,10 +388,12 @@ void main() {
 
     expect(find.byType(RequestCard), findsNWidgets(2));
     expect(find.text(en.t('status.REJECTED')), findsNothing);
-    expect(find.text('Acme'), findsWidgets);
-    expect(find.textContaining('Anonymous · QA Lead · ${en.date(DateTime.parse('2026-11-01T10:00:00Z'), withTime: false)}'), findsWidgets);
+    expect(find.text(en.t('status.UNDER_REVIEW')), findsOneWidget);
+    expect([for (final x in tester.widgetList<LinkChain>(find.byType(LinkChain))) x.done], [1, 2], reason: 'one link per step done');
 
-    await tester.tap(find.textContaining(en.t('req.filterAll')));
+    await tester.tap(find.byTooltip(en.t('m.req.show')));
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet(find.text(en.t('req.filterAll'))));
     await tester.pumpAndSettle();
     expect(find.text(en.t('status.REJECTED')), findsOneWidget);
 
@@ -390,8 +409,9 @@ void main() {
     c.read(routerProvider).go('/candidate/profile');
     await tester.pumpAndSettle();
 
-    final row = find.ancestor(of: find.text(en.t('cand.photo')), matching: find.byType(Row)).first;
-    await tester.tap(find.descendant(of: row, matching: find.text(en.t('m.ref.choosePhoto'))));
+    await tester.tap(find.text('Sara'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.t('m.ref.choosePhoto')));
     await tester.pumpAndSettle();
 
     expect(b.uploads.single.files.single.value.contentType.toString(), 'image/jpeg');
@@ -399,30 +419,40 @@ void main() {
     expect(find.text(en.t('ref.photoSaved')), findsOneWidget);
   });
 
-  testWidgets('profile: the mode tiles at the top, log out and delete account at the bottom', (tester) async {
+  testWidgets('profile: the switch at the top, log out at the bottom; deleting the account is in Settings', (tester) async {
     final b = Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).go('/candidate/profile');
     await tester.pumpAndSettle();
 
-    expect(find.text(en.t('m.mode.title')), findsOneWidget);
     expect(find.text(en.t('m.mode.card.seeking')), findsOneWidget);
     expect(find.text(en.t('m.mode.card.referring')), findsOneWidget);
-    await tester.dragUntilVisible(find.text(en.t('m.deleteAccount.action')), find.byType(ListView).first, const Offset(0, -300));
+    await tester.dragUntilVisible(find.text(en.t('nav.logout')), find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
-    expect(find.text(en.t('nav.logout')), findsOneWidget);
     await tester.tap(find.text(en.t('nav.logout')));
     await tester.pumpAndSettle();
     expect(find.text(en.t('m.logout.title')), findsOneWidget, reason: 'asks first');
+    await tester.tap(find.text(en.t('common.cancel')));
+    await tester.pumpAndSettle();
+
+    c.read(routerProvider).push('/settings');
+    await tester.pumpAndSettle();
+    final delete = find.text(en.t('m.deleteAccount.action'));
+    await tester.scrollUntilVisible(delete, 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('m.deleteAccount.title')), findsOneWidget, reason: 'asks first');
   });
 
-  testWidgets('profile: points ring, My CVs links (add), interests saved on change', (tester) async {
+  testWidgets('profile: points left, My CVs links (add), job alerts saved on change', (tester) async {
     final b = Backend()..cvs = [];
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore());
     c.read(routerProvider).go('/candidate/profile');
     await tester.pumpAndSettle();
 
-    expect(find.text('3'), findsOneWidget, reason: 'points ring');
+    expect(find.text(en.t('m.points.left', {'n': '3'})), findsOneWidget);
+    await tester.tap(find.text(en.t('m.profile.myCv')));
+    await tester.pumpAndSettle();
     expect(find.text(en.t('cv.title')), findsOneWidget);
     expect(find.text(en.t('m.cv.empty.text')), findsOneWidget);
 
@@ -440,7 +470,10 @@ void main() {
     // let the "saved" message go away first: it covers the bottom of the screen
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text(en.t('candidate.addInterest')));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.t('candidate.interests')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(en.t('candidate.addInterest')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(en.t('tx.profession')));
@@ -456,7 +489,6 @@ void main() {
     expect(b.interests, [
       {'specialization': 'data-engineering', 'keyword': 'kafka'},
     ]);
-    expect(find.byType(InputChip), findsOneWidget);
     expect(find.textContaining('Data Engineering'), findsOneWidget);
 
     await tester.tap(find.byTooltip(en.t('candidate.remove')));
@@ -464,7 +496,7 @@ void main() {
     expect(b.interests, isEmpty);
   });
 
-  testWidgets('opportunity details: internal / type / mode / deadline badges; no requests after the deadline', (tester) async {
+  testWidgets('opportunity details: internal / type / mode behind "Job details"; no requests after the deadline', (tester) async {
     final b = Backend()
       ..opp7 = {
         'internal': true,
@@ -477,11 +509,14 @@ void main() {
     c.read(routerProvider).push('/opportunities/7');
     await tester.pumpAndSettle();
 
+    expect(find.text(en.t('opp.internal')), findsNothing, reason: 'the page starts simple');
+    await tester.tap(find.text(en.t('m.job.details')));
+    await tester.pumpAndSettle();
     expect(find.text(en.t('opp.internal')), findsOneWidget);
     expect(find.text(en.t('employment.FULL_TIME')), findsOneWidget);
     expect(find.text(en.t('workMode.HYBRID')), findsOneWidget);
     expect(find.text(en.t('opp.deadlinePassed', {'d': en.date(DateTime.parse('2026-11-01'), withTime: false)})), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, en.t('opp.request')), findsNothing, reason: 'DEADLINE_PASSED: no request buttons');
+    expect(find.widgetWithText(FilledButton, en.t('signup.continue')), findsNothing, reason: 'DEADLINE_PASSED: no request buttons');
   });
 
   testWidgets('follow a company: adds a company-only interest, and can be undone', (tester) async {
@@ -493,6 +528,9 @@ void main() {
     c.read(routerProvider).push('/opportunities/7');
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text(en.t('m.job.details')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(en.t('opp.followCompany', {'company': 'Acme'})));
     await tester.tap(find.text(en.t('opp.followCompany', {'company': 'Acme'})));
     await tester.pumpAndSettle();
     expect(b.interests, [

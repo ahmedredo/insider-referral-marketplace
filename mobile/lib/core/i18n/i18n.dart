@@ -144,7 +144,7 @@ class I18n {
 
   String number(num? n) => n == null ? '' : NumberFormat('#,##0.##', _numLocale).format(n);
 
-  String money(num? n) => n == null ? '' : '${number(n)} ${t('common.egp')}';
+  String money(num? n) => n == null ? '' : '${number(n)}\u00a0${t('common.egp')}';
 
   /// A referral's fee: "Free" for 0 (a free referral), otherwise the amount in EGP.
   String price(num? n) => n == 0 ? t('common.free') : money(n);

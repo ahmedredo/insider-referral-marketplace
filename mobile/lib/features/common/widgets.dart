@@ -3,34 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
-import '../../core/api/models.dart';
 import '../../core/files.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
-
-/// Coloured status pill. The colour always comes with the translated text.
-class StatusChip extends ConsumerWidget {
-  const StatusChip(this.status, {super.key});
-
-  final RequestStatus status;
-
-  static Tone toneOf(RequestStatus s) => switch (s) {
-    RequestStatus.requested || RequestStatus.underReview => Tone.info,
-    RequestStatus.accepted ||
-    RequestStatus.referred ||
-    RequestStatus.interviewScheduled ||
-    RequestStatus.paid ||
-    RequestStatus.completed => Tone.good,
-    RequestStatus.rejected => Tone.bad,
-    _ => Tone.muted,
-  };
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    return ToneChip(t.t('status.${status.wire}'), toneOf(status));
-  }
-}
 
 class ToneChip extends StatelessWidget {
   const ToneChip(this.label, this.tone, {super.key});
@@ -43,11 +18,11 @@ class ToneChip extends StatelessWidget {
     final (fg, bg) = context.colors.tone(tone);
     // web `.badge`: soft tone background, tone ink, pill
     return Container(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 3),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w600, fontSize: 12, height: 1.4),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg, height: 1.4),
       ),
     );
   }
@@ -98,19 +73,19 @@ class MessageView extends StatelessWidget {
               children: [
                 ExcludeSemantics(
                   child: CircleAvatar(
-                    radius: 40,
+                    radius: 44,
                     backgroundColor: c.brandSoft,
-                    child: Icon(icon, size: 36, color: c.brandSoftInk),
+                    child: Icon(icon, size: 40, color: c.brandSoftInk),
                   ),
                 ),
                 const SizedBox(height: 18),
                 Text(
                   text,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(color: c.text, fontWeight: FontWeight.w500),
+                  style: theme.textTheme.bodyLarge?.copyWith(color: c.text),
                 ),
                 if (actionLabel != null && onAction != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
                   FilledButton(onPressed: onAction, child: Text(actionLabel!)),
                 ],
               ],
@@ -139,11 +114,13 @@ void hapticSuccess() => HapticFeedback.mediumImpact();
 /// Page with the primary action in a bar pinned to the bottom. The bar rides above the keyboard, and
 /// snack bars appear above the bar (not on top of the button the user needs next).
 class StickyActionScaffold extends StatelessWidget {
-  const StickyActionScaffold({super.key, this.appBar, required this.body, required this.bottom});
+  const StickyActionScaffold({super.key, this.appBar, required this.body, this.bottom});
 
   final PreferredSizeWidget? appBar;
   final Widget body;
-  final Widget bottom;
+
+  /// Null: nothing to do on this page right now, so no bar.
+  final Widget? bottom;
 
   @override
   Widget build(BuildContext context) {
@@ -152,22 +129,26 @@ class StickyActionScaffold extends StatelessWidget {
     return Scaffold(
       appBar: appBar,
       // the bar carries the keyboard height itself, so the body ends right above it
-      resizeToAvoidBottomInset: false,
+      resizeToAvoidBottomInset: bottom == null,
       body: SafeArea(bottom: false, child: body),
-      bottomNavigationBar: Padding(
+      bottomNavigationBar: bottom == null ? null : Padding(
         padding: EdgeInsetsDirectional.only(bottom: keyboard),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            border: Border(top: BorderSide(color: context.colors.line)),
-          ),
+        child: ColoredBox(
+          color: theme.scaffoldBackgroundColor,
           child: SafeArea(
             top: false,
             minimum: keyboard > 0 ? EdgeInsets.zero : const EdgeInsets.only(bottom: 4),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
+              padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 14),
               // as a non-flex child of a min-size column, a Column passed as [bottom] takes only its own height
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [bottom]),
+              child: Center(
+                heightFactor: 1,
+                // on a laptop the button stays a button, not a bar across the window
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [bottom!]),
+                ),
+              ),
             ),
           ),
         ),
@@ -241,10 +222,10 @@ class SkeletonList extends ConsumerWidget {
     child: ExcludeSemantics(
       child: ListView.separated(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsetsDirectional.all(16),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: pagePadding, vertical: 12),
         itemCount: count,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (_, _) => Skeleton(height: cardHeight, radius: 12),
+        separatorBuilder: (_, _) => const SizedBox(height: 16),
+        itemBuilder: (_, _) => Skeleton(height: cardHeight, radius: 16),
       ),
     ),
   );
@@ -288,12 +269,8 @@ class NoticeBanner extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: AppRadius.sm,
-          border: Border.all(color: fg.withValues(alpha: .18)),
-        ),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(color: bg, borderRadius: AppRadius.sm),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -373,7 +350,7 @@ class BusyButton extends StatelessWidget {
 
 /// A round picture from a stored file (through its signed URL), or [fallback] (initial / icon) without one.
 class FileAvatar extends ConsumerWidget {
-  const FileAvatar({super.key, this.fileId, this.size = 40, this.fallback, this.label});
+  const FileAvatar({super.key, this.fileId, this.size = 48, this.fallback, this.label, this.background});
 
   final int? fileId;
   final double size;
@@ -381,6 +358,9 @@ class FileAvatar extends ConsumerWidget {
 
   /// For screen readers.
   final String? label;
+
+  /// Behind the initial (the soft accent colour by default; the page's colour on a tinted block).
+  final Color? background;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -391,7 +371,7 @@ class FileAvatar extends ConsumerWidget {
       image: true,
       child: CircleAvatar(
         radius: size / 2,
-        backgroundColor: theme.colorScheme.primaryContainer,
+        backgroundColor: background ?? theme.colorScheme.primaryContainer,
         foregroundColor: theme.colorScheme.onPrimaryContainer,
         foregroundImage: url == null ? null : NetworkImage(url.toString()),
         child: fallback ?? Icon(Icons.person_outline, size: size / 2),
@@ -399,6 +379,25 @@ class FileAvatar extends ConsumerWidget {
     );
   }
 }
+
+/// The first letter of a name, for [FileAvatar.fallback].
+class Initial extends StatelessWidget {
+  const Initial(this.name, {super.key, this.size = 17});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Text(
+      name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: size, color: context.colors.brandSoftInk),
+    ),
+  );
+}
+
+/// A text button whose words line up with the text above it.
+final startAligned = TextButton.styleFrom(padding: EdgeInsets.zero, alignment: AlignmentDirectional.centerStart);
 
 /// A picture with its title and hint, and a "Choose" button (profile photos).
 class PhotoPickerRow extends ConsumerWidget {
@@ -493,24 +492,3 @@ class InfoTip extends ConsumerWidget {
   }
 }
 
-/// A section title with an optional ⓘ: "My CVs ⓘ".
-class TitleWithInfo extends StatelessWidget {
-  const TitleWithInfo(this.title, {super.key, this.info, this.style, this.trailing});
-
-  final String title;
-  final String? info;
-  final TextStyle? style;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Flexible(
-        child: Semantics(header: true, child: Text(title, style: style ?? Theme.of(context).textTheme.titleMedium)),
-      ),
-      if (info != null) InfoTip(info!, title: title),
-      const Spacer(),
-      ?trailing,
-    ],
-  );
-}

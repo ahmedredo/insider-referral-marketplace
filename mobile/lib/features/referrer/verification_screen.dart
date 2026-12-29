@@ -13,6 +13,7 @@ import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_fields.dart';
 import '../common/company_picker.dart';
+import '../common/brand.dart';
 import '../common/forms.dart';
 import '../common/linkedin_message.dart';
 import '../common/sheets.dart';
@@ -91,7 +92,6 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> with Wi
 
   @override
   Widget build(BuildContext context) {
-    final t = ref.watch(i18nProvider);
     final async = ref.watch(verificationProvider);
 
     // approval seen here -> unlock the referrer pages without waiting for the next app start
@@ -106,7 +106,7 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> with Wi
       }
     });
 
-    final appBar = AppBar(title: Text(t.t('verify.title')));
+    final appBar = AppBar();
     return async.when(
       skipLoadingOnReload: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 3, cardHeight: 120)),
@@ -197,11 +197,9 @@ class _StartViewState extends ConsumerState<_StartView> {
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsetsDirectional.all(24),
+          padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
           children: [
-            Icon(Icons.verified_user_outlined, size: 56, color: theme.colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(t.t('m.verify.intro'), textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+            PageHead(t.t('verify.title'), subtitle: t.t('m.verify.intro'), padding: EdgeInsets.zero),
             const SizedBox(height: 24),
             if (v != null && v.status == VerificationCodeStatus.pending && v.expired) ...[
               NoticeBanner(t.t('verify.expired')),
@@ -280,7 +278,7 @@ class _PendingView extends ConsumerWidget {
               const SizedBox(height: 24),
               FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t.t('verify.regenerate'))),
               const SizedBox(height: 8),
-              OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.t('common.cancel'))),
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.t('common.cancel'))),
             ],
           ),
         ),
@@ -306,52 +304,34 @@ class _PendingView extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: onRefresh,
         child: ListView(
-          padding: const EdgeInsetsDirectional.all(20),
+          padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
           children: [
-            Row(
-              children: [
-                ToneChip(t.t('verify.status.PENDING'), Tone.info),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    t.dots([v.roleTitle, v.companyName]),
-                    style: theme.textTheme.bodySmall,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.all(20),
-                child: Column(
-                  children: [
-                    Text(t.t('m.verify.codeLabel'), style: theme.textTheme.labelLarge),
-                    const SizedBox(height: 8),
-                    Semantics(
-                      label: '${t.t('m.verify.codeLabel')}: ${code.split('').join(' ')}',
-                      excludeSemantics: true,
+            PageHead(t.t('m.verify.codeLabel'), subtitle: t.list([?v.roleTitle, ?v.companyName]), padding: EdgeInsets.zero),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 22, 20, 14),
+              decoration: BoxDecoration(color: context.colors.brandSoft, borderRadius: AppRadius.lg),
+              child: Column(
+                children: [
+                  Semantics(
+                    label: '${t.t('m.verify.codeLabel')}: ${code.split('').join(' ')}',
+                    excludeSemantics: true,
+                    child: FittedBox(
                       child: Ltr(
                         code,
-                        style: theme.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w800,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontSize: 40,
                           letterSpacing: 8,
-                          color: theme.colorScheme.primary,
+                          color: context.colors.brandSoftInk,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () => copyLinkedinMessage(context, t, code),
-                      icon: const Icon(Icons.copy_rounded),
-                      label: Text(t.t('m.common.copy')),
-                    ),
-                    const SizedBox(height: 12),
-                    if (v.expiresAt != null) _Countdown(until: v.expiresAt!, onExpired: onRefresh),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (v.expiresAt != null) _Countdown(until: v.expiresAt!, onExpired: onRefresh),
+                  TextButton(onPressed: () => copyLinkedinMessage(context, t, code), child: Text(t.t('m.common.copy'))),
+                ],
               ),
             ),
             const SizedBox(height: 20),
@@ -359,7 +339,7 @@ class _PendingView extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(t.t('verify.instructions', {'linkedin': v.linkedinUrl ?? ''}), style: theme.textTheme.bodySmall),
             const SizedBox(height: 16),
-            NoticeBanner(t.t('m.verify.pendingNote'), tone: Tone.info, icon: Icons.notifications_active_outlined),
+            Text(t.t('m.verify.pendingNote'), style: theme.textTheme.bodyMedium?.copyWith(color: context.colors.muted)),
             const SizedBox(height: 8),
             Center(
               child: TextButton(onPressed: () => _newCode(context, ref, t), child: Text(t.t('verify.regenerate'))),
@@ -445,10 +425,10 @@ class _ApprovedView extends ConsumerWidget {
           Text(
             t.t('verify.status.APPROVED'),
             textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: theme.textTheme.headlineSmall,
           ),
           const SizedBox(height: 8),
-          Text(t.dots([v.roleTitle, v.companyName]), textAlign: TextAlign.center),
+          Text(t.list([?v.roleTitle, ?v.companyName]), textAlign: TextAlign.center),
           const SizedBox(height: 16),
           Text(t.t('notif.VERIFICATION_APPROVED'), textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
           const SizedBox(height: 24),

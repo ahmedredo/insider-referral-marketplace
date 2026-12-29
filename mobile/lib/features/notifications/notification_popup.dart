@@ -187,7 +187,7 @@ class NotificationBanner extends ConsumerWidget {
                                   Expanded(
                                     child: Text(
                                       t.t(kind),
-                                      style: theme.textTheme.labelMedium?.copyWith(color: c.brand, fontWeight: FontWeight.w700),
+                                      style: theme.textTheme.labelMedium?.copyWith(color: c.brand),
                                     ),
                                   ),
                                   Text(t.t('m.notif.now'), style: theme.textTheme.labelSmall?.copyWith(color: c.muted)),
@@ -199,7 +199,7 @@ class NotificationBanner extends ConsumerWidget {
                                   subject,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                                  style: theme.textTheme.titleSmall,
                                 ),
                               ],
                               const SizedBox(height: 2),
@@ -207,7 +207,7 @@ class NotificationBanner extends ConsumerWidget {
                                 notificationText(n, t),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
+                                style: theme.textTheme.bodyMedium?.copyWith(height: 1.3),
                               ),
                             ],
                           ),

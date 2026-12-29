@@ -89,7 +89,7 @@ void main() {
       expect([for (final n in [1, 2, 5, 11, 103]) ar.t('m.dur.minutes', {'n': ar.number(n)})],
           ['دقيقة واحدة', 'دقيقتين', '5 دقائق', '11 دقيقة', '103 دقائق']);
       expect(ar.t('opp.followCompany', {'company': 'Nokia'}), 'أخبرني بالوظائف الجديدة في \u2068Nokia\u2069');
-      expect(ar.money(1500), '1,500 ج.م');
+      expect(ar.money(1500), '1,500\u00a0ج.م', reason: 'the amount and the currency stay on one line');
       final date = ar.date(DateTime(2026, 12, 28, 18, 5));
       expect(date, contains('ديسمبر'));
       expect(date, contains('28'));

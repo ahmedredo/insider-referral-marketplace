@@ -51,17 +51,12 @@ class _FollowCompanyButtonState extends ConsumerState<FollowCompanyButton> {
     final label = t.t(following ? 'opp.unfollowCompany' : 'opp.followCompany', {'company': widget.o.companyName});
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: following
-          ? OutlinedButton.icon(
-              onPressed: _busy ? null : () => _toggle(list),
-              icon: const Icon(Icons.notifications_off_outlined),
-              label: Text(label),
-            )
-          : OutlinedButton.icon(
-              onPressed: _busy ? null : () => _toggle(list),
-              icon: const Icon(Icons.notifications_active_outlined),
-              label: Text(label),
-            ),
+      child: TextButton.icon(
+        style: startAligned,
+        onPressed: _busy ? null : () => _toggle(list),
+        icon: Icon(following ? Icons.notifications_off_outlined : Icons.notifications_none_rounded, size: 24),
+        label: Text(label),
+      ),
     );
   }
 }

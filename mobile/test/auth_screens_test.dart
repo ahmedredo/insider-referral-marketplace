@@ -14,16 +14,10 @@ import 'support/fakes.dart';
 String loc(dynamic c) => c.read(routerProvider).routerDelegate.currentConfiguration.uri.path as String;
 
 void main() {
-  testWidgets('onboarding: three slides, ends on sign up, never shown again', (tester) async {
+  testWidgets('welcome: one page, on to sign up, never shown again', (tester) async {
     final c = await pumpApp(tester, adapter: FakeAdapter((o) async => (404, null)), onboardingSeen: false);
-    expect(find.text(en.t('app.slogan')), findsOneWidget);
-
-    await tester.tap(find.text(en.t('common.next')));
-    await tester.pumpAndSettle();
-    expect(find.text(en.t('m.onb.s2.title')), findsOneWidget);
-    await tester.tap(find.text(en.t('common.next')));
-    await tester.pumpAndSettle();
-    expect(find.text(en.t('m.onb.s3.title')), findsOneWidget);
+    expect(find.text(en.t('m.welcome.title')), findsOneWidget);
+    expect(find.text(en.t('nav.login')), findsOneWidget);
 
     await tester.tap(find.text(en.t('nav.register')));
     await tester.pumpAndSettle();
@@ -172,7 +166,7 @@ void main() {
     c.read(routerProvider).go('/register');
     await tester.pumpAndSettle();
 
-    expect(find.text(en.t('signup.jobSearchIncluded')), findsOneWidget);
+    expect(find.text(en.t('m.mode.switchAny')), findsOneWidget);
     await tester.tap(find.text(en.t('signup.refer')));
     await tester.pump();
     await tester.tap(find.text(en.t('m.auth.google')));

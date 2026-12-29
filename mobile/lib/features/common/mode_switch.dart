@@ -6,15 +6,12 @@ import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/app_mode.dart';
 import '../../core/auth/session.dart';
-import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
-import '../../core/theme/app_theme.dart';
-import 'settings_screen.dart' show AccountActionsCard;
 import 'widgets.dart';
+import 'simple.dart';
 import 'sheets.dart';
 
-/// "I'm here to…": job hunting or referring, as two big friendly tiles at the top of the Profile tab.
-/// The chosen one is filled and ticked; tapping the other switches at once and keeps you on the Profile tab
+/// "Find a job | Refer people" at the top of the Profile tab. The chosen side is filled; tapping the other switches at once and keeps you on the Profile tab
 /// (the tabs reshape, the accent colour glides, a short note says what changed). The first switch to referring adds that side to the account and opens
 /// the company check.
 class ModeCard extends ConsumerStatefulWidget {
@@ -53,176 +50,15 @@ class _ModeCardState extends ConsumerState<ModeCard> {
     final me = ref.watch(meProvider);
     if (me == null || me.role == Role.admin) return const SizedBox.shrink();
     final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final c = context.colors;
-    final mode = ref.watch(appModeProvider);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 2, bottom: 10),
-              child: Semantics(
-                header: true,
-                child: Text(t.t('m.mode.title'), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-              ),
-            ),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _ModeTile(
-                      mode: AppMode.seeking,
-                      on: mode == AppMode.seeking,
-                      busy: _busy == AppMode.seeking,
-                      onTap: () => _pick(AppMode.seeking),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _ModeTile(
-                      mode: AppMode.referring,
-                      on: mode == AppMode.referring,
-                      busy: _busy == AppMode.referring,
-                      onTap: () => _pick(AppMode.referring),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(Icons.swap_horiz_rounded, size: 16, color: c.muted),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(t.t('m.mode.anyTime'), style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    return Segments<AppMode>(
+      options: [
+        for (final m in [AppMode.seeking, AppMode.referring]) (m, t.t('m.mode.card.${m.name}')),
+      ],
+      selected: ref.watch(appModeProvider),
+      busy: _busy,
+      onChanged: _pick,
     );
   }
 }
-
-/// The Profile tab when the profile can't load: the mode tiles, what went wrong with a retry, and log out.
-Widget profileTabFallback(I18n t, Object error, VoidCallback retry) => ListView(
-  padding: const EdgeInsetsDirectional.all(16),
-  children: [
-    const ModeCard(),
-    const SizedBox(height: 16),
-    NoticeBanner(t.error(error), actionLabel: t.t('m.common.retry'), onAction: retry),
-    const SizedBox(height: 24),
-    const AccountActionsCard(),
-  ],
-);
 
 IconData modeIcon(AppMode m) => m == AppMode.seeking ? Icons.work_outline_rounded : Icons.handshake_outlined;
-
-/// One side: an icon bubble, a short name and what you do there. Filled with the accent and ticked when chosen.
-class _ModeTile extends ConsumerWidget {
-  const _ModeTile({required this.mode, required this.on, required this.busy, required this.onTap});
-
-  final AppMode mode;
-  final bool on, busy;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final c = context.colors;
-    final fg = on ? c.brandSoftInk : c.text;
-    final sub = on ? c.text : c.muted;
-    const radius = BorderRadius.all(Radius.circular(18));
-
-    return Semantics(
-      button: true,
-      selected: on,
-      label: '${t.t('m.mode.card.${mode.name}')}. ${t.t('m.mode.card.${mode.name}.text')}',
-      excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: on ? c.brandSoft : c.surface,
-          borderRadius: radius,
-          border: Border.all(color: on ? c.brand : c.line, width: 1.5),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: on ? null : onTap,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 10, 12),
-              child: Stack(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 280),
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: on ? c.brand : c.surface2,
-                          shape: BoxShape.circle,
-                        ),
-                        child: busy
-                            ? Padding(
-                                padding: const EdgeInsets.all(11),
-                                child: CircularProgressIndicator(strokeWidth: 2, color: on ? c.brandInk : c.muted),
-                              )
-                            : Icon(modeIcon(mode), size: 21, color: on ? c.brandInk : c.muted),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        t.t('m.mode.card.${mode.name}'),
-                        style: theme.textTheme.titleSmall?.copyWith(color: fg, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        t.t('m.mode.card.${mode.name}.text'),
-                        style: theme.textTheme.bodySmall?.copyWith(color: sub, height: 1.3),
-                      ),
-                    ],
-                  ),
-                  // the tick pops in on the chosen side; the other side says "tap to switch"
-                  PositionedDirectional(
-                    top: 0,
-                    end: 0,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                      child: on
-                          ? Container(
-                              key: const ValueKey('on'),
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
-                              child: Icon(Icons.check_rounded, size: 15, color: c.brandInk),
-                            )
-                          : Container(
-                              key: const ValueKey('off'),
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.lineStrong, width: 1.5)),
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

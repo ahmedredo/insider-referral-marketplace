@@ -12,7 +12,8 @@ import '../../core/catalog.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/forms.dart';
-import '../common/company_badge.dart';
+import '../common/brand.dart';
+import '../common/simple.dart';
 import '../common/sheets.dart';
 import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
@@ -62,6 +63,9 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
   WorkMode? _workMode;
   DateTime? _deadline;
   bool _busy = false;
+
+  /// The optional details are open.
+  bool _more = false;
   Object? _error;
 
   @override
@@ -156,7 +160,6 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
     final profile = ref.watch(referrerProfileProvider).valueOrNull;
     final existing = _error == null ? null : existingOpportunityId(_error!);
     final tx = ref.watch(taxonomyProvider).valueOrNull;
@@ -172,226 +175,195 @@ class _PostOpportunityScreenState extends ConsumerState<PostOpportunityScreen> {
               Expanded(child: b),
             ],
           )
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 12), b]);
-    Widget picker(String label, String value, VoidCallback onTap) => InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Ink(
-        decoration: BoxDecoration(
-          color: context.colors.surface,
-          borderRadius: AppRadius.sm,
-          border: Border.all(color: context.colors.lineStrong),
-        ),
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: theme.textTheme.bodySmall),
-                  const SizedBox(height: 2),
-                  Text(value, style: theme.textTheme.bodyLarge),
-                ],
-              ),
-            ),
-            Icon(Icons.expand_more_rounded, color: context.colors.muted),
-          ],
-        ),
-      ),
-    );
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, b]);
+    Widget picker(String label, String? value, VoidCallback onTap) =>
+        NavRow(inset: 0, title: label, value: value, picked: value != null, onTap: onTap);
+    final more = _more || fieldError(_error, 'skills', t) != null;
 
     return StickyActionScaffold(
-      appBar: AppBar(title: Text(t.t('post.title'))),
+      appBar: AppBar(),
       body: Form(
         key: _form,
         child: ListView(
           controller: _scroll,
-          padding: const EdgeInsetsDirectional.all(16),
+          padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
           children: [
-            if ((profile?.companyName ?? '').isNotEmpty) ...[
-              Row(
-                children: [
-                  CompanyBadge(profile!.companyName!),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(profile.companyName!, style: theme.textTheme.titleMedium)),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (hold != null) ...[PostingHoldBanner(hold: hold), const SizedBox(height: 16)],
-            if (existing != null) ...[
-              NoticeBanner(t.t('post.exists'), tone: Tone.info),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => context.push(Paths.opportunity(existing)),
-                icon: const Icon(Icons.group_add_outlined),
-                label: Text(t.t('m.post.joinInstead')),
-              ),
-              const SizedBox(height: 16),
-            ] else if (_error != null && hold == null) ...[
-              NoticeBanner(t.error(_error!)),
-              const SizedBox(height: 16),
-            ],
-            TextFormField(
-              controller: _title,
-              decoration: InputDecoration(labelText: t.t('post.jobTitle'), prefixIcon: const Icon(Icons.work_outline_rounded)),
-              validator: (v) => (v ?? '').trim().isEmpty ? t.t('m.val.required') : null,
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _internal,
-              onChanged: (v) => setState(() => _internal = v),
-              title: Text(t.t('post.internal')),
-            ),
-            // a public role needs its job link; internal roles don't have one, so the field is hidden for them
-            if (!_internal) ...[
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _link,
-                keyboardType: TextInputType.url,
-                textDirection: TextDirection.ltr,
-                decoration: InputDecoration(
-                  labelText: t.t('post.jobLink'),
-                  hintText: 'https://',
-                  prefixIcon: const Icon(Icons.link_rounded),
-                  helperText: t.t('post.dedupHint'),
-                  helperMaxLines: 2,
-                  errorText: fieldError(_error, 'jobLink', t),
+            PageHead(t.t('m.posts.post'), subtitle: profile?.companyName, padding: EdgeInsets.zero),
+            const SizedBox(height: 28),
+            // posting is on hold: only what to do first (what was typed stays, and shows again after)
+            if (hold != null)
+              PostingHoldBanner(hold: hold)
+            else ...[
+              if (existing != null) ...[
+                NoticeBanner(t.t('post.exists'), tone: Tone.info),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => context.push(Paths.opportunity(existing)),
+                  icon: const Icon(Icons.group_add_outlined),
+                  label: Text(t.t('m.post.joinInstead')),
                 ),
-                validator: (v) {
-                  final s = (v ?? '').trim();
-                  if (s.isEmpty) return t.t('m.val.required');
-                  return RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
-                },
+                const SizedBox(height: 16),
+              ] else if (_error != null) ...[
+                NoticeBanner(t.error(_error!)),
+                const SizedBox(height: 16),
+              ],
+              TextFormField(
+                controller: _title,
+                decoration: InputDecoration(labelText: t.t('post.jobTitle')),
+                validator: (v) => (v ?? '').trim().isEmpty ? t.t('m.val.required') : null,
                 textInputAction: TextInputAction.next,
               ),
-              const SizedBox(height: 12),
-            ],
-            const Divider(height: 28),
-            InkWell(
-              onTap: () async {
-                final v = await pickProfession(context, ref, allowField: false, selected: _profession);
-                if (v != null) {
-                  setState(() {
-                    _profession = v;
-                    _professionMissing = false;
-                  });
-                }
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: t.t('tx.profession'),
-                  errorText: _professionMissing ? t.t('tx.professionRequired') : null,
-                  suffixIcon: const Icon(Icons.arrow_drop_down),
-                ),
-                child: Text(
-                  _profession.specialization == null
-                      ? t.t('tx.professionPlaceholder')
-                      : [?tx?.fieldOf(_profession.specialization)?.name, ?professionLabel(tx, _profession, t)].join(' › '),
-                ),
+              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _internal,
+                onChanged: (v) => setState(() => _internal = v),
+                title: Text(t.t('post.internal')),
               ),
-            ),
-            const SizedBox(height: 12),
-            picker(
-              '${t.t('tx.industry')} (${t.t('common.optional')})',
-              _industry == null ? t.t('tx.chooseIndustry') : (tx?.industryName(_industry) ?? _industry!),
-              () async {
-                final v = await pickIndustry(context, ref, selected: _industry, anyLabel: t.t('tx.chooseIndustry'));
-                if (v != null) setState(() => _industry = v.isEmpty ? null : v);
-              },
-            ),
-            const SizedBox(height: 12),
-            SkillsInput(
-              skills: _skills,
-              specialization: _profession.specialization,
-              errorText: fieldError(_error, 'skills', t),
-              onChanged: (v) => setState(() => _skills = v),
-            ),
-            const SizedBox(height: 12),
-            pair(
-              picker(t.t('post.seniority'), _level == null ? '—' : t.t('seniority.$_level'), () async {
-                final v = await showChoiceSheet<String>(
-                  context,
-                  title: t.t('post.seniority'),
-                  options: [for (final s in seniorities) (s, t.t('seniority.$s'))],
-                  selected: _level,
-                  anyLabel: '—',
-                  clearValue: '',
-                );
-                if (v != null) setState(() => _level = v.isEmpty ? null : v);
-              }),
-              picker(t.t('post.employmentType'), _employment == null ? '—' : t.t('employment.${_employment!.wire}'), () async {
-                final v = await showChoiceSheet<EmploymentType?>(
-                  context,
-                  title: t.t('post.employmentType'),
-                  options: [for (final e in EmploymentType.values) (e, t.t('employment.${e.wire}'))],
-                  selected: _employment,
-                );
-                if (v != null) setState(() => _employment = v);
-              }),
-            ),
-            const SizedBox(height: 12),
-            pair(
-              picker(t.t('post.workMode'), _workMode == null ? '—' : t.t('workMode.${_workMode!.wire}'), () async {
-                final v = await showChoiceSheet<WorkMode?>(
-                  context,
-                  title: t.t('post.workMode'),
-                  options: [for (final m in WorkMode.values) (m, t.t('workMode.${m.wire}'))],
-                  selected: _workMode,
-                );
-                if (v != null) setState(() => _workMode = v);
-              }),
+              // a public role needs its job link; internal roles don't have one, so the field is hidden for them
+              if (!_internal) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _link,
+                  keyboardType: TextInputType.url,
+                  textDirection: TextDirection.ltr,
+                  decoration: InputDecoration(
+                    labelText: t.t('post.jobLink'),
+                    hintText: 'https://',
+                    helperText: t.t('post.dedupHint'),
+                    helperMaxLines: 2,
+                    errorText: fieldError(_error, 'jobLink', t),
+                  ),
+                  validator: (v) {
+                    final s = (v ?? '').trim();
+                    if (s.isEmpty) return t.t('m.val.required');
+                    return RegExp(r'^https?://\S+$').hasMatch(s) ? null : t.t('m.val.url');
+                  },
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: 20),
+              ],
               InkWell(
-                borderRadius: BorderRadius.circular(12),
                 onTap: () async {
-                  final today = DateTime.now();
-                  final d = await showDatePicker(
-                    context: context,
-                    firstDate: DateTime(today.year, today.month, today.day),
-                    lastDate: today.add(const Duration(days: 365)),
-                    initialDate: _deadline ?? today.add(const Duration(days: 14)),
-                    helpText: t.t('m.post.pickDeadline'),
-                  );
-                  if (d != null) setState(() => _deadline = d);
+                  final v = await pickProfession(context, ref, allowField: false, selected: _profession);
+                  if (v != null) {
+                    setState(() {
+                      _profession = v;
+                      _professionMissing = false;
+                    });
+                  }
                 },
+                borderRadius: AppRadius.sm,
                 child: InputDecorator(
                   decoration: InputDecoration(
-                    labelText: '${t.t('post.deadline')} (${t.t('common.optional')})',
-                    suffixIcon: _deadline == null
-                        ? const Icon(Icons.event_outlined)
-                        : IconButton(
-                            tooltip: t.t('m.post.noDeadline'),
-                            icon: const Icon(Icons.close),
-                            onPressed: () => setState(() => _deadline = null),
-                          ),
+                    labelText: t.t('tx.profession'),
+                    errorText: _professionMissing ? t.t('tx.professionRequired') : null,
+                    suffixIcon: const Icon(Icons.arrow_drop_down),
                   ),
-                  child: Text(_deadline == null ? t.t('m.post.noDeadline') : t.date(_deadline, withTime: false)),
+                  child: Text(
+                    _profession.specialization == null
+                        ? t.t('tx.professionPlaceholder')
+                        : [?tx?.fieldOf(_profession.specialization)?.name, ?professionLabel(tx, _profession, t)].join(' › '),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            // the same list as the jobs filter, so the job is found under its city
-            picker('${t.t('opp.location')} (${t.t('common.optional')})', _location == null ? '—' : t.city(_location!), () async {
-              final v = await pickCity(context, selected: _location, anyLabel: '—');
-              if (v != null) setState(() => _location = v.isEmpty ? null : v);
-            }),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _description,
-              minLines: 3,
-              maxLines: 8,
-              decoration: InputDecoration(labelText: '${t.t('post.description')} (${t.t('common.optional')})', alignLabelWithHint: true),
-            ),
-            const Divider(height: 36),
-            PriceCapacityFields(price: _price, capacity: _capacity, mode: _mode, onMode: (m) => setState(() => _mode = m)),
+              const SizedBox(height: 28),
+              PriceCapacityFields(price: _price, capacity: _capacity, mode: _mode, onMode: (m) => setState(() => _mode = m)),
+              const SizedBox(height: 16),
+              RevealLink(label: t.t(more ? 'm.post.less' : 'm.post.more'), open: more, onTap: () => setState(() => _more = !_more)),
+              Reveal(
+                open: more,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    picker(t.t('tx.industry'), _industry == null ? null : (tx?.industryName(_industry) ?? _industry!), () async {
+                      final v = await pickIndustry(context, ref, selected: _industry, anyLabel: t.t('tx.chooseIndustry'));
+                      if (v != null) setState(() => _industry = v.isEmpty ? null : v);
+                    }),
+                    const SizedBox(height: 12),
+                    SkillsInput(
+                      skills: _skills,
+                      specialization: _profession.specialization,
+                      errorText: fieldError(_error, 'skills', t),
+                      onChanged: (v) => setState(() => _skills = v),
+                    ),
+                    const SizedBox(height: 12),
+                    pair(
+                      picker(t.t('post.seniority'), _level == null ? null : t.t('seniority.$_level'), () async {
+                        final v = await showChoiceSheet<String>(
+                          context,
+                          title: t.t('post.seniority'),
+                          options: [for (final s in seniorities) (s, t.t('seniority.$s'))],
+                          selected: _level,
+                          anyLabel: '—',
+                          clearValue: '',
+                        );
+                        if (v != null) setState(() => _level = v.isEmpty ? null : v);
+                      }),
+                      picker(t.t('post.employmentType'), _employment == null ? null : t.t('employment.${_employment!.wire}'), () async {
+                        final v = await showChoiceSheet<EmploymentType?>(
+                          context,
+                          title: t.t('post.employmentType'),
+                          options: [for (final e in EmploymentType.values) (e, t.t('employment.${e.wire}'))],
+                          selected: _employment,
+                        );
+                        if (v != null) setState(() => _employment = v);
+                      }),
+                    ),
+                    pair(
+                      picker(t.t('post.workMode'), _workMode == null ? null : t.t('workMode.${_workMode!.wire}'), () async {
+                        final v = await showChoiceSheet<WorkMode?>(
+                          context,
+                          title: t.t('post.workMode'),
+                          options: [for (final m in WorkMode.values) (m, t.t('workMode.${m.wire}'))],
+                          selected: _workMode,
+                        );
+                        if (v != null) setState(() => _workMode = v);
+                      }),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: picker(t.t('post.deadline'), _deadline == null ? null : t.date(_deadline, withTime: false), () async {
+                              final today = DateTime.now();
+                              final d = await showDatePicker(
+                                context: context,
+                                firstDate: DateTime(today.year, today.month, today.day),
+                                lastDate: today.add(const Duration(days: 365)),
+                                initialDate: _deadline ?? today.add(const Duration(days: 14)),
+                                helpText: t.t('m.post.pickDeadline'),
+                              );
+                              if (d != null) setState(() => _deadline = d);
+                            }),
+                          ),
+                          if (_deadline != null)
+                            IconButton(
+                              tooltip: t.t('m.post.noDeadline'),
+                              icon: Icon(Icons.close_rounded, color: context.colors.muted),
+                              onPressed: () => setState(() => _deadline = null),
+                            ),
+                        ],
+                      ),
+                    ),
+                    // the same list as the jobs filter, so the job is found under its city
+                    picker(t.t('opp.location'), _location == null ? null : t.city(_location!), () async {
+                      final v = await pickCity(context, selected: _location, anyLabel: '—');
+                      if (v != null) setState(() => _location = v.isEmpty ? null : v);
+                    }),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _description,
+                      minLines: 3,
+                      maxLines: 8,
+                      decoration: InputDecoration(labelText: t.t('post.description'), alignLabelWithHint: true),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
-      bottom: BusyButton(label: t.t('m.post.submit'), busy: _busy, onPressed: hold == null ? _submit : null),
+      bottom: hold != null ? null : BusyButton(label: t.t('m.post.submit'), busy: _busy, onPressed: _submit),
     );
   }
 }

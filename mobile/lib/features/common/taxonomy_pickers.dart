@@ -135,7 +135,7 @@ class _ProfessionSheetState extends ConsumerState<_ProfessionSheet> {
       return ListTile(
         dense: !header,
         contentPadding: EdgeInsetsDirectional.only(start: header ? 24 : 40, end: 24),
-        title: Text(label, style: header ? theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700) : null),
+        title: Text(label, style: header ? theme.textTheme.titleSmall : null),
         subtitle: sub == null ? null : Text(sub),
         selected: on,
         trailing: on ? const Icon(Icons.check) : null,
@@ -157,7 +157,7 @@ class _ProfessionSheetState extends ConsumerState<_ProfessionSheet> {
         ListTile(
           key: ValueKey('field-${f.code}'),
           contentPadding: const EdgeInsetsDirectional.only(start: 24, end: 16),
-          title: Text(f.name, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          title: Text(f.name, style: theme.textTheme.titleSmall),
           trailing: Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded),
           onTap: q.isNotEmpty ? null : () => setState(() => _open.contains(f.code) ? _open.remove(f.code) : _open.add(f.code)),
         ),

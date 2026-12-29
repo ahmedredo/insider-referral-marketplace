@@ -5,6 +5,7 @@ import '../../core/api/api_error.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/preferences.dart';
+import '../../core/theme/app_theme.dart';
 import '../common/sheets.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
@@ -82,28 +83,24 @@ class _JoinOpportunityCardState extends ConsumerState<JoinOpportunityCard> {
         !offers.any((m) => m.opportunity.id == o.id && m.status != OfferStatus.deleted);
     if (!canJoin) return const SizedBox.shrink();
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(t.t('post.join'), style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(t.t('m.post.joinText'), style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 12),
-              if (hold != null)
-                PostingHoldBanner(hold: hold)
-              else ...[
-                PriceCapacityFields(price: _price, capacity: _capacity, mode: _mode, onMode: (m) => setState(() => _mode = m)),
-                const SizedBox(height: 12),
-                BusyButton(label: t.t('post.join'), busy: _busy, onPressed: _join),
-              ],
-            ],
-          ),
-        ),
+    final theme = Theme.of(context);
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.t('post.join'), style: theme.textTheme.titleLarge),
+          const SizedBox(height: 6),
+          Text(t.t('m.post.joinText'), style: theme.textTheme.bodyMedium?.copyWith(color: context.colors.muted)),
+          const SizedBox(height: 20),
+          if (hold != null)
+            PostingHoldBanner(hold: hold)
+          else ...[
+            PriceCapacityFields(price: _price, capacity: _capacity, mode: _mode, onMode: (m) => setState(() => _mode = m)),
+            const SizedBox(height: 20),
+            BusyButton(label: t.t('post.join'), busy: _busy, onPressed: _join),
+          ],
+        ],
       ),
     );
   }

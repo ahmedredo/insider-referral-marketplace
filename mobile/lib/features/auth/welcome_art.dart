@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
-
 /// Decorative only. Leave the whole composition visible at any aspect ratio.
 class WelcomeArt extends StatelessWidget {
   const WelcomeArt({super.key, this.height});
@@ -13,77 +11,32 @@ class WelcomeArt extends StatelessWidget {
       Image.asset('assets/next-step.webp', fit: BoxFit.contain, height: height, excludeFromSemantics: true);
 }
 
-/// A tilted document, with a different detail for each side of the marketplace.
-class RoleArt extends StatelessWidget {
-  const RoleArt({super.key, required this.icon, required this.detail, required this.height});
+/// The picture on its mint background, up to the edges of the screen, under the status bar.
+class WelcomeBlock extends StatelessWidget {
+  const WelcomeBlock({super.key, required this.minHeight});
 
-  final IconData icon, detail;
-  final double height;
+  final double minHeight;
+
+  static const background = Color(0xFFCDEFE0);
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: height,
-        child: FittedBox(
-          child: SizedBox(
-            width: 260,
-            height: 214,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 190,
-                  height: 190,
-                  decoration: BoxDecoration(color: c.brandSoft, shape: BoxShape.circle),
-                ),
-                Transform.rotate(
-                  angle: -.12,
-                  child: Container(
-                    width: 126,
-                    height: 152,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      border: Border.all(color: c.lineStrong),
-                      borderRadius: AppRadius.md,
-                      boxShadow: [BoxShadow(color: c.brand.withValues(alpha: .2), offset: const Offset(8, 8))],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(icon, size: 42, color: c.brand),
-                        const SizedBox(height: 8),
-                        for (final width in [86.0, 74.0, 46.0])
-                          Container(
-                            width: width,
-                            height: 7,
-                            margin: const EdgeInsets.only(top: 10),
-                            decoration: BoxDecoration(color: c.lineStrong, borderRadius: AppRadius.sm),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  right: 31,
-                  bottom: 26,
-                  child: CircleAvatar(
-                    backgroundColor: const Color(0xffffd476),
-                    radius: 33,
-                    child: Icon(detail, size: 38, color: AppColors.light.text),
-                  ),
-                ),
-                const Positioned(left: 14, top: 47, child: Icon(Icons.auto_awesome, color: Color(0xffff9347), size: 32)),
-                Positioned(right: 33, top: 22, child: Icon(Icons.star_rounded, color: c.brand, size: 24)),
-              ],
+  Widget build(BuildContext context) => ColoredBox(
+    color: background,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
+      // positioned, so the picture never asks for more room than is left
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 24, bottom: 20),
+              child: const WelcomeArt(),
             ),
           ),
-        ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Keep the welcome content centred, with room to scroll on short screens and at large text sizes.

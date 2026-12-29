@@ -62,46 +62,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
-    return Scaffold(
+    return StickyActionScaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        titleSpacing: 20,
-        title: const BrandLogo(),
-        actions: const [ThemeToggleButton(), SettingsAction()],
+        titleSpacing: pagePadding,
+        title: const BrandLogo(size: 32),
+        actions: const [ThemeToggleButton(), SettingsAction(), SizedBox(width: 12)],
       ),
-      body: SafeArea(
-        child: WelcomeBody(
-          center: false,
-          children: [
-            if (!WideFrame.isWide(context)) ...[
-              WelcomeArt(height: (MediaQuery.sizeOf(context).height * .29).clamp(100.0, 280.0)),
-              const SizedBox(height: 24),
-            ],
-            Semantics(
-              header: true,
-              child: Text(t.t('auth.loginTitle'), textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              t.t('app.slogan'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted),
-            ),
+      body: WelcomeBody(
+        center: false,
+        children: [
+          if (!WideFrame.isWide(context)) ...[
+            WelcomeArt(height: (MediaQuery.sizeOf(context).height * .32).clamp(100.0, 300.0)),
             const SizedBox(height: 32),
-            if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
-            GoogleButton(busy: _busy, onPressed: _google),
-            const SizedBox(height: 14),
-            const LegalAgreeNote(),
-            const SizedBox(height: 24),
-            TextButton(onPressed: () => context.go(Paths.register), child: Text('${t.t('auth.noAccount')} ${t.t('nav.register')}')),
           ],
-        ),
+          Semantics(header: true, child: Text(t.t('auth.loginTitle'), style: theme.textTheme.headlineSmall)),
+          const SizedBox(height: 10),
+          Text(t.t('m.welcome.sub'), style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted)),
+          if (_error != null) ...[const SizedBox(height: 20), NoticeBanner(t.error(_error!))],
+          if (!LegalAgreeNote.fitsInBar(context)) ...[const SizedBox(height: 24), const LegalAgreeNote()],
+        ],
+      ),
+      bottom: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GoogleButton(busy: _busy, onPressed: _google),
+          const SizedBox(height: 6),
+          TextButton(onPressed: () => context.go(Paths.register), child: Text(t.t('nav.register'))),
+          if (LegalAgreeNote.fitsInBar(context)) const LegalAgreeNote(),
+        ],
       ),
     );
   }
 }
 
-/// "Continue with Google": the website's secondary button look, with Google's "G".
+/// "Continue with Google": an outlined button with Google's "G", white in the dark theme too (Google's rule).
 class GoogleButton extends ConsumerWidget {
   const GoogleButton({super.key, required this.onPressed, this.busy = false});
 
@@ -119,7 +114,13 @@ class GoogleButton extends ConsumerWidget {
   Widget _button(I18n t) {
     return OutlinedButton(
       onPressed: busy ? null : onPressed,
-      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(54),
+        backgroundColor: Colors.white,
+        disabledBackgroundColor: Colors.white,
+        foregroundColor: AppColors.light.text,
+        side: BorderSide(color: AppColors.light.lineStrong, width: 1.5),
+      ),
       child: busy
           ? SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, semanticsLabel: t.t('m.auth.google')))
           : Row(

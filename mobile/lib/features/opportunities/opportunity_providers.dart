@@ -46,6 +46,18 @@ class OpportunityFilter {
       skill == null &&
       location.isEmpty;
 
+  /// How many filters are on (the search box doesn't count).
+  int get picked => [
+    !profession.isAny,
+    industry != null,
+    seniority != null,
+    company != null,
+    workMode != null,
+    employmentType != null,
+    skill != null,
+    location.isNotEmpty,
+  ].where((on) => on).length;
+
   OpportunityFilter copyWith({
     String? q,
     Profession? profession,

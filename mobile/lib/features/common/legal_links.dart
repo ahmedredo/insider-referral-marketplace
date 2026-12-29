@@ -17,12 +17,17 @@ Future<void> openLegal(LegalPage page) =>
 class LegalAgreeNote extends ConsumerWidget {
   const LegalAgreeNote({super.key});
 
+  /// Room for the note under the buttons; on small phones and with large text it goes in the scrolling part, so the
+  /// buttons' bar stays short.
+  static bool fitsInBar(BuildContext context) =>
+      MediaQuery.sizeOf(context).height >= 680 && MediaQuery.textScalerOf(context).scale(10) <= 11.5;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final c = context.colors;
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: c.muted, height: 1.5);
-    final link = style?.copyWith(color: c.brand, fontWeight: FontWeight.w600, decoration: TextDecoration.underline);
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w400, color: c.muted, height: 1.5);
+    final link = style?.copyWith(color: c.text, decoration: TextDecoration.underline, decorationColor: c.muted);
     // the sentence has {terms} and {privacy} where the links go
     final spans = <InlineSpan>[];
     t.t('legal.agree').splitMapJoin(

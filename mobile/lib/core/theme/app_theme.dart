@@ -7,8 +7,8 @@ import '../i18n/i18n.dart';
 /// Always shown together with a text label, never colour alone.
 enum Tone { info, good, bad, warn, muted }
 
-/// The web app's design tokens (web/src/styles.scss `:root` and `dark-tokens`), one to one, so the
-/// mobile app looks like the website in light and dark mode.
+/// The app's colours. Few on purpose: ink on a plain page, one soft surface, one accent (teal while job hunting,
+/// indigo while referring), and yellow only for "your turn".
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -38,6 +38,11 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.bubble,
     required this.bubbleMine,
     required this.bubblePlatform,
+    required this.link2,
+    required this.sun,
+    required this.sunInk,
+    required this.dot,
+    required this.sheet,
   });
 
   final Color bg, surface, surface2, surface3, text, muted, faint, line, lineStrong;
@@ -45,65 +50,87 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color good, goodSoft, bad, badSoft, info, infoSoft, warn, warnSoft, star;
   final Color bubble, bubbleMine, bubblePlatform;
 
-  /// Muted chip background (web: `.badge[data-tone='muted']` uses --surface-2).
+  /// The second colour of a chain's links ([brand] is the first).
+  final Color link2;
+
+  /// "Your turn": the only yellow in the app, with its own ink.
+  final Color sun, sunInk;
+
+  /// The small "something new" dot.
+  final Color dot;
+
+  /// Bottom sheets and dialogs: a step above the page in the dark.
+  final Color sheet;
+
+  /// Muted chip background.
   Color get mutedSoft => surface2;
 
   static const light = AppColors(
-    bg: Color(0xFFF5F8F8),
+    bg: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFEDF3F3),
-    surface3: Color(0xFFE1E9EB),
-    text: Color(0xFF102035),
-    muted: Color(0xFF506175),
-    faint: Color(0xFF637387),
-    line: Color(0xFFDCE5E8),
-    lineStrong: Color(0xFFB5C4CB),
+    surface2: Color(0xFFF2F6F5),
+    surface3: Color(0xFFE3EAE8),
+    text: Color(0xFF14213D),
+    muted: Color(0xFF5A687B),
+    faint: Color(0xFF5F6D80),
+    line: Color(0xFFE6ECEA),
+    lineStrong: Color(0xFF82938F),
     brand: Color(0xFF006C62),
     brandHover: Color(0xFF00574F),
     brandInk: Color(0xFFFFFFFF),
-    brandSoft: Color(0xFFD7F5ED),
-    brandSoftInk: Color(0xFF00574F),
-    good: Color(0xFF15803D),
+    brandSoft: Color(0xFFDDF3EA),
+    brandSoftInk: Color(0xFF006C62),
+    good: Color(0xFF15713A),
     goodSoft: Color(0xFFE3F5EA),
     bad: Color(0xFFB42318),
     badSoft: Color(0xFFFDECEA),
     info: Color(0xFF1D4ED8),
     infoSoft: Color(0xFFE6EDFD),
-    warn: Color(0xFF9A5B00),
+    warn: Color(0xFF875000),
     warnSoft: Color(0xFFFFF3DC),
     star: Color(0xFFF5A524),
-    bubble: Color(0xFFEDF3F6),
-    bubbleMine: Color(0xFFCFF4EB),
+    bubble: Color(0xFFF2F6F5),
+    bubbleMine: Color(0xFF006C62),
     bubblePlatform: Color(0xFFFFF3DC),
+    link2: Color(0xFF5CC7A8),
+    sun: Color(0xFFFFD066),
+    sunInk: Color(0xFF3A2700),
+    dot: Color(0xFFD63F12),
+    sheet: Color(0xFFFFFFFF),
   );
 
   static const dark = AppColors(
-    bg: Color(0xFF0C1524),
-    surface: Color(0xFF141F31),
-    surface2: Color(0xFF1D2C41),
-    surface3: Color(0xFF293952),
-    text: Color(0xFFF5F8FC),
-    muted: Color(0xFFB4C3D4),
-    faint: Color(0xFF97A9C0),
-    line: Color(0xFF29394F),
-    lineStrong: Color(0xFF475B74),
-    brand: Color(0xFF50E1C5),
+    bg: Color(0xFF0E1A2B),
+    surface: Color(0xFF0E1A2B),
+    surface2: Color(0xFF182739),
+    surface3: Color(0xFF223347),
+    text: Color(0xFFF1F6F7),
+    muted: Color(0xFFA9BAC6),
+    faint: Color(0xFF9DAFBC),
+    line: Color(0xFF223347),
+    lineStrong: Color(0xFF6C8297),
+    brand: Color(0xFF5FDDBD),
     brandHover: Color(0xFF80ECD6),
-    brandInk: Color(0xFF052724),
-    brandSoft: Color(0x2150E1C5),
-    brandSoftInk: Color(0xFF73EDD5),
+    brandInk: Color(0xFF04261F),
+    brandSoft: Color(0xFF163B40),
+    brandSoftInk: Color(0xFF5FDDBD),
     good: Color(0xFF4ADE80),
-    goodSoft: Color(0x214ADE80), // .13
-    bad: Color(0xFFF87171),
-    badSoft: Color(0x24F87171), // .14
-    info: Color(0xFF7CACF8),
-    infoSoft: Color(0x247CACF8), // .14
-    warn: Color(0xFFFBBF24),
-    warnSoft: Color(0x21FBBF24), // .13
+    goodSoft: Color(0xFF16363A),
+    bad: Color(0xFFFF8F8A),
+    badSoft: Color(0xFF3A2430),
+    info: Color(0xFF8DB6FA),
+    infoSoft: Color(0xFF1C2F4C),
+    warn: Color(0xFFFBC64A),
+    warnSoft: Color(0xFF352F2A),
     star: Color(0xFFFBBF24),
-    bubble: Color(0xFF22334B),
-    bubbleMine: Color(0xFF144641),
-    bubblePlatform: Color(0xFF3A2F12),
+    bubble: Color(0xFF182739),
+    bubbleMine: Color(0xFF5FDDBD),
+    bubblePlatform: Color(0xFF352F2A),
+    link2: Color(0xFFC9F7E6),
+    sun: Color(0xFFFFD066),
+    sunInk: Color(0xFF3A2700),
+    dot: Color(0xFFFF7A50),
+    sheet: Color(0xFF132135),
   );
 
   (Color fg, Color bg) tone(Tone t) => switch (t) {
@@ -116,25 +143,35 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Referring mode: the same tokens with an indigo accent instead of teal, so the two modes never look alike.
   static final referLight = light.copyWith(
-    brand: const Color(0xFF4F46E5),
-    brandHover: const Color(0xFF4338CA),
+    brand: const Color(0xFF4338B8),
+    brandHover: const Color(0xFF352B9C),
     brandInk: const Color(0xFFFFFFFF),
-    brandSoft: const Color(0xFFECEBFD),
-    brandSoftInk: const Color(0xFF3730A3),
-    bubbleMine: const Color(0xFFE4E2FB),
+    brandSoft: const Color(0xFFE9E7FF),
+    brandSoftInk: const Color(0xFF4338B8),
+    bubbleMine: const Color(0xFF4338B8),
+    link2: const Color(0xFF958CF2),
   );
 
   static final referDark = dark.copyWith(
     brand: const Color(0xFFADA6FF),
     brandHover: const Color(0xFFC9C3FF),
-    brandInk: const Color(0xFF120F3A),
-    brandSoft: const Color(0x24ADA6FF), // .14
-    brandSoftInk: const Color(0xFFCECAFF),
-    bubbleMine: const Color(0xFF363363),
+    brandInk: const Color(0xFF17133F),
+    brandSoft: const Color(0xFF262A55),
+    brandSoftInk: const Color(0xFFADA6FF),
+    bubbleMine: const Color(0xFFADA6FF),
+    link2: const Color(0xFFE0DDFF),
   );
 
   @override
-  AppColors copyWith({Color? brand, Color? brandHover, Color? brandInk, Color? brandSoft, Color? brandSoftInk, Color? bubbleMine}) =>
+  AppColors copyWith({
+    Color? brand,
+    Color? brandHover,
+    Color? brandInk,
+    Color? brandSoft,
+    Color? brandSoftInk,
+    Color? bubbleMine,
+    Color? link2,
+  }) =>
       AppColors(
         bg: bg,
         surface: surface,
@@ -162,6 +199,11 @@ class AppColors extends ThemeExtension<AppColors> {
         bubble: bubble,
         bubbleMine: bubbleMine ?? this.bubbleMine,
         bubblePlatform: bubblePlatform,
+        link2: link2 ?? this.link2,
+        sun: sun,
+        sunInk: sunInk,
+        dot: dot,
+        sheet: sheet,
       );
 
   /// Colours glide between themes (light/dark, and the accent when the mode changes).
@@ -196,6 +238,11 @@ class AppColors extends ThemeExtension<AppColors> {
       bubble: l(bubble, other.bubble),
       bubbleMine: l(bubbleMine, other.bubbleMine),
       bubblePlatform: l(bubblePlatform, other.bubblePlatform),
+      link2: l(link2, other.link2),
+      sun: l(sun, other.sun),
+      sunInk: l(sunInk, other.sunInk),
+      dot: l(dot, other.dot),
+      sheet: l(sheet, other.sheet),
     );
   }
 }
@@ -204,41 +251,52 @@ extension AppColorsX on BuildContext {
   AppColors get colors => Theme.of(this).extension<AppColors>()!;
 }
 
-/// Shared radii for controls, cards, and modal surfaces.
+/// Space between the page's edge and its content.
+const pagePadding = 24.0;
+
+/// Shared radii for controls, soft blocks, and modal surfaces.
 abstract final class AppRadius {
-  static const sm = BorderRadius.all(Radius.circular(12));
-  static const md = BorderRadius.all(Radius.circular(18));
+  static const sm = BorderRadius.all(Radius.circular(16));
+  static const md = BorderRadius.all(Radius.circular(20));
   static const lg = BorderRadius.all(Radius.circular(24));
 }
 
-/// Arabic letters join, so any letter spacing breaks words apart; it is zero in every style.
-TextTheme _arabicText(TextTheme t, bool fonts) {
-  TextStyle? face(TextStyle? s) {
-    final joined = s?.copyWith(letterSpacing: 0);
-    return fonts && joined != null ? GoogleFonts.ibmPlexSansArabic(textStyle: joined) : joined;
+/// Alexandria (Latin and Arabic) for headings, names and prices; IBM Plex Sans for everything that is read, with its
+/// Arabic sister in Arabic. Applied after the sizes and weights are set, so each style loads its own real weight.
+/// Arabic letters join, so any letter spacing would break words apart: it is zero in every Arabic style.
+TextTheme _faces(TextTheme t, Lang lang, bool fonts) {
+  final ar = lang == Lang.ar;
+  TextStyle? head(TextStyle? s) {
+    final spaced = ar ? s?.copyWith(letterSpacing: 0) : s;
+    return fonts && spaced != null ? GoogleFonts.alexandria(textStyle: spaced) : spaced;
+  }
+
+  TextStyle? body(TextStyle? s) {
+    final plain = s?.copyWith(letterSpacing: 0);
+    if (!fonts || plain == null) return plain;
+    return ar ? GoogleFonts.ibmPlexSansArabic(textStyle: plain) : GoogleFonts.ibmPlexSans(textStyle: plain);
   }
 
   return TextTheme(
-    displayLarge: face(t.displayLarge),
-    displayMedium: face(t.displayMedium),
-    displaySmall: face(t.displaySmall),
-    headlineLarge: face(t.headlineLarge),
-    headlineMedium: face(t.headlineMedium),
-    headlineSmall: face(t.headlineSmall),
-    titleLarge: face(t.titleLarge),
-    titleMedium: face(t.titleMedium),
-    titleSmall: face(t.titleSmall),
-    bodyLarge: face(t.bodyLarge),
-    bodyMedium: face(t.bodyMedium),
-    bodySmall: face(t.bodySmall),
-    labelLarge: face(t.labelLarge),
-    labelMedium: face(t.labelMedium),
-    labelSmall: face(t.labelSmall),
+    displayLarge: head(t.displayLarge),
+    displayMedium: head(t.displayMedium),
+    displaySmall: head(t.displaySmall),
+    headlineLarge: head(t.headlineLarge),
+    headlineMedium: head(t.headlineMedium),
+    headlineSmall: head(t.headlineSmall),
+    titleLarge: head(t.titleLarge),
+    titleMedium: head(t.titleMedium),
+    titleSmall: head(t.titleSmall),
+    bodyLarge: body(t.bodyLarge),
+    bodyMedium: body(t.bodyMedium),
+    bodySmall: body(t.bodySmall),
+    labelLarge: body(t.labelLarge),
+    labelMedium: body(t.labelMedium),
+    labelSmall: body(t.labelSmall),
   );
 }
 
-/// Material 3 theme built from the web tokens. Inter, like the website; Arabic uses IBM Plex Sans Arabic (Inter has
-/// no Arabic letters). [fonts] is off in tests (no network).
+/// Material 3 theme built from [AppColors]. [fonts] is off in tests (no network).
 /// [referring]: the referring mode's indigo accent instead of teal.
 ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = true, bool referring = false}) {
   final dark = brightness == Brightness.dark;
@@ -280,28 +338,32 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
 
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: brightness);
   final plain = base.textTheme.apply(bodyColor: c.text, displayColor: c.text);
-  // the website uses Inter's normal spacing; Material's defaults space body and label text out
-  final inter = fonts ? GoogleFonts.interTextTheme(plain) : plain;
-  TextStyle? tight(TextStyle? s) => s?.copyWith(letterSpacing: 0);
-  final sized = inter.copyWith(
-    headlineSmall: inter.headlineSmall?.copyWith(fontSize: 27, fontWeight: FontWeight.w700, letterSpacing: -.7, height: 1.25),
-    titleLarge: inter.titleLarge?.copyWith(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -.4, height: 1.25),
-    titleMedium: tight(inter.titleMedium)?.copyWith(fontSize: 17, fontWeight: FontWeight.w600, height: 1.3),
-    titleSmall: tight(inter.titleSmall)?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
-    bodyLarge: tight(inter.bodyLarge)?.copyWith(fontSize: 15.5, height: 1.55),
-    bodyMedium: tight(inter.bodyMedium)?.copyWith(fontSize: 14.5, height: 1.55),
-    bodySmall: tight(inter.bodySmall)?.copyWith(fontSize: 13, height: 1.45, color: c.muted),
-    labelLarge: tight(inter.labelLarge)?.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600),
-    labelMedium: tight(inter.labelMedium)?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
+  TextStyle? size(TextStyle? s, double px, FontWeight w, {double height = 1.45, double spacing = 0, Color? color}) =>
+      s?.copyWith(fontSize: px, fontWeight: w, height: height, letterSpacing: px * spacing, color: color);
+  final text = _faces(
+    plain.copyWith(
+      headlineMedium: size(plain.headlineMedium, 31, FontWeight.w600, height: 1.2, spacing: -.025), // a tab's name
+      headlineSmall: size(plain.headlineSmall, 27, FontWeight.w600, height: 1.28, spacing: -.025), // a page's name
+      titleLarge: size(plain.titleLarge, 20, FontWeight.w600, height: 1.35, spacing: -.02),
+      titleMedium: size(plain.titleMedium, 16.5, FontWeight.w500, height: 1.35, spacing: -.015), // names in lists
+      titleSmall: size(plain.titleSmall, 15, FontWeight.w500, height: 1.4, spacing: -.01),
+      bodyLarge: size(plain.bodyLarge, 16, FontWeight.w400, height: 1.5),
+      bodyMedium: size(plain.bodyMedium, 15, FontWeight.w400, height: 1.5),
+      bodySmall: size(plain.bodySmall, 14, FontWeight.w400, color: c.muted),
+      labelLarge: size(plain.labelLarge, 15.5, FontWeight.w600, height: 1.35), // buttons, links, values
+      labelMedium: size(plain.labelMedium, 13, FontWeight.w600, height: 1.35),
+      labelSmall: size(plain.labelSmall, 12, FontWeight.w500, height: 1.35),
+    ),
+    lang,
+    fonts,
   );
-  final text = lang == Lang.ar ? _arabicText(sized, fonts) : sized;
 
   OutlineInputBorder field(Color color, [double width = 1]) => OutlineInputBorder(
     borderRadius: AppRadius.sm,
     borderSide: BorderSide(color: color, width: width),
   );
-  const buttonSize = Size(64, 48); // 48dp touch target; the look matches the web's 40px buttons
-  const buttonPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 12);
+  const buttonSize = Size(64, 54);
+  const buttonPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 14);
 
   return base.copyWith(
     textTheme: text,
@@ -311,35 +373,36 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
     dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
     extensions: [c],
     appBarTheme: AppBarTheme(
-      // web header: translucent surface with a hairline under it
-      backgroundColor: c.surface,
+      // part of the page: no bar, no line
+      backgroundColor: c.bg,
       foregroundColor: c.text,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: text.titleMedium?.copyWith(fontSize: 19, fontWeight: FontWeight.w700, color: c.text),
-      iconTheme: IconThemeData(color: c.muted),
-      actionsIconTheme: IconThemeData(color: c.muted),
-      shape: Border(bottom: BorderSide(color: c.line)),
+      titleTextStyle: text.titleLarge?.copyWith(fontSize: 18, color: c.text),
+      iconTheme: IconThemeData(color: c.text),
+      actionsIconTheme: IconThemeData(color: c.text),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: c.surface,
+      // a soft block, never an outlined box
+      color: c.surface2,
       surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.black.withValues(alpha: dark ? .35 : .05),
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.md,
-        side: BorderSide(color: c.line),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.md),
     ),
-    listTileTheme: ListTileThemeData(iconColor: c.muted, textColor: c.text),
+    listTileTheme: ListTileThemeData(
+      iconColor: c.brand,
+      textColor: c.text,
+      titleTextStyle: text.titleSmall?.copyWith(color: c.text),
+      subtitleTextStyle: text.bodySmall,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: c.surface,
       isDense: false,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       hintStyle: TextStyle(color: c.faint),
       labelStyle: TextStyle(color: c.muted),
       floatingLabelStyle: TextStyle(color: c.brand, fontWeight: FontWeight.w600),
@@ -363,7 +426,7 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
       ),
     ),
-    // web `button.secondary`: surface, text colour, strong line
+    // for a choice that needs an edge (Google); the usual second button is a plain text button
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         backgroundColor: c.surface,
@@ -375,7 +438,6 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
       ),
     ),
-    // web `button.link` / `button.ghost`
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: c.brand,
@@ -386,28 +448,31 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
     ),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
-        foregroundColor: c.muted,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+        foregroundColor: c.text,
+        minimumSize: const Size(48, 48),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
       ),
     ),
-    // web inputs: surface, strong line, radius-sm (not Material's pill search bar)
+    // a soft field, no line until it is used
     searchBarTheme: SearchBarThemeData(
       elevation: const WidgetStatePropertyAll(0),
-      backgroundColor: WidgetStatePropertyAll(c.surface),
+      backgroundColor: WidgetStatePropertyAll(c.surface2),
       surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-      side: WidgetStateProperty.resolveWith((s) => BorderSide(color: s.contains(WidgetState.focused) ? c.brand : c.lineStrong)),
+      side: WidgetStateProperty.resolveWith(
+        (s) => BorderSide(color: s.contains(WidgetState.focused) ? c.brand : Colors.transparent, width: 1.5),
+      ),
       shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: AppRadius.sm)),
-      constraints: const BoxConstraints(minHeight: 48),
-      hintStyle: WidgetStatePropertyAll(TextStyle(color: c.faint, fontSize: 15)),
-      textStyle: WidgetStatePropertyAll(TextStyle(color: c.text, fontSize: 15)),
+      constraints: const BoxConstraints(minHeight: 54),
+      hintStyle: WidgetStatePropertyAll(text.bodyLarge?.copyWith(color: c.faint)),
+      textStyle: WidgetStatePropertyAll(text.bodyLarge?.copyWith(color: c.text)),
       padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: c.surface,
+      backgroundColor: c.surface2,
       selectedColor: c.brandSoft,
-      side: BorderSide(color: c.line),
-      labelStyle: text.labelLarge?.copyWith(fontSize: 13.5, color: c.text),
-      secondaryLabelStyle: text.labelLarge?.copyWith(fontSize: 13.5, color: c.brandSoftInk),
+      side: BorderSide.none,
+      labelStyle: text.labelMedium?.copyWith(fontSize: 14, color: c.text),
+      secondaryLabelStyle: text.labelMedium?.copyWith(fontSize: 14, color: c.brandSoftInk),
       checkmarkColor: c.brandSoftInk,
       shape: const StadiumBorder(),
     ),
@@ -426,11 +491,13 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
-        backgroundColor: c.surface,
-        foregroundColor: c.text,
-        selectedBackgroundColor: c.brandSoft,
-        selectedForegroundColor: c.brandSoftInk,
-        side: BorderSide(color: c.lineStrong),
+        backgroundColor: c.surface2,
+        foregroundColor: c.muted,
+        selectedBackgroundColor: c.brand,
+        selectedForegroundColor: c.brandInk,
+        side: BorderSide.none,
+        textStyle: text.labelLarge,
+        minimumSize: const Size(48, 50),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
       ),
     ),
@@ -439,22 +506,18 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
       linearTrackColor: c.surface3,
       circularTrackColor: Colors.transparent,
     ),
-    // web dialogs / sheets: surface, line, radius-lg, dimmed backdrop
     bottomSheetTheme: BottomSheetThemeData(
       showDragHandle: true,
-      backgroundColor: c.surface,
+      backgroundColor: c.sheet,
       surfaceTintColor: Colors.transparent,
       dragHandleColor: c.lineStrong,
       modalBarrierColor: dark ? Colors.black.withValues(alpha: .6) : const Color(0x80101828),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: c.surface,
+      backgroundColor: c.sheet,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lg,
-        side: BorderSide(color: c.line),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
     ),
     // web toasts: inverted (text colour background), errors in --bad
     snackBarTheme: SnackBarThemeData(
@@ -464,20 +527,22 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
       actionTextColor: dark ? c.brand : c.brandSoft,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.sm),
     ),
-    // web nav links: muted text, active = brand-soft pill with brand-soft-ink
+    // outline icons; the open tab is a filled icon and a bold word in the accent colour
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: c.surface,
+      backgroundColor: c.bg,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       height: 72,
-      indicatorColor: c.brand,
-      indicatorShape: const StadiumBorder(),
+      indicatorColor: Colors.transparent,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.brandInk : c.muted, size: 23),
+        (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.brand : c.muted, size: 26),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => text.labelMedium?.copyWith(color: s.contains(WidgetState.selected) ? c.brandSoftInk : c.muted, fontWeight: FontWeight.w600),
+        (s) => (s.contains(WidgetState.selected) ? text.labelMedium : text.labelSmall)?.copyWith(
+          fontSize: 13,
+          color: s.contains(WidgetState.selected) ? c.brand : c.muted,
+        ),
       ),
     ),
     tabBarTheme: TabBarThemeData(
@@ -487,10 +552,10 @@ ThemeData buildTheme(Brightness brightness, {Lang lang = Lang.en, bool fonts = t
       dividerColor: c.line,
       labelStyle: text.labelLarge,
     ),
-    badgeTheme: BadgeThemeData(backgroundColor: c.bad, textColor: dark ? c.bg : Colors.white),
+    badgeTheme: BadgeThemeData(backgroundColor: c.dot, textColor: dark ? c.bg : Colors.white, smallSize: 9),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: c.text, borderRadius: AppRadius.sm),
-      textStyle: TextStyle(color: c.bg),
+      decoration: BoxDecoration(color: c.text, borderRadius: const BorderRadius.all(Radius.circular(10))),
+      textStyle: text.labelMedium?.copyWith(color: c.bg),
     ),
   );
 }

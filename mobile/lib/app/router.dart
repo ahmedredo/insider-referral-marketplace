@@ -162,7 +162,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: Paths.referrerVerification, builder: (_, _) => const VerificationScreen()),
-      GoRoute(path: Paths.referrerProfile, builder: (_, _) => const ReferrerProfileScreen()),
+      GoRoute(path: Paths.referrerProfile, builder: (_, _) => const PayoutScreen()),
       GoRoute(path: Paths.referrerPost, builder: (_, _) => const PostOpportunityScreen()),
       GoRoute(path: Paths.referrerCommissions, builder: (_, _) => const CommissionsScreen()),
     ],

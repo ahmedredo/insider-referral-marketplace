@@ -66,13 +66,11 @@ class _ProofsCardState extends ConsumerState<ProofsCard> {
     final theme = Theme.of(context);
     final proofs = ref.watch(proofsProvider(widget.requestId));
     final list = proofs.valueOrNull ?? const <Proof>[];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
-        child: Column(
+    return Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(header: true, child: Text(t.t('proof.title'), style: theme.textTheme.titleMedium)),
+            Semantics(header: true, child: Text(t.t('proof.title'), style: theme.textTheme.titleLarge)),
             if (proofs.hasError)
               ErrorView(error: proofs.error!, onRetry: () => ref.invalidate(proofsProvider(widget.requestId)))
             else if (proofs.isLoading && list.isEmpty)
@@ -102,6 +100,7 @@ class _ProofsCardState extends ConsumerState<ProofsCard> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
+                  style: startAligned,
                   onPressed: _busy ? null : _add,
                   icon: _busy
                       ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -110,8 +109,6 @@ class _ProofsCardState extends ConsumerState<ProofsCard> {
                 ),
               ),
           ],
-        ),
-      ),
     );
   }
 }
@@ -253,7 +250,7 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
               onPressed: _text.text.trim().isEmpty ? null : _send,
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(t.t('common.cancel'))),
+            TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(t.t('common.cancel'))),
           ],
         ),
       ),

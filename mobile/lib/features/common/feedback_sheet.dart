@@ -154,7 +154,7 @@ class _FeedbackSheetState extends ConsumerState<_FeedbackSheet> {
             const SizedBox(height: 16),
             BusyButton(label: t.t('m.feedback.send'), busy: _busy, onPressed: _text.text.trim().isEmpty ? null : _send),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(t.t('common.cancel'))),
+            TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(t.t('common.cancel'))),
           ],
         ),
       ),

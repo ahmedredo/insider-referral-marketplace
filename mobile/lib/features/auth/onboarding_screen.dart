@@ -1,134 +1,68 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/paths.dart';
-import '../../core/preferences.dart';
 import '../../app/shells.dart' show WideFrame;
-import '../common/brand.dart';
-import '../common/widgets.dart';
+import '../../core/preferences.dart';
+import '../../core/theme/app_theme.dart';
 import 'welcome_art.dart';
 
-/// Three slides, first launch only. Ends on "Sign up" / "Log in".
-class OnboardingScreen extends ConsumerStatefulWidget {
+/// The first page, first launch only: what ProLink does in one sentence, then "Sign up" / "Log in".
+class OnboardingScreen extends ConsumerWidget {
   const OnboardingScreen({super.key});
 
   @override
-  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
-}
-
-class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final _pages = PageController();
-  int _page = 0;
-
-  static const _count = 3;
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
-
-  void _finish(String to) {
-    ref.read(onboardingSeenProvider.notifier).markSeen();
-    context.go(to);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
-    final slides = [
-      (Icons.handshake_outlined, t.t('app.slogan'), t.t('app.sloganSub')),
-      (Icons.work_outline_rounded, t.t('m.onb.s2.title'), t.t('landing.forCandidatesText')),
-      (Icons.badge_outlined, t.t('m.onb.s3.title'), t.t('landing.forReferrersText')),
-    ];
-    final last = _page == _count - 1;
+    void finish(String to) {
+      ref.read(onboardingSeenProvider.notifier).markSeen();
+      context.go(to);
+    }
 
-    return StickyActionScaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const BrandLogo(),
-        actions: [if (!last) TextButton(onPressed: () => _finish(Paths.login), child: Text(t.t('m.onb.skip')))],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: PageView.builder(
-              controller: _pages,
-              itemCount: _count,
-              onPageChanged: (i) => setState(() => _page = i),
-              itemBuilder: (_, i) {
-                final (icon, title, text) = slides[i];
-                final artHeight = (MediaQuery.sizeOf(context).height * .32).clamp(110.0, 300.0);
-                return WelcomeBody(
-                  children: [
-                    if (i == 0 && !WideFrame.isWide(context))
-                      WelcomeArt(height: artHeight)
-                    else
-                      RoleArt(
-                        icon: icon,
-                        detail: [Icons.arrow_upward_rounded, Icons.search_rounded, Icons.verified_outlined][i],
-                        height: artHeight,
-                      ),
-                    const SizedBox(height: 28),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      text,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          Semantics(
-            label: '${_page + 1} / $_count',
-            child: ExcludeSemantics(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+    // a laptop shows the picture next to this page (WideFrame)
+    final picture = !WideFrame.isWide(context);
+    final page = Scaffold(
+      body: LayoutBuilder(
+        builder: (context, size) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: size.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < _count; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsetsDirectional.symmetric(horizontal: 4, vertical: 16),
-                      width: i == _page ? 24 : 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: i == _page ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(4),
+                  // the picture takes the room the words leave
+                  Expanded(child: picture ? const WelcomeBlock(minHeight: 200) : const SizedBox.shrink()),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 32, pagePadding, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Semantics(header: true, child: Text(t.t('m.welcome.title'), style: theme.textTheme.headlineSmall)),
+                          const SizedBox(height: 10),
+                          Text(t.t('m.welcome.sub'), style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.muted)),
+                          const SizedBox(height: 40),
+                          FilledButton(onPressed: () => finish(Paths.register), child: Text(t.t('nav.register'))),
+                          const SizedBox(height: 6),
+                          TextButton(onPressed: () => finish(Paths.login), child: Text(t.t('nav.login'))),
+                        ],
                       ),
                     ),
+                  ),
+                  // no picture above: the words sit in the middle
+                  if (!picture) const Spacer(),
                 ],
               ),
             ),
           ),
-        ],
+        ),
       ),
-      bottom: last
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                FilledButton(onPressed: () => _finish(Paths.register), child: Text(t.t('nav.register'))),
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: () => _finish(Paths.login), child: Text(t.t('nav.login'))),
-              ],
-            )
-          : FilledButton.icon(
-              icon: const Icon(Icons.arrow_forward_rounded),
-              iconAlignment: IconAlignment.end,
-              onPressed: () => _pages.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
-              label: Text(t.t('common.next')),
-            ),
     );
+    // the clock and battery sit on the light picture, also in the dark theme
+    return picture ? AnnotatedRegion(value: SystemUiOverlayStyle.dark, child: page) : page;
   }
 }

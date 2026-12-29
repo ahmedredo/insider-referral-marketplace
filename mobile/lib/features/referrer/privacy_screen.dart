@@ -9,8 +9,10 @@ import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/privacy.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/brand.dart';
 import '../common/forms.dart';
 import '../common/sheets.dart';
+import '../common/simple.dart';
 import '../common/widgets.dart';
 import 'referrer_providers.dart';
 
@@ -21,9 +23,8 @@ class PrivacyScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
     final async = ref.watch(referrerProfileProvider);
-    final appBar = AppBar(title: Text(t.t('ref.displayMode')));
+    final appBar = AppBar();
     return async.when(
       skipLoadingOnRefresh: true,
       loading: () => Scaffold(appBar: appBar, body: const SkeletonList(count: 2, cardHeight: 120)),
@@ -141,21 +142,17 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
     return StickyActionScaffold(
       appBar: widget.appBar,
       body: ListView(
-        padding: const EdgeInsetsDirectional.all(16),
+        padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
         children: [
-          Text(t.t('m.privacy.seenAs'), style: theme.textTheme.labelLarge?.copyWith(color: c.muted)),
-          const SizedBox(height: 8),
+          PageHead(t.t('ref.displayMode'), padding: EdgeInsets.zero),
+          const SizedBox(height: 24),
           SeenAsCard(asSeen),
           if (banner != null) ...[const SizedBox(height: 12), NoticeBanner(banner)],
           const SizedBox(height: 24),
-          SegmentedButton<DisplayMode>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(value: DisplayMode.public, icon: const Icon(Icons.visibility_outlined), label: Text(t.t('m.privacy.public'))),
-              ButtonSegment(value: DisplayMode.anonymous, icon: const Icon(Icons.visibility_off_outlined), label: Text(t.t('m.privacy.anonymous'))),
-            ],
-            selected: {_mode},
-            onSelectionChanged: (s) => setState(() => _mode = s.first),
+          Segments<DisplayMode>(
+            options: [(DisplayMode.public, t.t('m.privacy.public')), (DisplayMode.anonymous, t.t('m.privacy.anonymous'))],
+            selected: _mode,
+            onChanged: (m) => setState(() => _mode = m),
           ),
           const SizedBox(height: 8),
           Row(
@@ -163,7 +160,7 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
               Expanded(
                 child: Text(
                   t.t(anonymous ? 'm.privacy.anonymousText' : 'm.privacy.publicText'),
-                  style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+                  style: theme.textTheme.bodyLarge?.copyWith(color: c.muted),
                 ),
               ),
               InfoTip(t.t('ref.anonNote'), title: t.t('ref.displayMode')),
@@ -180,15 +177,18 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
           // anonymous with the job title showing: company + title can be enough to guess who it is
           if (anonymous && _showRoleTitle)
             Container(
-              margin: const EdgeInsetsDirectional.only(top: 4),
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
+              margin: const EdgeInsetsDirectional.only(top: 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 20, 8),
               decoration: BoxDecoration(color: c.brandSoft, borderRadius: AppRadius.md),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lightbulb_outline_rounded, size: 20, color: c.brand),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(t.t('m.privacy.hideTitleTip'), style: theme.textTheme.bodySmall)),
-                  TextButton(onPressed: () => setState(() => _showRoleTitle = false), child: Text(t.t('m.privacy.hideTitle'))),
+                  Text(t.t('m.privacy.hideTitleTip'), style: theme.textTheme.bodyMedium),
+                  TextButton(
+                    style: startAligned,
+                    onPressed: () => setState(() => _showRoleTitle = false),
+                    child: Text(t.t('m.privacy.hideTitle')),
+                  ),
                 ],
               ),
             ),
@@ -207,7 +207,7 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 24),
                       TextField(
                         controller: _nickname,
                         maxLength: 40,
@@ -215,6 +215,7 @@ class _PrivacyFormState extends ConsumerState<_PrivacyForm> {
                           labelText: t.t('ref.nickname'),
                           hintText: t.t('ref.nicknamePlaceholder'),
                           helperText: t.t('ref.nicknameHint'),
+                          helperMaxLines: 3,
                           errorText: fieldError(_error, 'nickname', t),
                         ),
                       ),
@@ -267,16 +268,8 @@ class SeenAsCard extends ConsumerWidget {
     final label = referrerLabel(r, t);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      padding: const EdgeInsetsDirectional.all(16),
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.lg,
-        border: Border.all(color: c.brand.withValues(alpha: .35)),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [c.brandSoft, c.surface],
-        ),
-      ),
+      padding: const EdgeInsetsDirectional.all(20),
+      decoration: BoxDecoration(color: c.brandSoft, borderRadius: AppRadius.lg),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         child: Row(
@@ -284,10 +277,10 @@ class SeenAsCard extends ConsumerWidget {
           children: [
             FileAvatar(
               fileId: referrerPhotoId(r),
-              size: 52,
+              background: c.bg,
               fallback: r.anonymous
                   ? const Icon(Icons.person_outline)
-                  : Text(label.isEmpty ? '?' : label.characters.first, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  : Initial(label),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -296,12 +289,12 @@ class SeenAsCard extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      Flexible(child: Text(label, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+                      Flexible(child: Text(label, style: theme.textTheme.titleMedium)),
                       if (r.verifiedProfile) ...[const SizedBox(width: 6), Icon(Icons.verified_rounded, size: 18, color: c.good)],
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(t.dots([r.roleTitle, r.companyName]), style: theme.textTheme.bodySmall),
+                  Text(t.list([?r.roleTitle, ?r.companyName]), style: theme.textTheme.bodyMedium?.copyWith(color: c.muted)),
                 ],
               ),
             ),

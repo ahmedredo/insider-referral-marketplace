@@ -277,29 +277,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       backgroundColor: c.bg,
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
-        titleSpacing: widget.embedded ? 16 : 0,
+        titleSpacing: widget.embedded ? pagePadding : 0,
         title: Row(
           children: [
-            FileAvatar(
-              fileId: otherPhoto,
-              size: 36,
-              label: otherName,
-              fallback: Text(otherName.isEmpty ? '?' : otherName.characters.first, style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(width: 10),
+            FileAvatar(fileId: otherPhoto, size: 40, label: otherName, fallback: Initial(otherName, size: 15)),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(otherName.isEmpty ? t.t('chat.title') : otherName, style: theme.textTheme.titleMedium, overflow: TextOverflow.ellipsis),
-                  if (req != null)
-                    Text(
-                      _typing != null
-                          ? t.t('m.chat.typingShort')
-                          : t.dots([req.opportunity.title, req.opportunity.companyName]),
-                      style: theme.textTheme.bodySmall?.copyWith(color: _typing != null ? c.brand : c.muted),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  if (_typing != null) Text(t.t('m.chat.typingShort'), style: theme.textTheme.bodySmall?.copyWith(color: c.brand)),
                 ],
               ),
             ),
@@ -316,7 +304,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   ? _EmptyChat(asReferrer: asReferrer, canWrite: canWrite, live: live, name: otherName)
                   : ListView.builder(
                       reverse: true, // newest at the bottom, and the list starts there
-                      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 8, pagePadding, 8),
                       itemCount: list.length + 1,
                       itemBuilder: (_, i) {
                         if (i == list.length) return const _MaskNote(); // top of the conversation
@@ -370,9 +358,8 @@ class _MaskNote extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: 4, bottom: 8),
       child: Center(
-        child: Container(
+        child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 12, 6),
-          decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(99)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -407,11 +394,7 @@ class _DaySeparator extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
       child: Center(
-        child: Container(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(99), border: Border.all(color: c.line)),
-          child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.muted, fontWeight: FontWeight.w600)),
-        ),
+        child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c.muted)),
       ),
     );
   }
@@ -446,7 +429,7 @@ class _EmptyChat extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 16),
-        Text(title, textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
         const SizedBox(height: 6),
         Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: c.muted, height: 1.45)),
         const SizedBox(height: 20),
@@ -475,11 +458,11 @@ class _Bubble extends ConsumerWidget {
         ? colors.brand
         : platform
         ? colors.bubblePlatform
-        : colors.surface;
+        : colors.surface2;
     final fg = m.mine && !m.deleted ? colors.brandInk : colors.text;
     final metaColor = m.mine && !m.deleted ? colors.brandInk.withValues(alpha: .88) : colors.muted;
     final meta = theme.textTheme.labelSmall?.copyWith(color: metaColor, fontSize: 11);
-    const r = Radius.circular(18), tail = Radius.circular(6);
+    const r = Radius.circular(20), tail = Radius.circular(8);
     final radius = platform
         ? AppRadius.md
         // the side facing the sender is rounded only at the top of a run, so a run reads as one block
@@ -502,8 +485,6 @@ class _Bubble extends ConsumerWidget {
           padding: EdgeInsetsDirectional.only(top: firstOfRun ? 10 : 2, bottom: lastOfRun ? 2 : 0),
           child: Material(
             color: bg,
-            elevation: m.mine || m.deleted || platform ? 0 : .5,
-            shadowColor: Colors.black26,
             shape: RoundedRectangleBorder(
               borderRadius: radius,
               side: m.deleted || platform ? BorderSide(color: colors.line) : BorderSide.none,
@@ -512,7 +493,7 @@ class _Bubble extends ConsumerWidget {
               borderRadius: radius,
               onLongPress: onLongPress,
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 8),
+                padding: const EdgeInsetsDirectional.fromSTEB(18, 12, 18, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -521,7 +502,7 @@ class _Bubble extends ConsumerWidget {
                         padding: const EdgeInsetsDirectional.only(bottom: 2),
                         child: Text(
                           chatSenderLabel(m, t),
-                          style: theme.textTheme.labelSmall?.copyWith(color: colors.warn, fontWeight: FontWeight.w700),
+                          style: theme.textTheme.labelSmall?.copyWith(color: colors.warn),
                         ),
                       ),
                     if (m.deleted)
@@ -615,12 +596,12 @@ class _TypingBubbleState extends State<_TypingBubble> with SingleTickerProviderS
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 0, pagePadding, 6),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: Container(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(color: colors.surface2, borderRadius: BorderRadius.circular(20)),
           child: AnimatedBuilder(
             animation: _c,
             builder: (_, _) => Row(
@@ -658,7 +639,7 @@ class _LockedBar extends StatelessWidget {
     final c = context.colors;
     return Container(
       width: double.infinity,
-      margin: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 12),
+      margin: const EdgeInsetsDirectional.fromSTEB(pagePadding, 4, pagePadding, 16),
       padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 12),
       decoration: BoxDecoration(color: c.surface2, borderRadius: AppRadius.lg),
       child: Row(
@@ -685,65 +666,51 @@ class _Composer extends ConsumerWidget {
     final t = ref.watch(i18nProvider);
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 10, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: c.line)),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  IconButton(
-                    tooltip: t.t('chat.attach'),
-                    onPressed: busy ? null : onAttach,
-                    icon: Icon(Icons.attach_file_rounded, color: c.muted),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: controller,
-                      minLines: 1,
-                      maxLines: 5,
-                      maxLength: 4000,
-                      buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: onChanged,
-                      decoration: InputDecoration(
-                        hintText: t.t('m.chat.placeholder'),
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: const EdgeInsetsDirectional.fromSTEB(0, 12, 12, 12),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
+      padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 6, pagePadding, 14),
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(29)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            IconButton(
+              tooltip: t.t('chat.attach'),
+              onPressed: busy ? null : onAttach,
+              icon: Icon(Icons.attach_file_rounded, color: c.muted),
+            ),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                minLines: 1,
+                maxLines: 5,
+                maxLength: 4000,
+                buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: onChanged,
+                decoration: InputDecoration(
+                  hintText: t.t('m.chat.placeholder'),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsetsDirectional.fromSTEB(2, 12, 12, 12),
+                  isDense: true,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (_, v, _) {
-              final ready = !busy && v.text.trim().isNotEmpty;
-              return AnimatedScale(
-                scale: ready ? 1 : .9,
-                duration: const Duration(milliseconds: 150),
-                child: IconButton.filled(
-                  tooltip: t.t('chat.send'),
-                  style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: ready ? onSend : null,
-                  icon: busy
-                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.send_rounded),
-                ),
-              );
-            },
-          ),
-        ],
+            ValueListenableBuilder(
+              valueListenable: controller,
+              builder: (_, v, _) => IconButton.filled(
+                tooltip: t.t('chat.send'),
+                style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: !busy && v.text.trim().isNotEmpty ? onSend : null,
+                icon: busy
+                    ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.arrow_upward_rounded, size: 26),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -788,7 +755,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t.t('common.cancel'))),
         ],
       ),
     );
@@ -827,7 +794,7 @@ class _OtherSideChatState extends ConsumerState<OtherSideChat> {
     final c = context.colors;
     final mode = t.t('m.mode.${widget.belongsTo.name}');
     return Scaffold(
-      appBar: AppBar(title: Text(t.t('chat.title'))),
+      appBar: AppBar(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -845,7 +812,7 @@ class _OtherSideChatState extends ConsumerState<OtherSideChat> {
                 Text(
                   t.t('m.chat.otherSide.title', {'mode': mode}),
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                  style: theme.textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(

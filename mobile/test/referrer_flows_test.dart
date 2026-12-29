@@ -5,7 +5,8 @@ import 'package:insider_referral/app/router.dart';
 import 'package:insider_referral/core/api/models.dart';
 import 'package:insider_referral/core/files.dart';
 import 'package:insider_referral/features/referrer/privacy_screen.dart';
-import 'package:insider_referral/features/requests/request_list_screen.dart';
+import 'package:insider_referral/features/common/link_chain.dart';
+import 'package:insider_referral/features/referrer/incoming_requests_screen.dart';
 
 import 'support/app_harness.dart';
 import 'support/fakes.dart';
@@ -265,10 +266,19 @@ Future<void> pickBackend(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens "More about the job" on the post page.
+Future<void> openMore(WidgetTester tester) async {
+  final more = find.text(en.t('m.post.more'));
+  await tester.scrollUntilVisible(more, 200, scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+  await tester.tap(more);
+  await tester.pumpAndSettle();
+}
+
 String top(dynamic c) => c.read(routerProvider).routerDelegate.currentConfiguration.last.matchedLocation as String;
 
 void main() {
-  testWidgets('incoming: filter chips query the server; opening a new request marks it under review', (tester) async {
+  testWidgets('incoming: the filter queries the server; opening a new request marks it under review', (tester) async {
     final b = Backend();
     final c = await pumpApp(
       tester,
@@ -278,19 +288,27 @@ void main() {
     expect(top(c), '/requests', reason: 'a referrer with a confirmed company starts on the requests to review');
     expect(b.listQueries.last, ['REQUESTED', 'UNDER_REVIEW', 'ACCEPTED', 'REFERRED', 'INTERVIEW_SCHEDULED', 'PAID']);
 
-    await tester.tap(find.text(en.t('m.incoming.toReview')));
+    await tester.tap(find.byTooltip(en.t('m.req.show')));
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet(find.text(en.t('m.incoming.toReview'))));
     await tester.pumpAndSettle();
     expect(b.listQueries.last, ['REQUESTED', 'UNDER_REVIEW']);
 
-    await tester.tap(find.widgetWithText(RequestCard, 'Backend 1'));
+    // the first one to review shows their note and "Open CV"
+    expect(find.descendant(of: find.byType(NextApplicant), matching: find.text(en.t('m.j.btn.openCv'))), findsOneWidget);
+    await tester.tap(find.widgetWithText(NextApplicant, 'Backend 1'));
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /requests/1/open'));
-    expect(find.text(en.t('m.j.turn.me')), findsOneWidget, reason: 'the referrer: open the CV, accept or not');
+    expect(find.text(en.t('m.j.h.r.UNDER_REVIEW')), findsOneWidget, reason: 'the referrer: open the CV, accept or not');
     expect(find.text(en.t('m.j.now.r.UNDER_REVIEW')), findsOneWidget);
-    expect(find.text(en.t('m.j.s1')), findsOneWidget, reason: 'the journey, step by step');
     expect(find.text('Sara Candidate'), findsOneWidget);
-    expect(find.text(en.t('req.candidate')), findsOneWidget);
-    expect(find.text(en.t('req.openCvNamed', {'name': 'Backend'})), findsOneWidget, reason: 'the CV link sent with the request');
+    expect(find.text(en.t('m.j.btn.openCv')), findsOneWidget);
+    expect(find.byTooltip(en.t('req.openCvNamed', {'name': 'Backend'})), findsOneWidget, reason: 'the CV link sent with the request');
+    expect(find.text(en.t('m.j.s1')), findsNothing, reason: 'the steps wait behind a tap');
+    await tester.ensureVisible(find.text(en.t('m.j.see')));
+    await tester.tap(find.text(en.t('m.j.see')));
+    await tester.pumpAndSettle();
+    expect(find.text(en.t('m.j.s1')), findsOneWidget, reason: 'the journey, step by step');
   });
 
   testWidgets('reject: feedback required for "needs improvement", reason + feedback sent', (tester) async {
@@ -303,8 +321,8 @@ void main() {
     c.read(routerProvider).push('/requests/2');
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.widgetWithText(OutlinedButton, en.t('m.j.btn.notMatch')));
-    await tester.tap(find.widgetWithText(OutlinedButton, en.t('m.j.btn.notMatch')));
+    await tester.ensureVisible(find.widgetWithText(TextButton, en.t('m.j.btn.notMatch')));
+    await tester.tap(find.widgetWithText(TextButton, en.t('m.j.btn.notMatch')));
     await tester.pumpAndSettle();
     await tester.tap(inSheet(find.text(en.t('reason.CV_NEEDS_IMPROVEMENT'))));
     await tester.pump();
@@ -330,7 +348,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, en.t('req.accept')));
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /requests/2/accept'));
-    expect(find.text(en.t('m.j.now.r.ACCEPTED')), findsOneWidget);
+    expect(find.text(en.t('m.j.h.r.ACCEPTED')), findsOneWidget);
 
     await tester.ensureVisible(find.widgetWithText(FilledButton, en.t('m.j.btn.referred')));
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.j.btn.referred')));
@@ -353,7 +371,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(en.t('req.ask.referredTitle')), findsOneWidget);
     expect(find.text(en.t('req.ask.cannotRefer')), findsNothing, reason: 'only before the referral');
-    await tester.tap(find.widgetWithText(FilledButton, en.t('req.ask.referredYes')));
+    await tester.tap(find.widgetWithText(TextButton, en.t('req.ask.referredYes')));
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /requests/4/extend'));
     expect(find.text(en.t('req.ask.referredTitle')), findsNothing);
@@ -363,11 +381,11 @@ void main() {
     c.read(routerProvider).push('/requests/3');
     await tester.pumpAndSettle();
     expect(find.text(en.t('req.ask.acceptedTitle')), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, en.t('req.ask.cannotRefer')));
+    await tester.tap(find.widgetWithText(TextButton, en.t('req.ask.cannotRefer')));
     await tester.pumpAndSettle();
     expect(find.text(en.t('req.ask.cannotReferConfirm')), findsOneWidget);
     expect(b.calls, isNot(contains('POST /requests/3/cannot-refer')));
-    await tester.tap(find.widgetWithText(TextButton, en.t('req.ask.cannotRefer')));
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text(en.t('req.ask.cannotRefer'))));
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /requests/3/cannot-refer'));
     expect(find.text(en.t('req.ask.acceptedTitle')), findsNothing);
@@ -391,8 +409,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(en.t('m.j.now.c.REFERRED')), findsOneWidget);
-    expect(find.text('Anonymous · Backend Engineer'), findsOneWidget);
-    expect(find.text(en.t('req.openCv')), findsNothing, reason: 'candidates never see the candidate block');
+    expect(find.textContaining('Mona'), findsNothing, reason: 'the referrer stays anonymous');
+    expect(find.text(en.t('m.j.btn.openCv')), findsNothing, reason: 'candidates never see the candidate block');
 
     await tester.ensureVisible(find.widgetWithText(FilledButton, en.t('m.j.btn.gotInterview')));
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.j.btn.gotInterview')));
@@ -417,15 +435,16 @@ void main() {
     c.read(routerProvider).push('/requests/4');
     await tester.pumpAndSettle();
 
-    expect(find.text(en.t('pay.status.DUE')), findsNothing, reason: 'nothing is due before the job seeker confirms');
-    expect(find.widgetWithText(OutlinedButton, en.t('req.disputeInterview')), findsOneWidget);
+    final pay = en.t('m.pay.title', {'name': en.t('m.j.yourReferrer'), 'amount': en.money(300)});
+    expect(find.text(pay), findsNothing, reason: 'nothing is due before the job seeker confirms');
+    expect(find.widgetWithText(TextButton, en.t('m.j.btn.noInterview')), findsOneWidget);
     await tester.ensureVisible(find.widgetWithText(FilledButton, en.t('m.j.btn.confirmInterview')));
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.j.btn.confirmInterview')));
     await tester.pumpAndSettle();
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('m.j.btn.yesGotIt'))));
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /requests/4/interview/confirm'));
-    expect(find.text(en.t('pay.status.DUE')), findsOneWidget, reason: 'the payment is the open step now');
+    expect(find.text(pay), findsOneWidget, reason: 'the payment is the open step now');
   });
 
   testWidgets('free referral: "Free", nothing to pay when confirming the interview, then done (no payment step)', (tester) async {
@@ -438,8 +457,10 @@ void main() {
     c.read(routerProvider).push('/requests/4');
     await tester.pumpAndSettle();
 
-    expect(find.textContaining(en.t('common.free')), findsWidgets);
+    expect(find.text(en.t('req.freeReferral')), findsOneWidget);
     expect(find.textContaining("It's a free referral, so there's nothing to pay"), findsOneWidget);
+    await tester.tap(find.text(en.t('m.j.see')));
+    await tester.pumpAndSettle();
     expect(find.text(en.t('m.j.s5.free')), findsOneWidget, reason: 'the fee step says there is none');
     await tester.ensureVisible(find.widgetWithText(FilledButton, en.t('m.j.btn.confirmInterview')));
     await tester.tap(find.widgetWithText(FilledButton, en.t('m.j.btn.confirmInterview')));
@@ -451,7 +472,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.calls, contains('POST /requests/4/interview/confirm'));
     expect(b.calls.where((x) => x.contains('/payment')), isEmpty, reason: 'a free referral has no payment');
-    expect(find.text(en.t('pay.status.DUE')), findsNothing);
+    expect(find.text(en.t('m.pay.congrats')), findsNothing);
+    expect(find.text(en.t('m.j.done.c')), findsOneWidget);
   });
 
   testWidgets('job seeker says the interview did not happen: optional details, sent to our team', (tester) async {
@@ -463,8 +485,8 @@ void main() {
     c.read(routerProvider).push('/requests/4');
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.widgetWithText(OutlinedButton, en.t('req.disputeInterview')));
-    await tester.tap(find.widgetWithText(OutlinedButton, en.t('req.disputeInterview')));
+    await tester.ensureVisible(find.widgetWithText(TextButton, en.t('m.j.btn.noInterview')));
+    await tester.tap(find.widgetWithText(TextButton, en.t('m.j.btn.noInterview')));
     await tester.pumpAndSettle();
     await tester.enterText(inSheet(find.byType(TextField)), 'HR never called');
     await tester.tap(inSheet(find.widgetWithText(FilledButton, en.t('common.submit'))));
@@ -495,10 +517,10 @@ void main() {
     c.read(routerProvider).push('/requests/4');
     await tester.pumpAndSettle();
 
-    expect(find.text(en.t('pay.payReferrer')), findsOneWidget);
+    expect(find.text(en.t('m.pay.title', {'name': en.t('m.j.yourReferrer'), 'amount': en.money(300)})), findsOneWidget);
     expect(find.text('01011112222'), findsOneWidget);
     expect(find.textContaining('MONA R****'), findsOneWidget);
-    expect(find.text(en.t('pay.checkName')), findsOneWidget);
+    expect(find.text(en.t('m.pay.check')), findsOneWidget);
     expect(find.text(en.t('pay.confirmReceived')), findsNothing, reason: 'that is the referrer\'s button');
 
     await tester.ensureVisible(find.text(en.t('pay.uploadScreenshot')));
@@ -506,7 +528,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.uploads.single.files.single.value.contentType.toString(), 'image/jpeg');
     expect(b.bodies['POST /requests/4/payment/mark-paid'], {'fileId': 70});
-    expect(find.text(en.t('pay.waitingConfirm')), findsOneWidget);
+    expect(find.textContaining('to confirm the money arrived'), findsOneWidget);
     expect(find.text('01011112222'), findsNothing, reason: 'nothing more to pay');
   });
 
@@ -519,9 +541,10 @@ void main() {
     c.read(routerProvider).push('/requests/4');
     await tester.pumpAndSettle();
 
-    expect(find.text(en.t('m.j.turn.me')), findsOneWidget);
+    expect(find.text(en.t('m.pay.title', {'name': en.t('m.j.yourReferrer'), 'amount': en.money(300)})), findsOneWidget);
+    await tester.tap(find.text(en.t('m.j.see')));
+    await tester.pumpAndSettle();
     expect(find.text(en.t('m.j.s5')), findsOneWidget);
-    expect(find.text(en.t('pay.status.DUE')), findsOneWidget);
     expect(find.text(en.t('m.j.btn.noInterview')), findsNothing);
     expect(find.text(en.t('m.j.btn.gotInterview')), findsNothing);
   });
@@ -558,7 +581,7 @@ void main() {
     expect(find.text(en.t('pay.commissionCreated')), findsOneWidget);
   });
 
-  testWidgets('my offers: capacity bar, CLEAR explains what closes first', (tester) async {
+  testWidgets('my posts: the chain shows how many got an interview, CLEAR explains what closes first', (tester) async {
     final b = Backend();
     final c = await pumpApp(
       tester,
@@ -569,8 +592,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(en.t('offers.accepted', {'n': '2', 'cap': '5'})), findsOneWidget);
-    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(.4, .001));
-    expect(find.text(en.t('offers.othersOne')), findsOneWidget, reason: 'a colleague also refers on the post');
+    final chain = tester.widget<LinkChain>(find.byType(LinkChain));
+    expect((chain.count, chain.done), (5, 2));
+
+    await tester.tap(find.byTooltip(en.t('m.posts.more')));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.textContaining(en.t('offers.othersOne'))), findsOneWidget, reason: 'a colleague also refers on the post');
 
     await tester.tap(find.text(en.t('offers.clear')));
     await tester.pumpAndSettle();
@@ -586,16 +613,14 @@ void main() {
     expect(find.text('${en.t('offers.cleared', {'n': '3'})}\n${en.t('offers.keptPost', {'n': '1'})}'), findsOneWidget);
   });
 
-  testWidgets('my offers: the conversations of a post open from the post, with unread; only referring chats load', (tester) async {
+  testWidgets('my posts: the conversations of a post open from the post, with unread; only referring chats load', (tester) async {
     final b = Backend();
     final c = await pumpApp(tester, adapter: b.adapter, store: signedInStore(role: 'REFERRER'));
     c.read(routerProvider).go('/referrer/offers');
     await tester.pumpAndSettle();
 
     expect(b.chatSides.toSet(), {'REFERRER'});
-    expect(find.text(en.t('m.jc.title')), findsOneWidget);
-    expect(find.text('${en.t('m.jc.countOne')} · ${en.t('inbox.unread', {'n': '1'})}'), findsOneWidget);
-    await tester.tap(find.text(en.t('m.jc.title')));
+    await tester.tap(find.byTooltip(en.list([en.t('m.jc.title'), en.t('inbox.unread', {'n': '1'})])));
     await tester.pumpAndSettle();
     expect(inSheet(find.text('Thanks for looking!')), findsOneWidget, reason: 'the last message from the candidate');
     await tester.tap(inSheet(find.text('Thanks for looking!')));
@@ -616,8 +641,11 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobTitle')), 'Senior Backend');
     await tester.enterText(find.widgetWithText(TextFormField, en.t('post.jobLink')), 'https://jobs.acme.com/1');
     await pickBackend(tester);
-    final where = find.text('${en.t('opp.location')} (${en.t('common.optional')})');
-    await tester.scrollUntilVisible(where, 200, scrollable: find.byType(Scrollable).first);
+    final where = find.text(en.t('opp.location'));
+    expect(where, findsNothing, reason: 'the optional details wait behind a tap');
+    await openMore(tester);
+    await tester.ensureVisible(where);
+    await tester.pumpAndSettle();
     await tester.tap(where);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Giza'));
@@ -658,7 +686,7 @@ void main() {
     expect(preview('Mona Referrer'), findsOneWidget);
     expect(find.widgetWithText(TextField, en.t('ref.nickname')), findsNothing, reason: 'nickname only when anonymous');
 
-    expect(preview('Backend Engineer · Acme'), findsOneWidget);
+    expect(preview('Backend Engineer, Acme'), findsOneWidget);
     await tester.tap(find.text(en.t('m.privacy.showTitle')));
     await tester.pumpAndSettle();
     expect(preview('Acme'), findsOneWidget, reason: 'job title hidden from job seekers');
@@ -737,7 +765,7 @@ void main() {
     c.read(routerProvider).push('/requests/4');
     await tester.pumpAndSettle();
 
-    expect(find.text(en.t('pay.payPlatform')), findsOneWidget);
+    expect(find.text(en.t('m.pay.title', {'name': 'ProLink', 'amount': en.money(300)})), findsOneWidget);
     expect(find.text(en.t('pay.detailsMissing')), findsOneWidget);
     expect(find.text('—'), findsNothing);
     expect(find.text(en.t('pay.openInstapay')), findsNothing);
@@ -758,7 +786,6 @@ void main() {
     expect(find.text(en.t('comm.overdueBlock')), findsOneWidget);
     expect(find.text(en.t('comm.overdue')), findsOneWidget);
     // where to send it: our InstaPay, the name InstaPay shows, and a button that opens InstaPay
-    expect(find.text(en.t('comm.payTo')), findsOneWidget);
     expect(find.text('01112223334'), findsOneWidget);
     expect(find.textContaining('PROLINK T***'), findsOneWidget);
     expect(find.text(en.t('pay.openInstapay')), findsOneWidget);
@@ -777,7 +804,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(en.t('m.commission.hold', {'amount': en.money(60)})), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, en.t('m.post.submit'))).onPressed, isNull);
+    expect(find.text(en.t('m.post.submit')), findsNothing, reason: 'only what to do first');
+    expect(find.widgetWithText(TextFormField, en.t('post.jobTitle')), findsNothing);
     await tester.tap(find.text(en.t('m.commission.payNow')));
     await tester.pumpAndSettle();
     expect(c.read(routerProvider).routerDelegate.currentConfiguration.last.matchedLocation, '/referrer/commissions');
@@ -809,6 +837,7 @@ void main() {
     await tester.tap(find.text(en.t('post.internal')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextFormField, linkLabel), findsNothing, reason: 'internal role: no link field');
+    await openMore(tester);
     await tester.ensureVisible(find.text(en.t('post.employmentType')));
     await tester.tap(find.text(en.t('post.employmentType')));
     await tester.pumpAndSettle();
@@ -857,6 +886,6 @@ void main() {
     expect(switchCalls, 0);
     expect(top(c), '/requests/1');
     expect(find.text('Sara Candidate'), findsOneWidget);
-    expect(find.text(en.t('req.candidate')), findsOneWidget);
+    expect(find.text(en.t('req.accept')), findsOneWidget);
   });
 }

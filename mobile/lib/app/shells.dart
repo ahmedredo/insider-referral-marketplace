@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -86,28 +87,23 @@ List<(int, IconData, IconData, String)> navTabs(WidgetRef ref, I18n t) {
   return [
     if (!referring) (0, Icons.work_outline, Icons.work, t.t('m.nav.jobs')),
     (AppShell.requestsTab, Icons.inbox_outlined, Icons.inbox, t.t('m.nav.requests')),
-    if (referring) (AppShell.posts, Icons.post_add_outlined, Icons.post_add, t.t('m.nav.myPosts')),
+    if (referring) (AppShell.posts, Icons.article_outlined, Icons.article, t.t('m.nav.myPosts')),
     (AppShell.alerts, Icons.notifications_outlined, Icons.notifications, t.t('m.nav.alerts')),
     (4, Icons.person_outline, Icons.person, t.t('nav.profile')),
   ];
 }
 
-/// A tab's icon, with the unread notifications (Alerts) or unread chat messages (Requests) on it.
+/// A tab's icon, with a small red dot when there are unread notifications (Alerts) or chat messages (Requests).
+/// The number is read out by screen readers; on screen the dot is enough.
 Widget navIcon(WidgetRef ref, I18n t, int branch, IconData data) {
   final me = ref.watch(meProvider);
   final unread = me == null ? 0 : ref.watch(unreadCountProvider).valueOrNull ?? 0;
   final chats = me == null ? 0 : ref.watch(chatUnreadProvider).valueOrNull ?? 0;
   return branch == AppShell.alerts && unread > 0
-      ? Badge(
-          label: Text(unread > 99 ? '99+' : '$unread'),
-          child: Icon(data, semanticLabel: t.t('m.notif.unreadCount', {'n': unread})),
-        )
+      ? Badge(child: Icon(data, semanticLabel: t.t('m.notif.unreadCount', {'n': unread})))
       // unread chat messages of this mode on Requests; each request card there shows its own count
       : branch == AppShell.requestsTab && chats > 0
-      ? Badge(
-          label: Text(chats > 99 ? '99+' : '$chats'),
-          child: Icon(data, semanticLabel: t.t('inbox.unread', {'n': chats})),
-        )
+      ? Badge(child: Icon(data, semanticLabel: t.t('inbox.unread', {'n': chats})))
       : Icon(data);
 }
 
@@ -160,9 +156,9 @@ class WideFrame extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!kIsWeb || MediaQuery.sizeOf(context).width < breakpoint) return child;
     final router = ref.watch(routerProvider);
-    return ListenableBuilder(
-      listenable: router.routerDelegate,
-      builder: (context, _) {
+    return _OnRoute(
+      router: router,
+      builder: (context) {
         final path = router.routerDelegate.currentConfiguration.uri.path;
         final signedIn = ref.watch(meProvider) != null && !Paths.entry.contains(path) && !Paths.guest.contains(path);
         final media = MediaQuery.of(context);
@@ -237,6 +233,55 @@ class WideFrame extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Builds again when the page changes. The router reports the first page while the frame is still being built, when
+/// nothing may ask to be built again: that one waits for the next frame.
+class _OnRoute extends StatefulWidget {
+  const _OnRoute({required this.router, required this.builder});
+
+  final GoRouter router;
+  final WidgetBuilder builder;
+
+  @override
+  State<_OnRoute> createState() => _OnRouteState();
+}
+
+class _OnRouteState extends State<_OnRoute> {
+  @override
+  void initState() {
+    super.initState();
+    widget.router.routerDelegate.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_OnRoute old) {
+    super.didUpdateWidget(old);
+    if (old.router == widget.router) return;
+    old.router.routerDelegate.removeListener(_changed);
+    widget.router.routerDelegate.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.router.routerDelegate.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _rebuild());
+    } else {
+      _rebuild();
+    }
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
 }
 
 class _WideScope extends InheritedWidget {
@@ -331,10 +376,7 @@ class _TopNavItem extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   label,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: selected ? c.brand : c.text,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(color: selected ? c.brand : c.text),
                 ),
               ],
             ),

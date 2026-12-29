@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,20 +6,19 @@ import '../../app/paths.dart';
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
 import '../../core/catalog.dart';
-import '../../core/files.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../common/categories.dart';
-import '../common/mode_switch.dart';
-import '../common/settings_screen.dart' show AccountActionsCard;
+import '../common/my_details_page.dart';
+import '../common/profile_page.dart';
 import '../common/sheets.dart';
+import '../common/simple.dart';
 import '../common/taxonomy_pickers.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
 import '../common/brand.dart';
 import 'cv_links.dart';
-import '../referrer/referrer_providers.dart';
 
 /// Interests (saved on every change, optimistically).
 class InterestsController extends AutoDisposeAsyncNotifier<List<Interest>> {
@@ -52,231 +49,104 @@ class CandidateProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
     final profile = ref.watch(candidateProfileProvider);
+    final p = profile.valueOrNull;
+    final noFields = ref.watch(myCategoriesProvider).valueOrNull?.isEmpty ?? false;
 
-    Future<void> refresh() async {
-      ref
-        ..invalidate(candidateProfileProvider)
-        ..invalidate(pointsProvider)
-        ..invalidate(interestsProvider);
-      await ref.read(candidateProfileProvider.future);
-    }
-
-    return Scaffold(
-      appBar: brandAppBar(title: t.t('candidate.profileTitle'), settings: true),
-      body: profile.when(
-        skipLoadingOnRefresh: true,
-        loading: () => const SkeletonList(count: 3, cardHeight: 120),
-        // switching sides and logging out still work when the profile can't load
-        error: (e, _) => profileTabFallback(t, e, () => ref.invalidate(candidateProfileProvider)),
-        data: (p) => RefreshIndicator(
-          onRefresh: refresh,
-          child: ListView(
-            padding: const EdgeInsetsDirectional.all(16),
-            children: [
-              // who you are first, then which side of the app you're on
-              _NameCard(p),
-              const SizedBox(height: 12),
-              const ModeCard(),
-              const SizedBox(height: 12),
-              const MyCategoriesCard(),
-              const SizedBox(height: 12),
-              CvLinksCard(p.cvs),
-              const SizedBox(height: 12),
-              const _PointsCard(),
-              const SizedBox(height: 12),
-              const _InterestsCard(),
-              const SizedBox(height: 24),
-              const AccountActionsCard(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- name
-
-class _NameCard extends ConsumerStatefulWidget {
-  const _NameCard(this.p);
-
-  final CandidateProfile p;
-
-  @override
-  ConsumerState<_NameCard> createState() => _NameCardState();
-}
-
-class _NameCardState extends ConsumerState<_NameCard> {
-  late final _name = TextEditingController(text: widget.p.fullName);
-  bool _busy = false, _photoBusy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _name.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _uploadPhoto() async {
-    final t = ref.read(i18nProvider);
-    final file = await ref.read(filePickingProvider).pickPhoto();
-    if (file == null) return;
-    setState(() => _photoBusy = true);
-    try {
-      final api = ref.read(apiProvider);
-      final f = await uploadPhoto(api, file);
-      await api.updateCandidateProfile(photoFileId: f.id);
-      hapticSuccess();
-      // one photo for both sides: the referrer profile shows it too
-      ref
-        ..invalidate(candidateProfileProvider)
-        ..invalidate(referrerProfileProvider);
-      if (mounted) showToast(context, t.t('ref.photoSaved'));
-    } catch (e) {
-      if (mounted) showToast(context, t.error(e), error: true);
-    } finally {
-      if (mounted) setState(() => _photoBusy = false);
-    }
-  }
-
-  Future<void> _save() async {
-    final t = ref.read(i18nProvider);
-    setState(() => _busy = true);
-    try {
-      await ref.read(apiProvider).updateCandidateProfile(fullName: _name.text.trim());
-      ref.invalidate(candidateProfileProvider);
-      hapticSuccess();
-      if (!mounted) return;
-      showToast(context, t.t('common.saved'));
-      // saved: back to where I came from (a page opened from the Profile tab); the tab's own page stays
-      if (context.canPop()) context.pop();
-    } catch (e) {
-      if (mounted) showToast(context, t.error(e), error: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(i18nProvider);
-    final changed = _name.text.trim().isNotEmpty && _name.text.trim() != widget.p.fullName;
-    final me = ref.watch(meProvider);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PhotoPickerRow(
-              fileId: widget.p.photoFileId,
-              title: t.t('cand.photo'),
-              hint: t.t('m.cand.photoHint'),
-              busy: _photoBusy,
-              onPick: _uploadPhoto,
-              fallback: Text(widget.p.fullName.isEmpty ? '?' : widget.p.fullName.characters.first.toUpperCase()),
+    return ProfilePage(
+      loading: p == null && !profile.hasError,
+      error: p == null ? profile.error : null,
+      onRefresh: () async {
+        ref
+          ..invalidate(candidateProfileProvider)
+          ..invalidate(pointsProvider);
+        await ref.read(candidateProfileProvider.future).then((_) {}, onError: (_) {});
+      },
+      header: p == null
+          ? null
+          : ProfileHeader(
+              fileId: p.photoFileId,
+              name: p.fullName,
+              onTap: () => openPage<void>(context, MyDetailsPage(referring: false, name: p.fullName)),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _name,
-              decoration: InputDecoration(labelText: t.t('auth.fullName'), helperText: t.t('cand.realNameHint'), helperMaxLines: 4),
-            ),
-            if (changed) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: SizedBox(
-                  width: 140,
-                  child: BusyButton(label: t.t('common.save'), busy: _busy, onPressed: _save),
-                ),
+      rows: p == null
+          ? const []
+          : [
+              NavRow(
+                icon: Icons.description_outlined,
+                title: t.t('m.profile.myCv'),
+                value: p.cvs.isEmpty ? t.t('m.profile.add') : null,
+                picked: true,
+                onTap: () => openPage<void>(context, const MyCvsPage()),
               ),
-            ],
-            if (me != null) ...[
-              const Divider(height: 24),
-              Row(
-                children: [
-                  Expanded(child: Ltr(me.email ?? '@${me.username}', style: Theme.of(context).textTheme.bodySmall)),
-                  TextButton.icon(
-                    onPressed: () => context.push(Paths.account),
-                    icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                    label: Text(t.t('nav.account')),
-                  ),
-                ],
+              NavRow(
+                icon: Icons.category_outlined,
+                title: t.t('m.cat.card'),
+                value: noFields ? t.t('m.cat.pick') : null,
+                picked: true,
+                onTap: () => context.push(Paths.categories),
               ),
+              NavRow(
+                icon: Icons.notifications_active_outlined,
+                title: t.t('candidate.interests'),
+                onTap: () => openPage<void>(context, const JobAlertsPage()),
+              ),
+              const _PointsRow(),
             ],
-          ],
-        ),
-      ),
     );
   }
 }
 
 // ---------------------------------------------------------------- points
 
-class _PointsCard extends ConsumerWidget {
-  const _PointsCard();
+/// "3 points left today". Tap for what points are and when they renew, or why they're paused.
+class _PointsRow extends ConsumerWidget {
+  const _PointsRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final points = ref.watch(pointsProvider);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: points.when(
-          loading: () => const Skeleton(height: 96),
-          error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(pointsProvider)),
-          data: (p) => Row(
-            children: [
-              Semantics(
-                label: t.t('candidate.pointsText', {'balance': p.balance, 'daily': p.dailyAllowance}),
-                excludeSemantics: true,
-                child: SizedBox.square(
-                  dimension: 96,
-                  child: CustomPaint(
-                    painter: _RingPainter(
-                      value: p.dailyAllowance == 0 ? 0 : math.min(1, p.balance / p.dailyAllowance),
-                      color: theme.colorScheme.primary,
-                      track: context.colors.mutedSoft,
-                    ),
-                    child: Center(
-                      child: p.locked
-                          ? Icon(Icons.lock_rounded, size: 34, color: context.colors.warn)
-                          : Text(t.number(p.balance), style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                    ),
-                  ),
+    final p = ref.watch(pointsProvider).valueOrNull;
+    if (p == null) return const SizedBox.shrink();
+    final title = p.locked
+        ? t.t('m.points.paused')
+        : p.balance == 1
+        ? t.t('m.points.leftOne')
+        : t.t('m.points.left', {'n': t.number(p.balance)});
+    return NavRow(
+      icon: p.locked ? Icons.lock_outline_rounded : Icons.toll_outlined,
+      title: title,
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 0, pagePadding, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 10),
+                Text(
+                  p.locked
+                      ? t.t(p.lockedByQuestion ? 'm.points.lockedQuestionShort' : 'm.points.lockedShort')
+                      : [t.t('m.points.info'), if (p.nextResetAt != null) t.t('m.points.nextReset', {'t': t.date(p.nextResetAt)})].join('\n\n'),
+                  style: Theme.of(ctx).textTheme.bodyLarge?.copyWith(color: context.colors.muted),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TitleWithInfo(
-                      t.t('candidate.points'),
-                      info: [t.t('m.points.info'), if (p.nextResetAt != null) t.t('m.points.nextReset', {'t': t.date(p.nextResetAt)})].join('\n\n'),
-                    ),
-                    if (p.locked) ...[
-                      Text(t.t(p.lockedByQuestion ? 'm.points.lockedQuestionShort' : 'm.points.lockedShort'), style: TextStyle(color: context.colors.warn, fontWeight: FontWeight.w600)),
-                      if (p.lockedRequestId != null)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
-                          onPressed: () => context.push(Paths.request(p.lockedRequestId!)),
-                          icon: const Icon(Icons.lock_open_rounded, size: 18),
-                          label: Text(t.t('m.points.payNow')),
-                        ),
-                    ] else
-                      Text(t.t('candidate.pointsText', {'balance': t.number(p.balance), 'daily': t.number(p.dailyAllowance)})),
-                  ],
-                ),
-              ),
-            ],
+                const SizedBox(height: 24),
+                if (p.locked && p.lockedRequestId != null)
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      context.push(Paths.request(p.lockedRequestId!));
+                    },
+                    child: Text(t.t('m.points.payNow')),
+                  )
+                else
+                  FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(t.t('m.gotIt'))),
+              ],
+            ),
           ),
         ),
       ),
@@ -284,43 +154,11 @@ class _PointsCard extends ConsumerWidget {
   }
 }
 
-class _RingPainter extends CustomPainter {
-  _RingPainter({required this.value, required this.color, required this.track});
+// ---------------------------------------------------------------- job alerts
 
-  final double value;
-  final Color color, track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 10.0;
-    final rect = Offset.zero & size;
-    final arc = rect.deflate(stroke / 2);
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..color = track;
-    canvas.drawArc(arc, 0, math.pi * 2, false, base);
-    if (value > 0) {
-      canvas.drawArc(
-        arc,
-        -math.pi / 2,
-        math.pi * 2 * value,
-        false,
-        base
-          ..color = color
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.value != value || old.color != color || old.track != track;
-}
-
-// ---------------------------------------------------------------- interests
-
-class _InterestsCard extends ConsumerWidget {
-  const _InterestsCard();
+/// The searches we watch for you: one row each, with a cross to remove it, and "Add alert".
+class JobAlertsPage extends ConsumerWidget {
+  const JobAlertsPage({super.key});
 
   static String label(Interest i, I18n t, List<Company> companies, Taxonomy? tx) {
     final parts = [
@@ -331,7 +169,7 @@ class _InterestsCard extends ConsumerWidget {
       if (i.companyId != null) companies.where((c) => c.id == i.companyId).firstOrNull?.name ?? '#${i.companyId}',
       if (i.location != null) t.city(i.location!),
     ];
-    return t.dots(parts);
+    return t.list(parts);
   }
 
   Future<void> _change(BuildContext context, WidgetRef ref, Future<void> Function() action) async {
@@ -350,56 +188,53 @@ class _InterestsCard extends ConsumerWidget {
     final companies = ref.watch(companiesProvider).valueOrNull ?? const <Company>[];
     final tx = ref.watch(taxonomyProvider).valueOrNull;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TitleWithInfo(t.t('candidate.interests'), info: t.t('candidate.interestsText')),
-            const SizedBox(height: 8),
-            interests.when(
-              loading: () => const Skeleton(height: 40),
-              error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(interestsProvider)),
-              data: (list) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (list.isEmpty) Text(t.t('m.interests.empty')),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (var i = 0; i < list.length; i++)
-                        InputChip(
-                          label: Text(label(list[i], t, companies, tx)),
-                          onDeleted: () => _change(context, ref, () => ref.read(interestsProvider.notifier).removeAt(i)),
-                          deleteButtonTooltipMessage: t.t('candidate.remove'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (list.length < 20)
-                    TextButton.icon(
-                      onPressed: () async {
-                        final added = await showModalBottomSheet<Interest>(
-                          context: context,
-                          useRootNavigator: true,
-                          isScrollControlled: true,
-                          builder: (_) => const _AddInterestSheet(),
-                        );
-                        if (added != null && context.mounted) {
-                          await _change(context, ref, () => ref.read(interestsProvider.notifier).add(added));
-                        }
-                      },
-                      icon: const Icon(Icons.add),
-                      label: Text(t.t('candidate.addInterest')),
-                    ),
-                ],
+    final list = interests.valueOrNull;
+    return StickyActionScaffold(
+      appBar: AppBar(actions: [InfoTip(t.t('candidate.interestsText'), title: t.t('candidate.interests')), const SizedBox(width: 12)]),
+      body: ListView(
+        padding: const EdgeInsetsDirectional.only(bottom: 24),
+        children: [
+          PageHead(t.t('candidate.interests'), subtitle: t.t('m.alerts.sub')),
+          const SizedBox(height: 12),
+          if (list == null && interests.hasError)
+            ErrorView(error: interests.error!, onRetry: () => ref.invalidate(interestsProvider))
+          else if (list == null)
+            const Padding(padding: EdgeInsets.all(pagePadding), child: Skeleton(height: 48))
+          else if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pagePadding, vertical: 12),
+              child: Text(t.t('m.interests.empty'), style: Theme.of(context).textTheme.bodyLarge),
+            )
+          else
+            for (final (i, a) in list.indexed)
+              PlainRow(
+                padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 8, 12, 8),
+                title: label(a, t, companies, tx),
+                trailing: IconButton(
+                  tooltip: t.t('candidate.remove'),
+                  icon: Icon(Icons.close_rounded, color: context.colors.muted),
+                  onPressed: () => _change(context, ref, () => ref.read(interestsProvider.notifier).removeAt(i)),
+                ),
               ),
-            ),
-          ],
-        ),
+        ],
       ),
+      bottom: list == null || list.length >= 20
+          ? null
+          : FilledButton.icon(
+              onPressed: () async {
+                final added = await showModalBottomSheet<Interest>(
+                  context: context,
+                  useRootNavigator: true,
+                  isScrollControlled: true,
+                  builder: (_) => const _AddInterestSheet(),
+                );
+                if (added != null && context.mounted) {
+                  await _change(context, ref, () => ref.read(interestsProvider.notifier).add(added));
+                }
+              },
+              icon: const Icon(Icons.add_rounded),
+              label: Text(t.t('candidate.addInterest')),
+            ),
     );
   }
 }
@@ -439,13 +274,7 @@ class _AddInterestSheetState extends ConsumerState<_AddInterestSheet> {
     // at least a profession (or field), industry, company or keyword
     final valid = !_profession.isAny || _industry != null || _company != null || _kw != null;
 
-    Widget picker(String title, String value, VoidCallback onTap) => ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(title),
-      subtitle: Text(value),
-      trailing: const Icon(Icons.arrow_drop_down),
-      onTap: onTap,
-    );
+    Widget picker(String title, String value, VoidCallback onTap) => NavRow(inset: 0, title: title, value: value, onTap: onTap);
 
     return SafeArea(
       child: Padding(
@@ -457,7 +286,7 @@ class _AddInterestSheetState extends ConsumerState<_AddInterestSheet> {
             children: [
               Text(t.t('candidate.addInterest'), style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
-              Text(t.t('candidate.interestsText'), style: Theme.of(context).textTheme.bodySmall),
+              Text(t.t('m.interests.needOne'), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.colors.muted)),
               const SizedBox(height: 8),
               picker(t.t('tx.profession'), professionLabel(tx, _profession, t) ?? t.t('tx.anyProfession'), () async {
                 final v = await pickProfession(context, ref, anyLabel: t.t('tx.anyProfession'), selected: _profession);
@@ -496,7 +325,6 @@ class _AddInterestSheetState extends ConsumerState<_AddInterestSheet> {
                 maxLength: 40,
                 decoration: InputDecoration(labelText: t.t('candidate.keyword'), hintText: t.t('candidate.keywordPlaceholder')),
               ),
-              if (!valid) Text(t.t('m.interests.needOne'), style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: valid

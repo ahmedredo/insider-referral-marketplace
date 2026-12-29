@@ -10,6 +10,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
 import 'sheets.dart';
+import 'simple.dart';
 import 'taxonomy_pickers.dart';
 import 'widgets.dart';
 
@@ -143,7 +144,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       body: CustomScrollView(
         slivers: [
           SliverPadding(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 16),
+            padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 12),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,21 +153,20 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     header: true,
                     child: Text(
                       t.t('m.cat.title'),
-                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                      style: theme.textTheme.headlineSmall,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(t.t('m.cat.sub', {'n': maxCategories}), style: theme.textTheme.bodyMedium?.copyWith(color: c.muted)),
+                  Text(t.t('m.cat.sub', {'n': maxCategories}), style: theme.textTheme.bodyLarge?.copyWith(color: c.muted)),
                   if (_error != null) ...[const SizedBox(height: 12), NoticeBanner(t.error(_error!))],
                 ],
               ),
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 24),
-            sliver: SliverList.separated(
+            padding: const EdgeInsetsDirectional.only(bottom: 24),
+            sliver: SliverList.builder(
               itemCount: fields.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (_, i) {
                 final f = fields[i];
                 return _CategoryTile(field: f, on: _picked!.contains(f.code), onTap: () => _toggle(f.code));
@@ -201,7 +201,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   }
 }
 
-/// One field: a round icon, the name, and three of its specializations as a hint. Tinted and ticked when picked.
+/// One field: a round icon, the name, and three of its specializations as a hint. Ticked when picked.
 class _CategoryTile extends ConsumerWidget {
   const _CategoryTile({required this.field, required this.on, required this.onTap});
 
@@ -212,139 +212,24 @@ class _CategoryTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
     final c = context.colors;
-    final examples = field.specializations.take(3).map((s) => s.name).toList();
-    final more = field.specializations.length - examples.length;
-    final hint = t.dots([
-      ...examples,
-      if (more > 0) t.t('m.cat.more'),
-    ]);
-    const radius = BorderRadius.all(Radius.circular(16));
+    final hint = t.list(field.specializations.take(3).map((s) => s.name));
     return Semantics(
       button: true,
       selected: on,
       label: '${field.name}. $hint',
       excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: on ? c.brandSoft : c.surface,
-          borderRadius: radius,
-          border: Border.all(color: on ? c.brand : c.line, width: on ? 1.8 : 1),
+      child: PlainRow(
+        leading: CircleAvatar(
+          radius: 24,
+          backgroundColor: on ? c.brandSoft : c.surface2,
+          child: Icon(categoryIcon(field.code), size: 24, color: on ? c.brandSoftInk : c.muted),
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 14),
-              child: Row(
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(color: on ? c.brand : c.surface2, shape: BoxShape.circle),
-                    child: Icon(categoryIcon(field.code), size: 22, color: on ? c.brandInk : c.brand),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(field.name, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                        if (hint.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            hint,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(color: c.muted, height: 1.3),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                    child: on
-                        ? Container(
-                            key: const ValueKey('on'),
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
-                            child: Icon(Icons.check_rounded, size: 16, color: c.brandInk),
-                          )
-                        : Container(
-                            key: const ValueKey('off'),
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.lineStrong, width: 1.5)),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "My fields" on the profile: the picked categories as chips, and a button to change them.
-class MyCategoriesCard extends ConsumerWidget {
-  const MyCategoriesCard({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final c = context.colors;
-    final tx = ref.watch(taxonomyProvider).valueOrNull;
-    final mine = ref.watch(myCategoriesProvider).valueOrNull ?? const <String>[];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 8, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.interests_outlined, color: c.brand),
-                const SizedBox(width: 8),
-                Expanded(child: Text(t.t('m.cat.card'), style: theme.textTheme.titleMedium)),
-                TextButton(
-                  onPressed: () => context.push(Paths.categories),
-                  child: Text(t.t(mine.isEmpty ? 'm.cat.pick' : 'm.cat.change')),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: mine.isEmpty
-                  ? Text(t.t('m.cat.cardEmpty'), style: theme.textTheme.bodySmall?.copyWith(color: c.muted))
-                  : Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final code in mine)
-                          Chip(
-                            avatar: Icon(categoryIcon(code), size: 16, color: c.brand),
-                            label: Text(tx?.field(code)?.name ?? code),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                      ],
-                    ),
-            ),
-          ],
-        ),
+        title: field.name,
+        subtitle: hint.isEmpty ? null : Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: Tick(on),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: pagePadding, vertical: 12),
+        onTap: onTap,
       ),
     );
   }

@@ -33,9 +33,9 @@ class RequestsTab extends ConsumerWidget {
         };
     return Scaffold(
       appBar: brandAppBar(
-        title: t.t(referring ? 'm.req.toReview' : 'm.req.myApplications'),
-        // job hunting: all my chats with referrers, on the right
-        actions: [if (!referring) const ChatsAction()],
+        title: t.t('m.nav.requests'),
+        // which requests to show; job hunting: all my chats with referrers too
+        actions: [if (!referring) const ChatsAction(), RequestFilterAction(referring: referring)],
       ),
       body: referring ? const VerifiedGate(child: IncomingRequestsBody()) : const MyRequestsBody(),
     );

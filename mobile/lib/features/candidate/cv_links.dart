@@ -5,10 +5,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/models.dart';
 import '../../core/auth/session.dart';
+import '../../core/catalog.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/brand.dart';
 import '../common/forms.dart';
 import '../common/sheets.dart';
+import '../common/simple.dart';
 import '../common/widgets.dart';
 import '../opportunities/opportunity_providers.dart';
 
@@ -87,28 +90,9 @@ class _CvLinkSheetState extends ConsumerState<_CvLinkSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // a friendly header: icon bubble, title, one short line
-                Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(color: c.brandSoft, shape: BoxShape.circle),
-                      child: Icon(Icons.description_outlined, color: c.brand),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(t.t(widget.existing == null ? 'cv.add' : 'cv.edit'), style: theme.textTheme.titleLarge),
-                          const SizedBox(height: 2),
-                          Text(t.t('m.cv.sheet.sub'), style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                Text(t.t(widget.existing == null ? 'cv.add' : 'cv.edit'), style: theme.textTheme.titleLarge),
+                const SizedBox(height: 4),
+                Text(t.t('m.cv.sheet.sub'), style: theme.textTheme.bodyMedium?.copyWith(color: c.muted)),
                 const SizedBox(height: 20),
                 if (banner != null) ...[NoticeBanner(banner), const SizedBox(height: 12)],
                 TextFormField(
@@ -120,7 +104,6 @@ class _CvLinkSheetState extends ConsumerState<_CvLinkSheet> {
                   decoration: InputDecoration(
                     labelText: t.t('cv.url'),
                     hintText: 'https://drive.google.com/…',
-                    prefixIcon: const Icon(Icons.link_rounded),
                     suffixIcon: _PasteButton(controller: _url),
                     errorText: fieldError(_error, 'url', t),
                     errorMaxLines: 3,
@@ -141,7 +124,6 @@ class _CvLinkSheetState extends ConsumerState<_CvLinkSheet> {
                   decoration: InputDecoration(
                     labelText: t.t('cv.label'),
                     hintText: t.t('cv.labelPlaceholder'),
-                    prefixIcon: const Icon(Icons.sell_outlined),
                     helperText: t.t('m.cv.labelShort'),
                     counterText: '',
                   ),
@@ -197,93 +179,42 @@ class _HowToGetTheLinkState extends ConsumerState<_HowToGetTheLink> {
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     final theme = Theme.of(context);
-    final c = context.colors;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      decoration: BoxDecoration(
-        color: _open ? c.surface2 : Colors.transparent,
-        borderRadius: AppRadius.sm,
-        border: Border.all(color: _open ? c.line : Colors.transparent),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            borderRadius: AppRadius.sm,
-            onTap: () => setState(() => _open = !_open),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                children: [
-                  Icon(Icons.help_outline_rounded, size: 18, color: c.brand),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      t.t('m.cv.how'),
-                      style: theme.textTheme.bodyMedium?.copyWith(color: c.brand, fontWeight: FontWeight.w600),
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RevealLink(label: t.t('m.cv.how'), open: _open, onTap: () => setState(() => _open = !_open)),
+        Reveal(
+          open: _open,
+          child: Column(
+            children: [
+              for (var i = 1; i <= 3; i++)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(bottom: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 26, child: Text(t.number(i), style: theme.textTheme.labelLarge?.copyWith(color: context.colors.brand))),
+                      Expanded(child: Text(t.t('m.cv.how.$i'), style: theme.textTheme.bodyMedium)),
+                    ],
                   ),
-                  AnimatedRotation(
-                    turns: _open ? .5 : 0,
-                    duration: const Duration(milliseconds: 220),
-                    child: Icon(Icons.expand_more_rounded, size: 20, color: c.brand),
-                  ),
-                ],
-              ),
-            ),
+                ),
+            ],
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: AlignmentDirectional.topStart,
-            child: !_open
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 12),
-                    child: Column(
-                      children: [
-                        for (var i = 1; i <= 3; i++)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(top: 8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 22,
-                                  height: 22,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(color: c.brandSoft, shape: BoxShape.circle),
-                                  child: Text(
-                                    t.number(i),
-                                    style: theme.textTheme.labelSmall?.copyWith(color: c.brand, fontWeight: FontWeight.w800),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(child: Text(t.t('m.cv.how.$i'), style: theme.textTheme.bodySmall)),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// "My CVs" on the profile (the website's CV links card): named links, open / edit / delete, add up to 5.
-class CvLinksCard extends ConsumerStatefulWidget {
-  const CvLinksCard(this.cvs, {super.key});
-
-  final List<Cv> cvs;
+/// "My CVs": named links. Tap one to open it; its menu edits or deletes it. Up to 5.
+class MyCvsPage extends ConsumerStatefulWidget {
+  const MyCvsPage({super.key});
 
   @override
-  ConsumerState<CvLinksCard> createState() => _CvLinksCardState();
+  ConsumerState<MyCvsPage> createState() => _MyCvsPageState();
 }
 
-class _CvLinksCardState extends ConsumerState<CvLinksCard> {
+class _MyCvsPageState extends ConsumerState<MyCvsPage> {
   int? _deleting;
 
   Future<void> _add() async {
@@ -320,130 +251,90 @@ class _CvLinksCardState extends ConsumerState<CvLinksCard> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
-    final c = context.colors;
-    final cvs = widget.cvs;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
+  Future<void> _menu(Cv cv) async {
+    final t = ref.read(i18nProvider);
+    final run = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Icon(Icons.description_outlined, color: c.brand),
-                const SizedBox(width: 8),
-                Expanded(child: TitleWithInfo(t.t('cv.title'), info: t.t('cv.intro'))),
-                if (cvs.isNotEmpty) ToneChip('${cvs.length} / ${Cv.max}', Tone.muted),
-              ],
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 0, pagePadding, 8),
+              child: Text(cv.label, style: Theme.of(ctx).textTheme.titleLarge),
             ),
-            const SizedBox(height: 8),
-            if (cvs.isEmpty) _EmptyCvTile(onTap: _add),
-            for (final cv in cvs) ...[
-              Container(
-                decoration: BoxDecoration(border: Border.all(color: c.line), borderRadius: AppRadius.sm),
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(cv.label, style: theme.textTheme.titleSmall),
-                          const SizedBox(height: 2),
-                          Text(
-                            cv.url,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textDirection: TextDirection.ltr,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: t.t('cv.open'),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 20),
-                      onPressed: () => openCvLink(context, ref, cv.url),
-                    ),
-                    IconButton(tooltip: t.t('cv.edit'), icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => _edit(cv)),
-                    IconButton(
-                      tooltip: t.t('cv.delete'),
-                      icon: Icon(Icons.delete_outline_rounded, size: 20, color: c.bad),
-                      onPressed: _deleting == cv.id ? null : () => _delete(cv),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-            const SizedBox(height: 4),
-            if (cvs.isEmpty)
-              const SizedBox.shrink()
-            else if (cvs.length < Cv.max)
-              OutlinedButton.icon(
-                onPressed: _add,
-                icon: const Icon(Icons.add_link_rounded),
-                label: Text(t.t('cv.addAnother')),
-              )
-            else
-              Text(t.t('cv.limit', {'n': Cv.max}), style: theme.textTheme.bodySmall),
+            NavRow(
+              icon: Icons.open_in_new_rounded,
+              title: t.t('cv.open'),
+              onTap: () => Navigator.pop(ctx, () => openCvLink(context, ref, cv.url)),
+            ),
+            NavRow(icon: Icons.edit_outlined, title: t.t('cv.edit'), onTap: () => Navigator.pop(ctx, () => _edit(cv))),
+            NavRow(
+              icon: Icons.delete_outline_rounded,
+              title: t.t('cv.delete'),
+              color: ctx.colors.bad,
+              onTap: () => Navigator.pop(ctx, () => _delete(cv)),
+            ),
+            const SizedBox(height: 12),
           ],
         ),
       ),
     );
+    if (mounted) run?.call();
   }
-}
-
-/// No CV yet: one inviting tile (icon, short title, one line, a plus) that opens the add sheet.
-class _EmptyCvTile extends ConsumerWidget {
-  const _EmptyCvTile({required this.onTap});
-
-  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
-    final theme = Theme.of(context);
     final c = context.colors;
-    return Semantics(
-      button: true,
-      child: Material(
-        color: c.brandSoft,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.md, side: BorderSide(color: c.brand.withValues(alpha: .35))),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 12, 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle),
-                  child: Icon(Icons.add_link_rounded, color: c.brandInk, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(t.t('cv.add'), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text(t.t('m.cv.empty.text'), style: theme.textTheme.bodySmall?.copyWith(color: c.muted)),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: c.brand),
-              ],
-            ),
-          ),
-        ),
+    final profile = ref.watch(candidateProfileProvider);
+    final cvs = profile.valueOrNull?.cvs;
+    return StickyActionScaffold(
+      appBar: AppBar(actions: [InfoTip(t.t('cv.intro'), title: t.t('cv.title')), const SizedBox(width: 12)]),
+      body: ListView(
+        padding: const EdgeInsetsDirectional.only(bottom: 24),
+        children: [
+          PageHead(t.t('cv.title'), subtitle: t.t(cvs != null && cvs.isEmpty ? 'm.cv.empty.text' : 'm.cvs.sub')),
+          const SizedBox(height: 12),
+          if (cvs == null && profile.hasError)
+            ErrorView(error: profile.error!, onRetry: () => ref.invalidate(candidateProfileProvider))
+          else if (cvs == null)
+            const Padding(padding: EdgeInsets.all(pagePadding), child: Skeleton(height: 56))
+          else ...[
+            for (final cv in cvs)
+              PlainRow(
+                padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, 12, 12),
+                leading: Icon(Icons.description_outlined, color: c.brand, size: 28),
+                title: cv.label,
+                titleDirection: textDirOf(cv.label),
+                subtitle: Text(cv.url, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr),
+                trailing: _deleting == cv.id
+                    ? const Padding(padding: EdgeInsets.all(14), child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                    : IconButton(
+                        tooltip: t.t('m.posts.more'),
+                        icon: Icon(Icons.more_horiz_rounded, color: c.muted),
+                        onPressed: () => _menu(cv),
+                      ),
+                onTap: () => openCvLink(context, ref, cv.url),
+              ),
+            if (cvs.length >= Cv.max)
+              Padding(
+                padding: const EdgeInsets.all(pagePadding),
+                child: Text(t.t('cv.limit', {'n': Cv.max}), style: Theme.of(context).textTheme.bodySmall),
+              ),
+          ],
+        ],
       ),
+      bottom: cvs == null || cvs.length >= Cv.max
+          ? null
+          : FilledButton.icon(
+              onPressed: _add,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(t.t(cvs.isEmpty ? 'cv.add' : 'cv.addAnother')),
+            ),
     );
   }
 }
@@ -466,7 +357,7 @@ class CvPicker extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(t.t('cv.which'), style: theme.textTheme.titleSmall),
+        Text(t.t('cv.which'), style: theme.textTheme.labelLarge),
         const SizedBox(height: 8),
         if (cvs.isEmpty) NoticeBanner(t.t('err.CV_REQUIRED'), tone: Tone.info),
         RadioGroup<int>(
@@ -479,13 +370,9 @@ class CvPicker extends ConsumerWidget {
               for (final cv in cvs)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(bottom: 8),
-                  // web `label.choice`: a radio option shown as a card, brand-soft when chosen
                   child: Material(
-                    color: selected == cv.id ? c.brandSoft : c.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppRadius.sm,
-                      side: BorderSide(color: selected == cv.id ? c.brand : c.line),
-                    ),
+                    color: selected == cv.id ? c.brandSoft : c.surface2,
+                    borderRadius: AppRadius.md,
                     clipBehavior: Clip.antiAlias,
                     child: RadioListTile<int>(
                       value: cv.id,
@@ -503,7 +390,7 @@ class CvPicker extends ConsumerWidget {
           ),
         ),
         if (errorText != null) ...[
-          Text(errorText!, style: theme.textTheme.bodySmall?.copyWith(color: c.bad, fontWeight: FontWeight.w500)),
+          Text(errorText!, style: theme.textTheme.bodySmall?.copyWith(color: c.bad)),
           const SizedBox(height: 8),
         ],
         if (cvs.length < Cv.max)

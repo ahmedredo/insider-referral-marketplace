@@ -12,6 +12,7 @@ import '../../core/auth/session.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../common/brand.dart';
 import '../common/forms.dart';
 import '../common/linkedin_message.dart';
 import '../common/sheets.dart';
@@ -79,14 +80,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final theme = Theme.of(context);
     return StickyActionScaffold(
       appBar: AppBar(
-        title: Text(t.t('pw.forgotTitle')),
         leading: BackButton(onPressed: () => _leave(context, ref)),
       ),
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsetsDirectional.all(24),
+          padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
           children: [
+            PageHead(t.t('pw.forgotTitle'), padding: EdgeInsets.zero),
+            const SizedBox(height: 24),
             if (_sent) ...[
               NoticeBanner(t.t('pw.forgotSent', {'email': _email.text.trim()}), tone: Tone.good, icon: Icons.mark_email_read_outlined),
               const SizedBox(height: 12),
@@ -217,7 +219,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     final token = widget.token;
     final expired = _error != null && ApiError.of(_error!).code == 'INVALID_TOKEN';
     final appBar = AppBar(
-      title: Text(t.t('pw.resetTitle')),
       leading: BackButton(onPressed: () => _leave(context, ref)),
     );
     if (token == null || token.isEmpty) {
@@ -236,8 +237,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsetsDirectional.all(24),
+          padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
           children: [
+            PageHead(t.t('pw.resetTitle'), padding: EdgeInsets.zero),
+            const SizedBox(height: 24),
             if (_error != null) ...[
               NoticeBanner(t.error(_error!)),
               if (expired)
@@ -388,13 +391,15 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final t = ref.watch(i18nProvider);
     return StickyActionScaffold(
-      appBar: AppBar(title: Text(t.t(_hasPassword ? 'pw.changeTitle' : 'pw.setTitle'))),
+      appBar: AppBar(),
       body: Form(
         key: _form,
         child: AutofillGroup(
           child: ListView(
-            padding: const EdgeInsetsDirectional.all(24),
+            padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
             children: [
+              PageHead(t.t(_hasPassword ? 'pw.changeTitle' : 'pw.setTitle'), padding: EdgeInsets.zero),
+              const SizedBox(height: 24),
               if (_error != null) ...[NoticeBanner(t.error(_error!)), const SizedBox(height: 16)],
               if (_hasPassword) ...[
                 AuthField(
@@ -546,17 +551,17 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
     final status = li.valueOrNull?.status ?? me.linkedinStatus;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.t('setup.title')), actions: [InfoTip(t.t('setup.independent'), title: t.t('setup.title'))]),
+      appBar: AppBar(actions: [InfoTip(t.t('setup.independent'), title: t.t('setup.title')), const SizedBox(width: 12)]),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(_linkedinProvider);
           await ref.read(sessionProvider.notifier).reloadMe().catchError((_) => null);
         },
         child: ListView(
-          padding: const EdgeInsetsDirectional.all(16),
+          padding: const EdgeInsetsDirectional.fromSTEB(pagePadding, 12, pagePadding, 24),
           children: [
-            if (widget.welcome) ...[NoticeBanner(t.t('setup.welcome'), tone: Tone.good), const SizedBox(height: 4)],
-            const SizedBox(height: 16),
+            PageHead(t.t('setup.title'), subtitle: widget.welcome ? t.t('setup.welcome') : null, padding: EdgeInsets.zero),
+            const SizedBox(height: 12),
 
             // step 1: the Google email (username accounts, e.g. admins, have none)
             if (me.email == null)
@@ -618,7 +623,7 @@ class _AccountSetupScreenState extends ConsumerState<AccountSetupScreen> with Wi
               Text(t.t('setup.referrerNote'), style: theme.textTheme.bodySmall),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton(onPressed: () => context.push(Paths.referrerVerification), child: Text(t.t('setup.workCheck'))),
+                child: TextButton(style: startAligned, onPressed: () => context.push(Paths.referrerVerification), child: Text(t.t('setup.workCheck'))),
               ),
             ],
             // no password row: job seekers and referrers sign in with Google (only admins, on the website, have one)
@@ -675,35 +680,29 @@ class _StepCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 14,
-                  backgroundColor: done ? c.good : c.brandSoft,
-                  child: done
-                      ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-                      : Text(
-                          '$number',
-                          style: TextStyle(color: c.brand, fontWeight: FontWeight.w700),
-                        ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
-                ),
-                badge,
-              ],
-            ),
-            for (final w in children) Padding(padding: const EdgeInsetsDirectional.only(top: 10), child: w),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: done ? c.brand : c.brandSoft,
+                child: done
+                    ? Icon(Icons.check_rounded, size: 16, color: c.brandInk)
+                    : Text('$number', style: Theme.of(context).textTheme.labelLarge?.copyWith(color: c.brandSoftInk)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+              ),
+              badge,
+            ],
+          ),
+          for (final w in children) Padding(padding: const EdgeInsetsDirectional.only(top: 12), child: w),
+        ],
       ),
     );
   }
@@ -730,8 +729,8 @@ class _CodeBox extends ConsumerWidget {
           child: Center(
             child: Ltr(
               code,
-              style: theme.textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.w800,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontSize: 40,
                 letterSpacing: 8,
                 color: theme.colorScheme.primary,
                 fontFeatures: const [FontFeature.tabularFigures()],
